@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<script>window.MAYDAY_API="https://script.google.com/macros/s/AKfycbx_eDTwb4B1ZK1xmScnDqzC97ENpoPa6fQLHED4deluXRgu_ntAJ0XQRLR_6sY1pE8b/exec";window.MAYDAY_VER="5b37d4d126";
+<script>window.MAYDAY_API="https://script.google.com/macros/s/AKfycbx_eDTwb4B1ZK1xmScnDqzC97ENpoPa6fQLHED4deluXRgu_ntAJ0XQRLR_6sY1pE8b/exec";window.MAYDAY_VER="84a7b78e67";
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 
 <title>Mayday Job Reports</title>
@@ -1245,6 +1245,7 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
   function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2600);}
   function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   const reduceMotion=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function scrollToEl(el,block){if(!el||!el.scrollIntoView)return;el.scrollIntoView({behavior:reduceMotion()?'auto':'smooth',block:block||'center'});}
   const isPic=p=>!!p&&!String(p).startsWith('pending:');
   const isPend=p=>String(p||'').startsWith('pending:');
   function showOpenSkel(on,msg){const s=$('openSkel');if(!s)return;if(msg){const m=s.querySelector('.sk-msg');if(m)m.textContent=msg;}s.hidden=!on;}
@@ -1533,7 +1534,7 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
   function openJob(k,focusSel){
     pjobs=pjobs.filter(j=>j.k===k||!j.fresh);
     openK=k;renderJobs();const card=cardOf(k);
-    if(card){card.scrollIntoView({behavior:'smooth',block:'center'});if(focusSel){const el=card.querySelector(focusSel);if(el){el.focus();if(el.select)el.select();}}}}
+    if(card){const el=focusSel?card.querySelector(focusSel):null;scrollToEl(el||card);}}
   function closeJob(){const j=pjobs.find(x=>x.k===openK);if(j)j.issues=j.issues.filter(issHas);psave(true);
     openK=null;pjobs=pjobs.filter(x=>!x.fresh);renderJobs();psave();}
   jobsEl.addEventListener('input',e=>{const j=jobOf(e.target);if(!j)return;const t=e.target;j.fresh=false;
@@ -1558,11 +1559,11 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
     if(t.closest('.jopen')){if(mode==='view')return;openJob(j.k);return;}
     if(t.classList.contains('st')&&t.closest('.istatus')){const x=j.issues[+t.closest('.jprobbox').dataset.q];if(!x)return;x.status=t.dataset.s;j.fresh=false;renderJobs();psave();return;}
     if(t.classList.contains('ptog')){j.partsOpen=!j.partsOpen;j.fresh=false;
-      if(j.partsOpen&&!(j.parts&&j.parts.length)){j.parts=[newPart()];renderJobs();psave();const inp=cardOf(j.k)&&cardOf(j.k).querySelector('.pname');if(inp)inp.focus();return;}
+      if(j.partsOpen&&!(j.parts&&j.parts.length)){j.parts=[newPart()];renderJobs();psave();const inp=cardOf(j.k)&&cardOf(j.k).querySelector('.pname');if(inp)scrollToEl(inp);return;}
       t.parentElement.classList.toggle('shut',!j.partsOpen);return;}
     if(t.classList.contains('padd')){if((j.parts||[]).length>=MAXPARTS){toast(MAXPARTS+' parts is the most on one inspection');return;}
       j.parts=(j.parts&&j.parts.length?j.parts:[]).concat([newPart()]);j.partsOpen=true;j.fresh=false;renderJobs();psave();
-      const rows=cardOf(j.k)&&cardOf(j.k).querySelectorAll('.prow .pname');if(rows&&rows.length){rows[rows.length-1].focus();rows[rows.length-1].scrollIntoView({block:'center',behavior:'smooth'});}return;}
+      const rows=cardOf(j.k)&&cardOf(j.k).querySelectorAll('.prow .pname');if(rows&&rows.length)scrollToEl(rows[rows.length-1]);return;}
     if(t.classList.contains('prm')){const i=+t.closest('.prow').dataset.i;j.parts=(j.parts||[]).slice();j.parts.splice(i,1);j.partsOpen=true;j.fresh=false;renderJobs();psave();return;}
     if(t.classList.contains('xtog')){j.extraOpen=!(j.extraOpen===false?false:true);t.parentElement.classList.toggle('shut');return;}
     if(t.classList.contains('jscanbtn')){$('ticketFile').click();return;}
@@ -1572,7 +1573,7 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
       const img=box.querySelector('img');img.removeAttribute('src');img.hidden=true;box.classList.remove('has');box.querySelector('.hint').hidden=false;psave();return;}
     if(t.classList.contains('jaddprob')){j.fresh=false;j.issues=j.issues.filter((x,q)=>issHas(x)||q===j.issues.length-1&&false);
       if(j.issues.length>=MAXISS){toast(MAXISS+' issues is the most on one inspection');return;}
-      j.issues.push(newIss());renderJobs();const tas=cardOf(j.k).querySelectorAll('.jnotes');if(tas.length){tas[tas.length-1].focus();tas[tas.length-1].scrollIntoView({block:'center',behavior:'smooth'});}return;}
+      j.issues.push(newIss());renderJobs();const tas=cardOf(j.k).querySelectorAll('.jnotes');if(tas.length)scrollToEl(tas[tas.length-1]);return;}
     if(t.classList.contains('jissdel')){const q=+t.closest('.jprobbox').dataset.q;
       if(issHas(j.issues[q])&&!t.classList.contains('sure')){t.classList.add('sure');t.textContent='Tap to confirm';setTimeout(()=>{t.classList.remove('sure');t.textContent='Remove';},3000);return;}
       j.issues.splice(q,1);renderJobs();psave();return;}
@@ -1808,7 +1809,7 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
     if(noWhy){showStep(2,true);openJob(noWhy.k,'.jreason');const card=cardOf(noWhy.k);if(card){card.classList.add('missing');const r=card.querySelector('.jreason');if(r)r.classList.add('need');}
       toast('Inspection '+(pjobs.indexOf(noWhy)+1)+' is visual only – say why a full inspection wasn\'t done');return;}
     if(f.emailNow&&f.clientEmail&&!/^[^@\s]+@[^@\s]+\.[^@\s]+/.test(f.clientEmail)){toast("Client email doesn't look right");return;}
-    hideMissing();const pmiss=missingFor('ppm',f);if(pmiss.length){showMissing(pmiss);return;}
+    hideMissing();if(missingFor('ppm',f).length){showMissing('ppm',f);return;}
     const editing=(mode==='edit'),idleLabel=editing?'Save changes':'Save report';
     busy=true;const btn=$('submitBtn');btn.disabled=true;btn.textContent=(editing?'Saving':'Sending')+(f.emailNow&&f.clientEmail?' & emailing…':'…');
     try{
@@ -1884,7 +1885,7 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
     fm.client.classList.toggle('chipfilled',!!cl&&!fm.client.dataset.typing);fm.site.classList.toggle('chipfilled',!!sm&&!fm.site.dataset.typing);if(typeof syncPermitScan==='function')syncPermitScan(fm);}
   document.addEventListener('click',e=>{const b=e.target.closest('.chips button');if(!b)return;const box=b.parentElement,fm=b.closest('form');
     if(fm.querySelector('fieldset').disabled)return;const inp=fm[box.dataset.for],v=b.dataset.v;
-    if(b.dataset.other){inp.dataset.typing='1';inp.value='';if(box.dataset.for==='client')fm.site.value='';inp.dispatchEvent(new Event('input',{bubbles:true}));renderChips(fm);inp.classList.remove('chipfilled');inp.focus();return;}
+    if(b.dataset.other){inp.dataset.typing='1';inp.value='';if(box.dataset.for==='client')fm.site.value='';inp.dispatchEvent(new Event('input',{bubbles:true}));renderChips(fm);inp.classList.remove('chipfilled');scrollToEl(inp);return;}
     delete inp.dataset.typing;
     inp.value=(inp.value===v)?'':v;
     if(box.dataset.for==='client'){const cl=clients.find(c=>c[0]===inp.value);if(fm.site.value&&!(cl&&cl[1].includes(fm.site.value)))fm.site.value='';}
@@ -1965,13 +1966,13 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
       <div class="addrow"><input type="text" class="newsite" placeholder="Add a site" autocapitalize="words" enterkeyhint="done"><button type="button" data-addsite="${i}">Add</button></div></div>`).join('');}
   const twoTap=b=>{if(b.classList.contains('sure'))return true;b.classList.add('sure');const t=b.textContent;b.textContent=b.textContent==='×'?'✓':'Tap to confirm';setTimeout(()=>{b.classList.remove('sure');b.textContent=t;},2500);return false;};
   function addName(){const v=$('newName').value.replace(/\s+/g,' ').trim();if(!v)return;
-    if(sWork.some(n=>n.toLowerCase()===v.toLowerCase())){toast(v+' is already on the list');return;}sWork.push(v);$('newName').value='';renderSettings();setDirty(true);$('newName').focus();}
+    if(sWork.some(n=>n.toLowerCase()===v.toLowerCase())){toast(v+' is already on the list');return;}sWork.push(v);$('newName').value='';renderSettings();setDirty(true);}
   function addClient(){const v=$('newClient').value.replace(/\s+/g,' ').trim();if(!v)return;
     if(sCli.some(c=>c[0].toLowerCase()===v.toLowerCase())){toast(v+' is already on the list');return;}sCli.push([v,[]]);$('newClient').value='';renderSettings();setDirty(true);
-    const ins=$('setClients').querySelectorAll('.newsite');if(ins.length)ins[ins.length-1].focus();}
+    const ins=$('setClients').querySelectorAll('.newsite');if(ins.length)scrollToEl(ins[ins.length-1]);}
   function addSite(i,inp){const v=inp.value.replace(/\s+/g,' ').replace(/,/g,' ').trim();if(!v)return;
     if(sCli[i][1].some(s=>s.toLowerCase()===v.toLowerCase())){toast(v+' is already there');return;}sCli[i][1].push(v);renderSettings();setDirty(true);
-    const again=$('setClients').querySelector(`.cli[data-c="${i}"] .newsite`);if(again)again.focus();}
+    const again=$('setClients').querySelector(`.cli[data-c="${i}"] .newsite`);if(again)scrollToEl(again);}
   $('addName').addEventListener('click',addName);$('addClient').addEventListener('click',addClient);
   $('newName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addName();}});
   $('newClient').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addClient();}});
@@ -1991,7 +1992,7 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
       sWork=w.slice();sCli=cl.map(c=>[c[0],c[1].slice()]);renderSettings();setDirty(false);$('setAdminRow').hidden=true;
       toast('Saved – everyone gets the new lists next time they open the app');}
     catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');b.disabled=false;b.textContent='Save changes';
-      if(/ADMIN_PIN_REQUIRED/.test(m)){$('setAdminRow').hidden=false;$('setAdminPin').focus();toast('Enter the manager PIN, then press Save');}
+      if(/ADMIN_PIN_REQUIRED/.test(m)){$('setAdminRow').hidden=false;scrollToEl($('setAdminPin'));toast('Enter the manager PIN, then press Save');}
       else toast(isNet(m)?'No signal – could not save the lists. Try again when you have signal.':m);}});
   $('tabSet').addEventListener('click',openSettings);
 
@@ -2256,8 +2257,7 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
   $('submitBtn').addEventListener('click',async()=>{if(kind==='ppm')return ppmSubmit();if(busy)return;
     const f=collect();
     hideMissing();
-    const miss=missingFor('job',f);
-    if(miss.length){showMissing(miss);if(miss.indexOf(fieldLabel('job','status'))>=0){const sb=$('statusBox');reveal(sb);sb.classList.add('missing');}return;}
+    if(missingFor('job',f).length){showMissing('job',f);return;}
     if(!featOn('requiredChecks')){
       if(!f.client&&!f.jobNo&&!f.workDone){showStep(1);toast('Fill in at least the client, job no. or work carried out');return;}
       if(!f.status){const sb=$('statusBox');reveal(sb);sb.classList.add('missing');sb.scrollIntoView({behavior:'smooth',block:'center'});
@@ -2352,7 +2352,7 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
   function openEmail(ids,to,prev){emailIds=ids;eDraft=null;$('emailTitle').textContent=ids.length>1?'Email '+ids.length+' reports in one email':'Email report';
     $('emailTo').value=to||'';$('emailPrev').textContent=prev||'';$('emailReset').hidden=true;
     $('emailSubj').value='';$('emailBody').value='Loading the email…';$('emailSubj').disabled=$('emailBody').disabled=true;$('eSend').disabled=true;
-    em.classList.add('show');if(!to)setTimeout(()=>$('emailTo').focus(),50);
+    em.classList.add('show');
     gs('emailDraft',ids).then(d=>{if(emailIds!==ids)return;eDraft=d;$('emailSubj').value=d.subject;$('emailBody').value=d.body;requestAnimationFrame(()=>{const t=$('emailSubj');t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px';});}).catch(e=>{if(emailIds!==ids)return;
       $('emailBody').value='';toast(isNet(errMsg(e))?'No signal – write your message, it sends when you press Send with signal':errMsg(e));})
       .finally(()=>{if(emailIds!==ids)return;$('emailSubj').disabled=$('emailBody').disabled=false;$('eSend').disabled=false;});}
@@ -2386,14 +2386,14 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
     try{const r=await gs('deleteReport',viewing,$('adminPin').value.trim());modal.classList.remove('show');
       toast('Report '+r.deleted+' deleted');viewing=null;viewData=null;setMode('list');await refresh();}
     catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');
-      if(/ADMIN_PIN_REQUIRED/.test(m)){$('adminRow').hidden=false;$('mErr').textContent='Enter the manager PIN to delete.';$('adminPin').focus();}
+      if(/ADMIN_PIN_REQUIRED/.test(m)){$('adminRow').hidden=false;$('mErr').textContent='Enter the manager PIN to delete.';scrollToEl($('adminPin'));}
       else $('mErr').textContent=m||'Could not delete';}
     finally{b.disabled=false;b.textContent='Delete';}});
 
   // ---------- Print ----------
   $('addPart').addEventListener('click',()=>{if(kind==='ppm'){if(step!==2)showStep(2,true);addJob();return;}
-    if(step!==3&&document.body.classList.contains('hubmode'))showStep(3,true);addPartRow();save();const r=partsBody.lastElementChild;r.scrollIntoView({behavior:'smooth',block:'center'});r.querySelector('input').focus();});
-  $('addPartIn').addEventListener('click',()=>{addPartRow();save();const r=partsBody.lastElementChild;r.querySelector('input').focus();});
+    if(step!==3&&document.body.classList.contains('hubmode'))showStep(3,true);addPartRow();save();const r=partsBody.lastElementChild;if(r)scrollToEl(r);});
+  $('addPartIn').addEventListener('click',()=>{addPartRow();save();const r=partsBody.lastElementChild;if(r)scrollToEl(r);});
   document.addEventListener('click',e=>{if(e.target.closest('[data-clear]')&&mode==='new')$('newBtn').click();});
   $('printBtn').addEventListener('click',()=>{grow();try{window.print();}catch(e){}});
   window.addEventListener('beforeprint',grow);
@@ -2608,18 +2608,39 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
     if(v===true||v===false)return !v;
     return !String(v==null?'':v).trim();
   }
-  function missingFor(kind,f){
+  function missingIds(kind,f){
     if(!featOn('requiredChecks'))return [];
-    return requiredIds(kind).filter(id=>valueMissing(f,id)).map(id=>fieldLabel(kind,id.replace(/^custom__/,''))||id);
+    return requiredIds(kind).filter(id=>valueMissing(f,id));
   }
-  function showMissing(list){
+  function missingFor(kind,f){return missingIds(kind,f).map(id=>fieldLabel(kind,id.replace(/^custom__/,''))||id);}
+  function fieldEl(kind,id){
+    const root=kind==='ppm'?pform:form;
+    if(id==='status')return $('statusBox')||root.querySelector('[data-field="status"]');
+    if(id==='jobType')return $('jobTypePick')||root.querySelector('[data-field="jobType"]');
+    if(id==='safeToStart')return (kind==='ppm'?$('psafeSec'):$('safeSec'))||root.querySelector('[data-field="safeToStart"]');
+    if(String(id).indexOf('custom__')===0)return root.querySelector('[name="'+id+'"]')||root.querySelector('[data-cbox="'+id.slice(8)+'"]');
+    const wrap=root.querySelector('[data-field="'+id+'"]');
+    if(wrap)return wrap;
+    return root.querySelector('[name="'+id+'"]');
+  }
+  function showMissing(kind,f){
+    const ids=missingIds(kind,f),list=ids.map(id=>fieldLabel(kind,id.replace(/^custom__/,''))||id);
     const box=$('missBox'),ul=$('missList');
-    if(!box||!ul){toast('Fill in: '+list.join(', '));return;}
+    (kind==='ppm'?pform:form).querySelectorAll('.need').forEach(el=>el.classList.remove('need'));
+    let first=null;
+    ids.forEach(id=>{
+      const el=fieldEl(kind,id);if(!el)return;
+      const mark=el.closest('.f,[data-field],#statusBox,#safeSec,#psafeSec,.job')||el;
+      mark.classList.add('need');if(id==='status')mark.classList.add('missing');
+      reveal(mark);if(!first)first=mark;
+    });
+    if(!box||!ul){toast('Fill in: '+list.join(', '));if(first)scrollToEl(first);return;}
     ul.innerHTML=list.map(x=>'<li>'+esc(x)+'</li>').join('');
-    box.hidden=false;box.scrollIntoView({behavior:'smooth',block:'center'});
+    box.hidden=false;
+    scrollToEl(first||box);
     toast('Fill in the missing items before saving the report');
   }
-  function hideMissing(){const box=$('missBox');if(box)box.hidden=true;}
+  function hideMissing(){const box=$('missBox');if(box)box.hidden=true;[form,pform].forEach(fm=>{if(fm)fm.querySelectorAll('.need').forEach(el=>el.classList.remove('need'));});}
 
   function syncContactVis(){
     const el=form.querySelector('.fld-contact');if(!el)return;
