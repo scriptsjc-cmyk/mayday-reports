@@ -1,6 +1,6 @@
-// Keeps the app opening even with no signal. Version 16479a2523
-const C='mayday-16479a2523';
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.webmanifest','icon.png'])).then(()=>self.skipWaiting()));});
+// Keeps the app opening even with no signal. Version 23f7dcd87f
+const C='mayday-23f7dcd87f';
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.webmanifest','icon.png','ocr/jsQR.min.js'])).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
   // newest version when there's signal, saved copy when there isn't

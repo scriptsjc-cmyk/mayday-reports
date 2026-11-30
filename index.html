@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<script>window.MAYDAY_API="https://script.google.com/macros/s/AKfycbx_eDTwb4B1ZK1xmScnDqzC97ENpoPa6fQLHED4deluXRgu_ntAJ0XQRLR_6sY1pE8b/exec";window.MAYDAY_VER="16479a2523";
+<script>window.MAYDAY_API="https://script.google.com/macros/s/AKfycbx_eDTwb4B1ZK1xmScnDqzC97ENpoPa6fQLHED4deluXRgu_ntAJ0XQRLR_6sY1pE8b/exec";window.MAYDAY_VER="23f7dcd87f";
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 
 <title>Mayday Job Reports</title>
@@ -426,6 +426,29 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
   body.ro .padd,body.ro .prm{display:none!important}
   body.dark .prow input,body.dark .padd,body.dark .prm{background:#181b21;border-color:#3a4150;color:var(--ink)}
 
+  .pscanrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:2px 0 0}
+  .pscanbtn{font:inherit;font-weight:700;font-size:14px;border:1.5px solid var(--accent);background:#fff;color:var(--accent);border-radius:8px;padding:10px 14px;min-height:44px;cursor:pointer}
+  body.ro .pscanrow,.nowalkers .pscanrow{display:none!important}
+  .pdetails{margin-top:6px;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .pdetails > button.xtog{width:100%;text-align:left;font:inherit;font-weight:700;font-size:13px;border:none;background:var(--soft);padding:12px 10px;min-height:44px;cursor:pointer}
+  .pdetails.shut .pdetbody{display:none}
+  .pdetbody{padding:8px 10px 10px;font-size:13px;color:var(--ink)}
+  .pdetbody p{margin:0 0 6px}
+  .pdetbody a{color:var(--accent);font-weight:700;word-break:break-all}
+  #permitModal .permitbox{max-width:min(440px,100%);width:100%;max-height:calc(100vh - 24px);overflow:auto;padding:14px}
+  #permitModal h2{margin:0 0 8px;font-size:18px}
+  #permitModal label{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:6px 0 2px}
+  #permitModal input[type=text],#permitModal input[type=url],#permitModal textarea{width:100%;font:inherit;border:1px solid #d6dae0;border-radius:5px;padding:8px 10px;min-height:44px;background:#fff;box-sizing:border-box}
+  #permitModal video,#permitModal canvas.pframe{width:100%;max-height:240px;background:#111;border-radius:8px;display:block;margin:0 0 8px;object-fit:cover}
+  #permitModal .pwarn{background:#fff4d6;border:1px solid #ecd9a0;color:#8a5a00;border-radius:7px;padding:8px 10px;font-size:13px;margin:0 0 8px}
+  #permitModal .pwarn.bad{background:#fde8e8;border-color:#f2c2c2;color:#9b1c1c}
+  #permitModal .psteps > button{width:100%;margin:0 0 8px;min-height:44px;font:inherit;font-weight:700}
+  #permitModal .ow{display:flex;align-items:flex-start;gap:8px;margin:8px 0;font-size:13px;text-transform:none;letter-spacing:0;color:var(--ink);font-weight:600}
+  #permitModal .ow input{width:auto;min-height:20px;margin-top:2px}
+  body.dark #permitModal input,body.dark #permitModal textarea,body.dark .pscanbtn{background:#0d0f13;color:var(--ink);border-color:#3a4150}
+  body.dark .pscanbtn{background:#181b21}
+  body.dark .pdetails > button.xtog{background:#181b21}
+
   body.ro .jtask:placeholder-shown{display:none}
   .jtype{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 0}
   .jt{font:inherit;font-size:14.5px;font-weight:600;min-height:44px;border:1.5px solid #d3d8df;border-radius:10px;background:#fff;color:var(--ink);cursor:pointer;padding:0 6px}
@@ -596,6 +619,12 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
     <div class="grid">
       <div class="f"><label>Permit No.</label><input type="text" name="permit"></div>
       <div class="f"><label>Permit Writer</label><input type="text" name="permitWriter" placeholder="Name"></div>
+      <div class="f full pscanrow no-print"><button type="button" class="pscanbtn" data-permit-scan>📷 Scan permit QR</button></div>
+      <div class="f full pdetails shut no-print" hidden>
+        <button type="button" class="xtog" data-pdet>Permit details</button>
+        <div class="pdetbody"></div>
+      </div>
+      <input type="hidden" name="permitUrl"><input type="hidden" name="permitExtra">
       <div class="f full"><label>Safety</label>
         <div class="checks">
           <label><input type="checkbox" name="loto">LOTO applied</label>
@@ -683,6 +712,12 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
       <div class="f"><label>Area / Department</label><input type="text" name="area"></div>
       <div class="f"><label>Permit No.</label><input type="text" name="permit"></div>
       <div class="f"><label>Permit Writer</label><input type="text" name="permitWriter" placeholder="Name"></div>
+      <div class="f full pscanrow no-print"><button type="button" class="pscanbtn" data-permit-scan>📷 Scan permit QR</button></div>
+      <div class="f full pdetails shut no-print" hidden>
+        <button type="button" class="xtog" data-pdet>Permit details</button>
+        <div class="pdetbody"></div>
+      </div>
+      <input type="hidden" name="permitUrl"><input type="hidden" name="permitExtra">
       <div class="f full"><span class="lbl">Team on Job</span>
         <input type="hidden" name="engineers"><input type="hidden" name="teamTicked">
         <button type="button" class="teambar"><span class="tnames">Tap to choose…</span><span class="tcount" id="pteamCount"></span><span class="chev">▾</span></button>
@@ -768,7 +803,34 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
   <button type="button" id="tAddAsset">+ Add another asset</button>
   <div class="btns"><button type="button" id="tCancel">Cancel</button><button type="button" class="danger" id="tAccept">Add inspections</button></div>
 </div></div>
-<div class="modal" id="askModal"><div><p id="askText"></p><div class="btns"><button type="button" id="askNo">Cancel</button><button type="button" class="danger" id="askYes">OK</button></div></div></div>
+<div class="modal" id="permitModal"><div class="permitbox" role="document">
+  <h2 id="permitTitle">Scan permit QR</h2>
+  <p id="permitMsg" style="color:var(--muted);font-size:13px;margin:0 0 8px">Point the camera at the Walkers e-PTW QR plaque, or paste the link.</p>
+  <div id="permitScanPane" class="psteps">
+    <video id="permitCam" playsinline muted autoplay hidden></video>
+    <canvas id="permitFrame" class="pframe" hidden></canvas>
+    <p id="permitCamErr" style="color:#9b1c1c;font-size:13px;margin:0 0 8px" hidden></p>
+    <button type="button" class="pscanbtn" id="permitStartCam">Use camera</button>
+    <button type="button" id="permitPhotoBtn">Scan from photo</button>
+    <input type="file" id="permitPhotoFile" accept="image/*" hidden>
+    <label for="permitLink">Or paste the permit link</label>
+    <input type="url" id="permitLink" placeholder="https://pepsico.e-ptw.co.uk/qr-plaques/permit/…" autocapitalize="off" autocomplete="off">
+    <div class="btns"><button type="button" id="permitCancel">Cancel</button><button type="button" class="danger" id="permitLookup">Look up</button></div>
+  </div>
+  <div id="permitConfirmPane" hidden>
+    <div id="permitWarn" class="pwarn" hidden></div>
+    <label>Permit No.</label><input type="text" id="pcNo" autocapitalize="characters">
+    <label>Permit Writer</label><input type="text" id="pcWriter">
+    <label>Site</label><input type="text" id="pcSite">
+    <label>Area / Department</label><input type="text" id="pcArea">
+    <label>Line</label><input type="text" id="pcLine">
+    <label>Job details</label><input type="text" id="pcJob">
+    <label class="ow"><input type="checkbox" id="pcOverwrite"> Overwrite site, area, line and client if they are already filled in</label>
+    <div class="btns"><button type="button" id="permitBack">Back</button><button type="button" class="danger" id="permitApply">Use these details</button></div>
+  </div>
+</div></div>
+<div class="modal" id="askModal">
+<div><p id="askText"></p><div class="btns"><button type="button" id="askNo">Cancel</button><button type="button" class="danger" id="askYes">OK</button></div></div></div>
 <div class="modal" id="modal"><div><p id="mText">Clear this report and start a new blank one?</p><div id="adminRow" hidden><input type="password" id="adminPin" inputmode="numeric" placeholder="Manager PIN" style="width:100%;font:inherit;border:1px solid #c9ced6;border-radius:6px;padding:8px;margin-bottom:6px"></div><p id="mErr" style="color:#c8102e;font-size:13px;margin:0 0 8px"></p><div class="btns"><button type="button" id="mCancel">Cancel</button><button type="button" class="danger" id="mOk">Clear</button></div></div></div>
 
 <script>
@@ -992,10 +1054,10 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 
   // ---------- Form data ----------
   function collect(){const f={};form.querySelectorAll('input,select,textarea').forEach(el=>{if(!el.name||el.type==='file')return;
-      if(el.type==='checkbox')f[el.name]=el.checked;else if(el.type==='radio'){if(el.checked)f[el.name]=el.value;}else f[el.name]=el.value;});return f;}
+      if(el.type==='checkbox')f[el.name]=el.checked;else if(el.type==='radio'){if(el.checked)f[el.name]=el.value;}else f[el.name]=el.value;});return tidyPermitFields(f);}
   function fill(fields){form.reset();form.querySelectorAll('input,select,textarea').forEach(el=>{if(!el.name||el.type==='file')return;const v=fields&&fields[el.name];if(v===undefined)return;
-      if(el.type==='checkbox')el.checked=!!v;else if(el.type==='radio')el.checked=(el.value===v);else el.value=(v==null?'':v);});
-    applyExtras(fields||{});}
+      if(el.type==='checkbox')el.checked=!!v;else if(el.type==='radio')el.checked=(el.value===v);else el.value=(v==null?'':(typeof v==='object'?JSON.stringify(v):v));});
+    writePermitFields(form,fields||{});applyExtras(fields||{});}
   function grow(){document.querySelectorAll('form textarea').forEach(t=>{t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px';});}
   form.addEventListener('input',e=>{if(e.target.tagName==='TEXTAREA'){e.target.style.height='auto';e.target.style.height=(e.target.scrollHeight+2)+'px';}});
 
@@ -1147,10 +1209,10 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
     const nj=newJob();nj.fresh=true;pjobs.push(nj);openJob(nj.k,'.jwo');}
   $('addJob').addEventListener('click',addJob);
   function collectP(){const f={};pform.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{if(el.type==='file')return;
-      if(el.type==='checkbox')f[el.name]=el.checked;else if(el.type==='radio'){if(el.checked)f[el.name]=el.value;}else f[el.name]=el.value;});return f;}
+      if(el.type==='checkbox')f[el.name]=el.checked;else if(el.type==='radio'){if(el.checked)f[el.name]=el.value;}else f[el.name]=el.value;});return tidyPermitFields(f);}
   function ppmExtras(f){ppmTeam.render(String(f.teamTicked||'').split('|').filter(Boolean));renderSel($('pCompletedBy'),f.completedBy||'');if(typeof renderChips==='function')renderChips(pform);}
   function fillP(f){pform.reset();pform.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{if(el.type==='file')return;const v=f&&f[el.name];if(v===undefined)return;
-      if(el.type==='checkbox')el.checked=!!v;else el.value=(v==null?'':v);});ppmExtras(f||{});}
+      if(el.type==='checkbox')el.checked=!!v;else el.value=(v==null?'':(typeof v==='object'?JSON.stringify(v):v));});writePermitFields(pform,f||{});ppmExtras(f||{});}
   let psaveT;
   function psave(now){if(mode!=='new'||kind!=='ppm')return;clearTimeout(psaveT);psaveT=null;const doSave=()=>{psaveT=null;
     const d={fields:collectP(),jobs:pjobs.filter(jobHas).map(j=>({wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,
@@ -1249,8 +1311,107 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
   $('scanTicket').addEventListener('click',()=>$('ticketFile').click());
   $('ticketFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';scanTicketFile(f);});
   if(window.__demo){window.__maydayReadTicket=readTicket;window.__maydayParse=txt=>MaydayTicket.parseJobTicket(txt);window.__maydayShowTicket=showTicketModal;}
+
+  // ---------- Walkers e-PTW permit QR (jsQR + BarcodeDetector, lookup via Apps Script) ----------
+  const PERMIT_HOST='https://pepsico.e-ptw.co.uk/qr-plaques/permit/';
+  const PERMIT_RE=/https:\/\/pepsico\.e-ptw\.co\.uk\/qr-plaques\/permit\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  function canonicalPermitLink(u){const s=String(u||'').trim().split('#')[0].trim();const m=s.match(/^https:\/\/pepsico\.e-ptw\.co\.uk\/qr-plaques\/permit\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i);return m?PERMIT_HOST+m[1].toLowerCase():'';}
+  function extractPermitLink(text){const m=String(text||'').match(PERMIT_RE);return m?canonicalPermitLink(m[0]):'';}
+  function walkersSites(){const row=clients.find(c=>String(c[0]||'').toLowerCase()==='walkers');return (row&&row[1]||['Bursom','Leycroft','Coventry']).map(s=>String(s).toLowerCase());}
+  function isWalkersForm(fm){if(!fm||!fm.client)return false;const c=fm.client.value.trim().toLowerCase(),s=fm.site.value.trim().toLowerCase();if(!c)return true;if(c==='walkers'||c.indexOf('walkers')===0)return true;return !!s&&walkersSites().indexOf(s)>=0;}
+  function tidyPermitFields(f){if(!f)return f;if(typeof f.permitExtra==='string'){const s=f.permitExtra.trim();if(!s)delete f.permitExtra;else{try{f.permitExtra=JSON.parse(s);}catch(e){delete f.permitExtra;}}}if(f.permitExtra&&typeof f.permitExtra==='object'&&!Object.keys(f.permitExtra).length)delete f.permitExtra;if(!String(f.permitUrl||'').trim())delete f.permitUrl;else f.permitUrl=String(f.permitUrl).trim();return f;}
+  function writePermitFields(fm,f){if(!fm||!fm.permitExtra)return;const ex=f&&f.permitExtra;fm.permitExtra.value=ex?(typeof ex==='string'?ex:JSON.stringify(ex)):'';if(fm.permitUrl)fm.permitUrl.value=(f&&f.permitUrl)||'';renderPermitDetails(fm);syncPermitScan(fm);}
+  function syncPermitScan(fm){if(!fm)return;fm.classList.toggle('nowalkers',!isWalkersForm(fm));}
+  function renderPermitDetails(fm){const box=fm.querySelector('.pdetails');if(!box)return;let ex=null;try{ex=fm.permitExtra&&fm.permitExtra.value?JSON.parse(fm.permitExtra.value):null;}catch(e){ex=null;}const url=(fm.permitUrl&&fm.permitUrl.value)||(ex&&ex.url)||'';if(!ex&&!url){box.hidden=true;box.querySelector('.pdetbody').innerHTML='';return;}
+    const line=[ex&&ex.permitType,ex&&(ex.startsOn||ex.expiresOn)&&('Valid '+(ex.startsOn||'?')+' – '+(ex.expiresOn||'?')),ex&&ex.supervisor&&('Supervisor: '+ex.supervisor),ex&&ex.jobDetails&&('Job: '+ex.jobDetails),ex&&ex.workers&&ex.workers.length&&('Workers: '+ex.workers.join(', ')),ex&&ex.isolations&&ex.isolations.length&&('Isolations: '+ex.isolations.join(', '))].filter(Boolean);
+    const href=url?esc(url):'';
+    box.querySelector('.pdetbody').innerHTML=line.map(x=>'<p>'+esc(x)+'</p>').join('')+(href?'<p><a href="'+href+'" target="_blank" rel="noopener">Open e-PTW permit</a></p>':'');
+    box.hidden=false;}
+  document.addEventListener('click',e=>{const tog=e.target.closest('.pdetails > button.xtog');if(tog){tog.parentElement.classList.toggle('shut');return;}
+    const b=e.target.closest('[data-permit-scan]');if(!b)return;const fm=b.closest('form');openPermitScan(fm);});
+
+  let permitForm=null,permitStream=null,permitTimer=null,decodedPermitUrl='';
+  const permitModal=$('permitModal');
+  function stopPermitCam(){if(permitTimer){clearTimeout(permitTimer);permitTimer=null;}const v=$('permitCam');if(permitStream){permitStream.getTracks().forEach(tr=>tr.stop());permitStream=null;}if(v){v.srcObject=null;v.hidden=true;}$('permitStartCam').textContent='Use camera';}
+  function closePermitModal(){stopPermitCam();permitModal.classList.remove('show');}
+  function showPermitPane(which){$('permitScanPane').hidden=which!=='scan';$('permitConfirmPane').hidden=which!=='confirm';$('permitTitle').textContent=which==='confirm'?'Confirm permit details':'Scan permit QR';$('permitMsg').textContent=which==='confirm'?'Check these details, then add them to the sheet.':'Point the camera at the Walkers e-PTW QR plaque, or paste the link.';}
+  function openPermitScan(fm){if(fm&&fm.querySelector('fieldset')&&fm.querySelector('fieldset').disabled)return;permitForm=fm;decodedPermitUrl=(fm&&fm.permitUrl&&fm.permitUrl.value)||'';$('permitLink').value=decodedPermitUrl;$('permitMsg').textContent='Point the camera at the Walkers e-PTW QR plaque, or paste the link.';$('permitCamErr').hidden=true;$('permitCamErr').textContent='';showPermitPane('scan');permitModal.classList.add('show');}
+  async function loadJsQR(){if(window.jsQR)return;await loadScript(OCR_BASE+'/jsQR.min.js');if(!window.jsQR)throw new Error('Could not load the QR scanner');}
+  function qrFromCanvas(cv){try{const ctx=cv.getContext('2d');const img=ctx.getImageData(0,0,cv.width,cv.height);if(window.jsQR){const r=window.jsQR(img.data,cv.width,cv.height,{inversionAttempts:'attemptBoth'});return r&&r.data||'';}}catch(e){}return '';}
+  async function decodeQrSource(src){let text='';
+    if(window.BarcodeDetector){try{const det=new BarcodeDetector({formats:['qr_code']});let bitmap;if(typeof src==='string'){const blob=await (await fetch(src)).blob();bitmap=typeof createImageBitmap==='function'?await createImageBitmap(blob):null;}else if(src instanceof Blob){bitmap=typeof createImageBitmap==='function'?await createImageBitmap(src):null;}else{bitmap=typeof createImageBitmap==='function'?await createImageBitmap(src):src;}if(bitmap){const codes=await det.detect(bitmap);if(bitmap.close)bitmap.close();if(codes&&codes[0]&&codes[0].rawValue)text=codes[0].rawValue;}}catch(e){}}
+    if(extractPermitLink(text))return extractPermitLink(text);
+    await loadJsQR();
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Could not read that photo'));if(typeof src==='string')i.src=src;else{const u=URL.createObjectURL(src);i.onload=()=>{URL.revokeObjectURL(u);res(i);};i.src=u;}});
+    const max=1400,scale=Math.min(1,max/Math.max(img.width,img.height));
+    const cv=$('permitFrame')||document.createElement('canvas');
+    cv.width=Math.max(1,Math.round(img.width*scale));cv.height=Math.max(1,Math.round(img.height*scale));
+    const ctx=cv.getContext('2d');ctx.drawImage(img,0,0,cv.width,cv.height);
+    text=qrFromCanvas(cv)||text;
+    return extractPermitLink(text);}
+  async function startPermitCam(){const err=$('permitCamErr');err.hidden=true;const v=$('permitCam');
+    try{await loadJsQR();}catch(e){}
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){err.textContent='Camera is not available in this browser – take a photo of the QR or paste the link.';err.hidden=false;return;}
+    try{permitStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280}}});}
+    catch(e){err.textContent='Could not open the camera. Take a photo of the QR plaque or paste the link instead.';err.hidden=false;return;}
+    v.srcObject=permitStream;v.hidden=false;v.setAttribute('playsinline','');v.muted=true;await v.play().catch(()=>{});
+    $('permitStartCam').textContent='Stop camera';
+    const tick=async()=>{if(!permitStream)return;if(v.readyState>=2&&v.videoWidth){const cv=$('permitFrame');cv.width=v.videoWidth;cv.height=v.videoHeight;cv.getContext('2d').drawImage(v,0,0);let text='';if(window.BarcodeDetector){try{const det=new BarcodeDetector({formats:['qr_code']});const codes=await det.detect(v);if(codes&&codes[0])text=codes[0].rawValue;}catch(e){}}if(!extractPermitLink(text)){try{await loadJsQR();text=qrFromCanvas(cv)||text;}catch(e){}}const link=extractPermitLink(text);if(link){stopPermitCam();lookupPermitUrl(link);return;}}permitTimer=setTimeout(tick,180);};
+    tick();}
+  $('permitStartCam').addEventListener('click',()=>{if(permitStream){stopPermitCam();return;}startPermitCam();});
+  $('permitPhotoBtn').addEventListener('click',()=>$('permitPhotoFile').click());
+  $('permitPhotoFile').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;toast('Reading the QR code…');
+    try{const raw=await readFile(f);const link=await decodeQrSource(raw);if(!link){toast('Could not find a Walkers e-PTW QR in that photo');return;}await lookupPermitUrl(link);}
+    catch(err){toast(errMsg(err).replace(/^Error:\s*/,'')||'Could not read that photo');}});
+  $('permitCancel').addEventListener('click',()=>closePermitModal());
+  $('permitBack').addEventListener('click',()=>{showPermitPane('scan');$('permitLink').value=decodedPermitUrl||$('permitLink').value;});
+  $('permitLookup').addEventListener('click',()=>lookupPermitUrl($('permitLink').value));
+  $('permitLink').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();lookupPermitUrl($('permitLink').value);}});
+
+  async function lookupPermitUrl(raw){const link=canonicalPermitLink(raw)||extractPermitLink(raw);if(!link){toast("That doesn't look like a Walkers e-PTW permit link");return;}
+    decodedPermitUrl=link;$('permitLink').value=link;if(permitForm&&permitForm.permitUrl){permitForm.permitUrl.value=link;if(kind==='ppm')psave();else save();}
+    if(!HAS_GS){toast('The Google side is not connected – paste the details in by hand.');return;}
+    $('permitLookup').disabled=true;$('permitLookup').textContent='Looking up…';
+    try{const data=await gs('lookupPermit',link);showPermitConfirm(data,link);}
+    catch(e){const m=errMsg(e);if(/NetworkError|no signal|HTTP 0|connection failed|timed out|offline/i.test(m)||(typeof navigator!=='undefined'&&navigator.onLine===false))toast('No signal — QR decoded, link saved. Try again when online or enter manually.');
+      else toast(m.replace(/^Error:\s*/,'')||'Could not look up that permit');}
+    finally{$('permitLookup').disabled=false;$('permitLookup').textContent='Look up';}}
+
+  function showPermitConfirm(data,link){stopPermitCam();const d=data||{};
+    $('pcNo').value=d.permitNumber||'';$('pcWriter').value=d.permitWriter||'';$('pcSite').value=d.site||'';$('pcArea').value=d.area||'';$('pcLine').value=d.line||'';$('pcJob').value=d.jobDetails||'';
+    $('pcOverwrite').checked=false;
+    const w=$('permitWarn');let msg='';
+    if(d.notYetStarted)msg='This permit has not started yet'+(d.startsOn?(' (starts '+d.startsOn+')'):'.');
+    else if(d.isExpired||d.status==='Expired')msg='This permit has expired'+(d.expiresOn?(' (ended '+d.expiresOn+')'):'.');
+    else if(d.startsOn||d.expiresOn)msg='Valid '+(d.startsOn||'?')+' – '+(d.expiresOn||'?')+(d.permitType?(' · '+d.permitType):'');
+    w.textContent=msg;w.hidden=!msg;w.classList.toggle('bad',!!(d.isExpired||d.notYetStarted||d.status==='Expired'));
+    $('permitConfirmPane').dataset.extra=JSON.stringify(Object.assign({},d,{url:link||d.url||''}));
+    showPermitPane('confirm');permitModal.classList.add('show');}
+
+  $('permitApply').addEventListener('click',()=>{
+    const fm=permitForm||(kind==='ppm'?pform:form);if(!fm)return;
+    const no=$('pcNo').value.trim(),writer=$('pcWriter').value.trim(),site=$('pcSite').value.trim(),area=$('pcArea').value.trim(),line=$('pcLine').value.trim(),job=$('pcJob').value.trim();
+    if(!no){toast('Enter the permit number');return;}
+    const ow=$('pcOverwrite').checked;
+    const empty=v=>!String(v||'').trim();
+    fm.permit.value=no;if(fm.permitWriter)fm.permitWriter.value=writer;
+    if(site&&(ow||empty(fm.site.value))){fm.site.value=site;delete fm.site.dataset.typing;}
+    if(area&&fm.area&&(ow||empty(fm.area.value)))fm.area.value=area;
+    if(line&&fm.line&&(ow||empty(fm.line.value)))fm.line.value=line;
+    if(ow||empty(fm.client.value)){fm.client.value='Walkers';delete fm.client.dataset.typing;}
+    let extra=null;try{extra=JSON.parse($('permitConfirmPane').dataset.extra||'null');}catch(e){extra=null;}
+    if(extra){if(job)extra.jobDetails=job;if(site)extra.site=site;if(area)extra.area=area;if(line)extra.line=line;if(writer)extra.permitWriter=writer;extra.permitNumber=no;}
+    const url=decodedPermitUrl||(extra&&extra.url)||'';
+    writePermitFields(fm,{permitUrl:url,permitExtra:extra});
+    if(typeof renderChips==='function')renderChips(fm);
+    closePermitModal();
+    if(kind==='ppm'&&fm===pform)psave(true);else if(fm===form)save(true);
+    toast('Permit '+no+' added');});
+
+  if(window.__demo){window.__maydayOpenPermitScan=openPermitScan;window.__maydayShowPermitConfirm=showPermitConfirm;window.__maydayLookupPermitUrl=lookupPermitUrl;window.__maydayDecodeQr=decodeQrSource;}
+
   // Cache scanner files in the background once there's signal, so it works on site later
-  try{if(navigator.onLine){const files=[OCR_BASE+'/parse-ticket.js',OCR_BASE+'/tesseract.min.js',OCR_BASE+'/worker.min.js',OCR_BASE+'/tesseract-core-simd-lstm.wasm.js',OCR_BASE+'/eng.traineddata.gz'];
+  try{if(navigator.onLine){const files=[OCR_BASE+'/parse-ticket.js',OCR_BASE+'/tesseract.min.js',OCR_BASE+'/worker.min.js',OCR_BASE+'/tesseract-core-simd-lstm.wasm.js',OCR_BASE+'/eng.traineddata.gz',OCR_BASE+'/jsQR.min.js'];
     if('caches' in window)caches.open('mayday-ocr').then(c=>c.addAll(files.map(f=>new URL(f,location.href).href))).catch(()=>{});}}catch(e){}
 
 
@@ -1338,7 +1499,7 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
     cBox.innerHTML=clients.map(c=>`<button type="button" data-v="${esc(c[0])}" class="${c[0].toLowerCase()===cv?'on':''}">${esc(c[0])}</button>`).join('')+`<button type="button" class="other" data-other="client">Other…</button>`;
     sBox.innerHTML=cl&&cl[1].length?cl[1].map(x=>`<button type="button" data-v="${esc(x)}" class="${x.toLowerCase()===sv?'on':''}">${esc(x)}</button>`).join('')+`<button type="button" class="other" data-other="site">Other…</button>`:'';
     // when a button is picked the typing box hides, so the screen stays short
-    fm.client.classList.toggle('chipfilled',!!cl&&!fm.client.dataset.typing);fm.site.classList.toggle('chipfilled',!!sm&&!fm.site.dataset.typing);}
+    fm.client.classList.toggle('chipfilled',!!cl&&!fm.client.dataset.typing);fm.site.classList.toggle('chipfilled',!!sm&&!fm.site.dataset.typing);if(typeof syncPermitScan==='function')syncPermitScan(fm);}
   document.addEventListener('click',e=>{const b=e.target.closest('.chips button');if(!b)return;const box=b.parentElement,fm=b.closest('form');
     if(fm.querySelector('fieldset').disabled)return;const inp=fm[box.dataset.for],v=b.dataset.v;
     if(b.dataset.other){inp.dataset.typing='1';inp.value='';if(box.dataset.for==='client')fm.site.value='';inp.dispatchEvent(new Event('input',{bubbles:true}));renderChips(fm);inp.classList.remove('chipfilled');inp.focus();return;}
@@ -1474,7 +1635,7 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
     else{if(mode==='view')videos=newVideos;kind='job';videos=[];loadDraft();setMode('new');renderVideos();}}
   // start a new report from another one: everything except the Job information box (and photos/videos)
   async function copyToNew(src,k,extra){
-    const f=Object.assign({},src);(k==='ppm'?PPMINFO:JOBINFO).forEach(x=>delete f[x]);delete f.jobs;delete f.issuesV;delete f.kind;
+    const f=Object.assign({},src);(k==='ppm'?PPMINFO:JOBINFO).forEach(x=>delete f[x]);delete f.jobs;delete f.issuesV;delete f.kind;['permit','permitWriter','permitUrl','permitExtra'].forEach(x=>delete f[x]);
     const today=new Date().toISOString().slice(0,10);
     if(workingHas(k))await parkStored(k);
     viewing=null;
