@@ -1,5 +1,5 @@
-// Keeps the app opening even with no signal. Version 23f7dcd87f
-const C='mayday-23f7dcd87f';
+// Keeps the app opening even with no signal. Version 5b37d4d126
+const C='mayday-5b37d4d126';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.webmanifest','icon.png','ocr/jsQR.min.js'])).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
