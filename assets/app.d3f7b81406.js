@@ -48,6 +48,7 @@ return false;}
 const gsRaw=(fn,...a)=>{
 const t0=Date.now();
 let delay=0;try{const x=localStorage.getItem('mayday-demo-slow');if(x)delay=Math.max(0,Number(x)||0);}catch(e){}
+try{if(fn==='listReports'){const x=localStorage.getItem('mayday-demo-slowlist');if(x)delay=Math.max(delay,Number(x)||0);}}catch(e){}
 const run=async()=>{if(delay)await new Promise(r=>setTimeout(r,delay));return gsRawInner(fn,...a);};
 let announced=false;
 const t=setTimeout(()=>{announced=true;if(submitWaiting)showSlowModal(true);else toast('Slow connection – still trying…');renderNetStatus();},6000);
@@ -75,7 +76,8 @@ catch(e){const m=errMsg(e);$('pinMsg').textContent=/WRONG_PIN/.test(m)?'Wrong PI
 finally{b.disabled=false;b.textContent='Unlock';}}
 const N=10;
 let state={photos:Array(N).fill(null),photoOrig:Array(N).fill(null),sigs:{},parts:5};
-let reports=[],reportsReady=false,mode='new',viewing=null,viewData=null,kind='job';
+let reports=[],reportsStatus='loading',reportsCached=false,reportsGen=0,reportsTimer=0,mode='new',viewing=null,viewData=null,kind='job';
+const LISTKEY='mayday-report-list-v1';
 const STATUS={complete:'Complete',temp:'Temporary fix',further:'Further work needed'};
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),3200);}
 function setSubmitLabel(t){const lab=$('submitLab');if(lab)lab.textContent=t;else if($('submitBtn'))$('submitBtn').textContent=t;}
@@ -732,13 +734,16 @@ loc+=obItems.map(i=>`<div class="obrow" data-id="${esc(i.id)}"><span class="hrow
       ${i.status==='failed'?'<button type="button" class="obdraft">Edit</button>':''}${i.status!=='sending'?'<button type="button" class="obdel">Delete</button>':''}</div>`).join('');
 $('homeLocal').innerHTML=loc;$('homeLocalSec').hidden=!loc;$('homeSend').hidden=!obItems.some(i=>i.status!=='sending');
 const t=new Date(),iso=t.toISOString().slice(0,10),uk=t.toLocaleDateString('en-GB');
-if(!reportsReady){$('homeToday').innerHTML='<p class="hnone hload">Loading today’s reports…</p>';return;}
+updateCntLine();
+const head=reportsHeadHtml();
+if(reportsStatus!=='ok'&&!reportsCached){$('homeToday').innerHTML=head||reportsLoadHtml();return;}
 const rows=reports.filter(r=>r.date===iso||String(r.submitted||'').indexOf(uk)===0).slice(0,8);
-$('homeToday').innerHTML=rows.length?rows.map(r=>{const st=r.status||'';return`<button type="button" class="hrow" data-id="${esc(r.id)}"><span><b>${r.kind==='ppm'?'📋 ':''}${esc(r.reportNo)} · ${esc(r.client||'')}</b>
-      <small>${esc(r.kind==='ppm'?(r.machine||r.site||''):[r.line,r.machine].filter(Boolean).join(' · '))}</small></span><span class="pill ${st==='complete'?'':st||'none'}">${esc(STATUS[st]||'')}</span></button>`;}).join(''):'<p class="hnone">Nothing saved today yet.</p>';}
+const body=rows.length?rows.map(r=>{const st=r.status||'';return`<button type="button" class="hrow" data-id="${esc(r.id)}"><span><b>${r.kind==='ppm'?'📋 ':''}${esc(r.reportNo)} · ${esc(r.client||'')}</b>
+      <small>${esc(r.kind==='ppm'?(r.machine||r.site||''):[r.line,r.machine].filter(Boolean).join(' · '))}</small></span><span class="pill ${st==='complete'?'':st||'none'}">${esc(STATUS[st]||'')}</span></button>`;}).join(''):(reportsStatus==='ok'?'<p class="hnone">Nothing saved today yet.</p>':'');
+$('homeToday').innerHTML=head+body;}
 $('homeLocal').addEventListener('click',e=>{const pk=e.target.closest('[data-park]');if(pk){openParked(pk.dataset.park);return;}const pdl=e.target.closest('[data-pdel]');if(pdl){const d=parked.find(x=>x.id===pdl.dataset.pdel);ask('Delete this draft'+(d?' ('+d.label+')':'')+'? It can\'t be brought back.','Delete','Keep').then(y=>{if(y)deleteParked(pdl.dataset.pdel);});return;}const o=e.target.closest('[data-open]');if(o){if(o.dataset.open==='edit'){resumeEdit();return;}openWorking(o.dataset.open==='ppm'?'ppm':'job');return;}obClick(e);});
 $('homeSend').addEventListener('click',e=>$('obSend').click());
-$('homeToday').addEventListener('click',e=>{const r=e.target.closest('.hrow');if(r)openReport(r.dataset.id);});
+$('homeToday').addEventListener('click',e=>{if(e.target.closest('[data-retry-reports]')){refresh();return;}const r=e.target.closest('.hrow');if(r)openReport(r.dataset.id);});
 $('homeAll').addEventListener('click',()=>{setMode('list');refresh();});
 $('tabHome').addEventListener('click',async()=>{if(mode==='admin'||mode==='adminlock'){closeAdmin();return;}if(mode==='settings'&&sDirty&&!await ask('You haven\'t saved your changes to the lists. Leave without saving?','Leave','Stay'))return;
 if(mode==='edit'){editSave(true);toast('Your changes are kept on this phone – carry on from Home');}
@@ -982,20 +987,53 @@ $('tabPpm').addEventListener('click',async()=>{if(!(mode==='new'&&kind==='ppm')&
 $('tabList').addEventListener('click',()=>{setMode('list');refresh();});
 $('vBack').addEventListener('click',async()=>{if(mode==='edit'){if(editSnap&&editSnap.id===viewing&&!await ask('Throw away your changes to '+editSnap.no+'?','Throw away','Keep editing'))return;editDrop();openReport(viewing);return;}viewing=null;setMode('list');renderList();});
 $('refresh').addEventListener('click',refresh);
-async function refresh(){if(!HAS_GS){reportsReady=true;renderList();if(mode==='home')renderHome();return;}if(!netOnline()){reportsReady=true;if(mode==='list')$('list').innerHTML='<p class="empty">This needs an internet connection. Check your signal and press Refresh.</p>';if(mode==='home')renderHome();return;}
-if(!reports.length)$('list').innerHTML='<p class="empty">Loading reports…</p>';
-try{reports=await gs('listReports')||[];reportsReady=true;$('cnt').textContent=reports.length;updateClients();learnFromList();renderList();if(mode==='home')renderHome();showSameDayBtns();}
-catch(e){reportsReady=true;if(mode==='home')renderHome();$('list').innerHTML='<p class="empty">Couldn\'t load reports – check your signal and press Refresh.</p>';}}
+function readCachedReports(){try{const d=JSON.parse(localStorage.getItem(LISTKEY)||'null');if(d&&Array.isArray(d.reports)){reports=d.reports;reportsCached=true;}}catch(e){}}
+function writeCachedReports(){try{localStorage.setItem(LISTKEY,JSON.stringify({at:Date.now(),reports}));}catch(e){}}
+function reportsLoadHtml(){return'<p class="rload empty"><span class="rspinner" aria-hidden="true"></span> Loading reports…</p>';}
+function reportsFailHtml(){return'<div class="rfail"><p>No connection, can\'t load reports right now</p><button type="button" class="rretry" data-retry-reports>Retry</button></div>';}
+function reportsCacheHtml(){return'<p class="rcache">Showing last saved list</p>';}
+function reportsHeadHtml(){
+if(reportsStatus==='loading'&&!reportsCached)return reportsLoadHtml();
+if(reportsStatus==='loading'&&reportsCached)return'<p class="rload hnone"><span class="rspinner" aria-hidden="true"></span> Loading reports…</p>'+reportsCacheHtml();
+if(reportsStatus==='offline')return reportsFailHtml()+(reportsCached?reportsCacheHtml():'');
+return'';}
+function updateCntLine(){const el=$('cntLine');if(!el)return;
+if(reportsStatus==='ok'||reportsCached)el.innerHTML='<span id="cnt">'+reports.length+'</span> saved';
+else if(reportsStatus==='offline')el.textContent='No connection';
+else el.innerHTML='<span class="rspinner" aria-hidden="true"></span> Loading reports…';}
+function showReportsUi(){updateCntLine();renderList();if(mode==='home')renderHome();}
+async function refresh(){
+if(!HAS_GS){reportsStatus='ok';showReportsUi();return;}
+if(!netOnline()){reportsStatus='offline';showReportsUi();return;}
+const gen=++reportsGen;
+if(reportsStatus!=='ok'){reportsStatus='loading';showReportsUi();}
+if(reportsTimer)clearTimeout(reportsTimer);
+reportsTimer=setTimeout(()=>{if(gen===reportsGen&&reportsStatus==='loading'){reportsStatus='offline';showReportsUi();}},8000);
+try{
+const list=await gs('listReports')||[];
+if(gen!==reportsGen)return;
+if(reportsTimer)clearTimeout(reportsTimer);
+reports=list;reportsCached=false;reportsStatus='ok';
+writeCachedReports();updateClients();learnFromList();showReportsUi();showSameDayBtns();
+}catch(e){
+if(gen!==reportsGen)return;
+if(reportsTimer)clearTimeout(reportsTimer);
+if(reports.length)reportsCached=true;
+reportsStatus='offline';showReportsUi();
+}}
 function renderList(){const el=$('list');
 if(!HAS_GS){el.innerHTML='<p class="empty">Shared reports aren\'t available here.</p>';return;}
+updateCntLine();
+const head=reportsHeadHtml();
+if(reportsStatus!=='ok'&&!reportsCached){el.innerHTML=head||reportsLoadHtml();return;}
 const norm=t=>String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,'').replace(/\d+/g,d=>String(+d));
 const raw=$('q').value,fc=$('fClient').value,qAll=norm(raw),words=raw.split(/\s+/).map(norm).filter(Boolean);
 const rows=reports.filter(r=>{if(listKind&&r.kind!==listKind)return false;if(fc&&(r.client||'')!==fc)return false;if(!qAll)return true;
 const parts=[r.reportNo,r.jobNo,r.client,r.site,r.line,r.machine,r.engineers,r.area];const hay=norm(parts.join(' ')),each=parts.map(norm).join(' ');
 return hay.includes(qAll)||words.every(w=>each.includes(w)||hay.includes(w));});
-if(!reports.length){el.innerHTML='<p class="empty">No reports saved yet.<br>Start one from the Home screen and press Save to server.</p>';return;}
-if(!rows.length){el.innerHTML='<p class="empty">No reports match that search.</p>';return;}
-el.innerHTML=rows.map(r=>{const st=r.status||'';const d=r.date&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)?new Date(r.date+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):(r.date||'');
+if(!reports.length){el.innerHTML=head+(reportsStatus==='ok'?'<p class="empty">No reports saved yet.<br>Start one from the Home screen and press Save to server.</p>':'');return;}
+if(!rows.length){el.innerHTML=head+'<p class="empty">No reports match that search.</p>';return;}
+el.innerHTML=head+rows.map(r=>{const st=r.status||'';const d=r.date&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)?new Date(r.date+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):(r.date||'');
 return`<button type="button" class="card${selected.has(r.id)?' sel':''}" data-id="${esc(r.id)}"><span class="tick"></span><div class="cbody"><div class="top"><span>${r.kind==='ppm'?'📋 ':''}${esc(r.reportNo||'—')} · ${esc(r.client||'No client')}</span><span class="pill ${st==='complete'?'':st||'none'}">${esc(STATUS[st]||'No status')}</span></div>
       <div class="meta">${esc(d)}${r.kind==='ppm'?(r.site?' · '+esc(r.site):'')+(r.machine?' · '+esc(r.machine):''):(r.line?' · Line: '+esc(r.line):'')+(r.machine?' · '+esc(r.machine):'')}</div>
       <div class="meta">${[r.jobNo?'Job '+esc(r.jobNo):'',esc(r.engineers||''),r.videos?'🎥 '+r.videos:''].filter(Boolean).join(' · ')}</div></div></button>`;}).join('');}
@@ -1011,7 +1049,7 @@ $('selEmail').addEventListener('click',()=>{if(!selected.size)return;const ids=[
 const rs=ids.map(id=>reports.find(r=>r.id===id)).filter(Boolean);
 const ems=[...new Set(rs.map(r=>r.clientEmail).filter(Boolean))];
 openEmail(ids,ems.join(', '),rs.map(r=>r.reportNo).join(', '));});
-$('list').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;
+$('list').addEventListener('click',e=>{if(e.target.closest('[data-retry-reports]')){refresh();return;}const c=e.target.closest('.card');if(!c)return;
 if(selecting){const id=c.dataset.id;selected.has(id)?selected.delete(id):selected.add(id);updSel();return;}
 openReport(c.dataset.id);});
 $('q').addEventListener('input',renderList);$('fClient').addEventListener('change',renderList);
@@ -1807,7 +1845,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.matches&&e.target.m
 if($('slowWait'))$('slowWait').addEventListener('click',hideSlowModal);
 if($('slowPhone'))$('slowPhone').addEventListener('click',async()=>{hideSlowModal();submitWaiting=false;const k=kind==='ppm'?'ppm':'job';markDraft(k,true);await parkStored(k);viewing=null;setMode('home');toast('Saved to phone – it will send when you have signal.');});
 $('pinForm').addEventListener('submit',e=>{e.preventDefault();const p=$('pinInput').value.trim();if(p)tryPin(p);});
-loadPpmDraft();loadDraft();setMode('home');loadOutbox();
+readCachedReports();loadPpmDraft();loadDraft();setMode('home');loadOutbox();
 if(!HAS_GS)$('offline').hidden=false;
 else if(!PIN)showPin('');
 else gsRaw('checkPin',PIN).then(startData).catch(e=>{if(/WRONG_PIN/.test(errMsg(e))){try{localStorage.removeItem(PKEY);}catch(x){}showPin('The team PIN has changed. Enter the new one.');}else startData();});
