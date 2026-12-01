@@ -94,7 +94,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');cle
 function setSubmitLabel(t){const lab=$('submitLab');if(lab)lab.textContent=t;else if($('submitBtn'))$('submitBtn').textContent=t;}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 const reduceMotion=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-function scrollToEl(el,block){if(!el||!el.scrollIntoView)return;el.scrollIntoView({behavior:reduceMotion()?'auto':'smooth',block:block||'center'});}
+function scrollToEl(el,block){if(!el||!el.scrollIntoView)return;const fs=el.closest&&el.closest('section.folded');if(fs)unfoldSec(fs);el.scrollIntoView({behavior:reduceMotion()?'auto':'smooth',block:block||'center'});}
 const isPic=p=>!!p&&!String(p).startsWith('pending:');
 const isPend=p=>String(p||'').startsWith('pending:');
 function showOpenSkel(on,msg){const s=$('openSkel');if(!s)return;if(msg){const m=s.querySelector('.sk-msg');if(m)m.textContent=msg;}s.hidden=!on;}
@@ -755,6 +755,30 @@ function showStep(n,quiet){step=n;document.body.classList.remove('athub');
 if(n&&!quiet){const sec=curForm().querySelector('section[data-step="'+n+'"]');if(sec)sec.scrollIntoView({behavior:'smooth',block:'start'});}}
 document.addEventListener('click',e=>{const c=e.target.closest('.hcard');if(c){showStep(+c.dataset.go);return;}});
 function reveal(el){}
+function secSummary(sec){const bits=[];
+sec.querySelectorAll('.chips button.on').forEach(b=>bits.push(b.textContent.trim()));
+sec.querySelectorAll('input[type=text],input[type=date],input[type=time],input[type=number],input[type=email],textarea,select').forEach(el=>{
+if(el.offsetParent===null&&!el.closest('.secbody'))return;if(el.classList.contains('chipfilled'))return;const v=String(el.value||'').trim();if(v&&bits.length<6)bits.push(v.replace(/\s+/g,' ').slice(0,40));});
+sec.querySelectorAll('.checks input:checked').forEach(c=>{const l=c.closest('label');if(l&&bits.length<6)bits.push(l.textContent.trim());});
+const ph=sec.querySelectorAll('.box.has').length;if(ph)bits.push(ph+' photo'+(ph>1?'s':''));
+const t=[...new Set(bits)].join(' · ');return t.length>90?t.slice(0,88)+'…':t;}
+function foldSec(sec){const sum=sec.querySelector(':scope>.foldsum');if(sum){const t=secSummary(sec);sum.innerHTML='<span class="fs-t">'+esc(t||'Nothing filled in yet')+'</span><span class="fs-e">Edit</span>';}
+sec.classList.add('folded');}
+function unfoldSec(sec){sec.classList.remove('folded');}
+function unfoldAll(){document.querySelectorAll('section.folded').forEach(unfoldSec);}
+function addDoneButtons(fm){fm.querySelectorAll('section[data-step]').forEach(sec=>{if(sec.querySelector(':scope .secdone'))return;
+const inner=sec.querySelector('.secbody-in')||sec.querySelector('.secbody');const h=sec.querySelector(':scope>h2');if(!inner||!h)return;
+const sum=document.createElement('button');sum.type='button';sum.className='foldsum no-print';h.insertAdjacentElement('afterend',sum);
+const row=document.createElement('div');row.className='donerow no-print';row.innerHTML='<button type="button" class="secdone">Done ✓</button>';inner.appendChild(row);});}
+[form,pform].forEach(addDoneButtons);
+document.addEventListener('click',e=>{
+const d=e.target.closest('.secdone');
+if(d){const sec=d.closest('section');if(!sec)return;foldSec(sec);
+let nx=sec.nextElementSibling;while(nx&&(nx.tagName!=='SECTION'||nx.hidden||nx.offsetParent===null))nx=nx.nextElementSibling;
+const go=nx||sec;const y=go.getBoundingClientRect().top+window.scrollY-72;window.scrollTo({top:Math.max(0,y),behavior:reduceMotion()?'auto':'smooth'});return;}
+const f=e.target.closest('section.folded>.foldsum,section.folded>h2');
+if(f){const sec=f.closest('section');unfoldSec(sec);const y=sec.getBoundingClientRect().top+window.scrollY-72;window.scrollTo({top:Math.max(0,y),behavior:reduceMotion()?'auto':'smooth'});}});
+document.addEventListener('focusin',e=>{const sec=e.target.closest&&e.target.closest('section.folded');if(sec&&!e.target.classList.contains('foldsum'))unfoldSec(sec);});
 const DEFAULT_CLIENTS=[['Walkers',['Bursom','Leycroft','Coventry']],['McCain',['Peterborough','Scarborough']],['Mayday',['Unit']]];
 let clients=DEFAULT_CLIENTS;try{const x=JSON.parse(localStorage.getItem(sk('mayday-clients'))||'null');if(Array.isArray(x)&&x.length)clients=x;}catch(e){}
 function renderChips(fm){const cv=fm.client.value.trim().toLowerCase(),sv=fm.site.value.trim().toLowerCase();
@@ -1561,7 +1585,7 @@ try{if(localStorage.getItem(sk('mayday-dark'))==='1')document.body.classList.add
 $('darkToggle').checked=document.body.classList.contains('dark');
 $('darkToggle').addEventListener('change',e=>{document.body.classList.toggle('dark',e.target.checked);try{localStorage.setItem(sk('mayday-dark'),e.target.checked?'1':'0');}catch(x){}});
 function curForm(){return kind==='ppm'?pform:form;}
-function setMode(m){const prevMode=mode,prevKind=kind;mode=m;closeTeams();const list=m==='list',edit=m==='edit',ppm=kind==='ppm',home=m==='home';
+function setMode(m){const prevMode=mode,prevKind=kind;mode=m;closeTeams();if(prevMode!==m||prevKind!==kind)unfoldAll();const list=m==='list',edit=m==='edit',ppm=kind==='ppm',home=m==='home';
 const sett=m==='settings';
 const peek=m==='kbpeek';
 const admin=m==='admin',alock=m==='adminlock',adminish=admin||alock;
