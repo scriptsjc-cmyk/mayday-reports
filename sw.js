@@ -1,12 +1,13 @@
-// Mayday Reports f2e8327bd4 — hashed assets cache-first; HTML network-first with cache fallback.
-const C='mayday-f2e8327bd4';
-const PRE=["./", "index.html", "manifest.webmanifest", "icon.png", "ver.json", "assets/app.4b72e64a5a.css", "assets/app.d3f7b81406.js"];
+// Mayday Reports cb4cba56d6 — hashed assets cache-first; HTML network-first with cache fallback.
+const C='mayday-cb4cba56d6';
+const PRE=["./", "index.html", "manifest.webmanifest", "icon.png", "ver.json", "assets/app.cb0a6d1327.css", "assets/app.38af03d0f5.js"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(PRE)).then(()=>self.skipWaiting()));});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&!k.startsWith('mayday-test-')).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
   if(e.request.method!=='GET'||u.origin!==location.origin)return;
   const path=u.pathname;
+  if(/\/test(\/|\.html)/.test(path))return;
   const isVer=/\/ver\.json$/.test(path)||/\/sw\.js$/.test(path);
   const isShell=e.request.mode==='navigate'||/\/(index\.html)?$/.test(path);
   if(isVer){
