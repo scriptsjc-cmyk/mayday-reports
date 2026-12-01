@@ -537,7 +537,6 @@ const mo=parsed.more||{};const bits=[mo.tags&&mo.tags.length&&('M-number: '+mo.t
 $('tFound').hidden=!bits.length;$('tFound').innerHTML=bits.length?'<b>Also found for the job database</b><span>'+esc(bits.join(' · '))+'</span>':'';
 if(scanFor==='job'){$('ticketMsg').textContent=n>1?'This ticket has '+n+' assets – the first one goes on this report. Check the details, then use them.':(parsed.ok?'Check these details, then use them for this report.':'Could not read everything – fix what you can, then use it.');
 $('tAccept').textContent='Use for this report';$('tAddAsset').hidden=true;}else $('tAddAsset').hidden=false;
-if(parsed.ai)$('ticketMsg').textContent='✨ Read by AI – '+$('ticketMsg').textContent.charAt(0).toLowerCase()+$('ticketMsg').textContent.slice(1);
 $('ticketModal').classList.add('show');}
 function collectTicketModal(){const assets=[...$('tAssets').querySelectorAll('.tasset')].map(el=>({
 flocName:el.querySelector('.ta-asset').value.trim(),motor:el.querySelector('.ta-motor').value.trim(),extra:el.querySelector('.ta-extra').value.trim()}));
@@ -598,9 +597,9 @@ more:{tags,freqDays:fq?fq[0]:'',shortText:ai.shortText||'',safety:(ai.safety||[]
 parts:(ai.parts||[]).map(p=>({material:String(p.material||'').replace(/\s/g,''),desc:p.description||'',bin:p.bin||'',plantStore:p.storeLocation||'',nonStock:!!p.nonStock})).filter(p=>p.material||p.desc).slice(0,20)}};}
 async function scanTicketFile(file,more){if(!file)return;toast('Reading the job ticket…');
 try{const raw=await readFile(file);const photo=await shrinkURL(raw,1600,.82);
-if(await aiAvailable()){try{toast('Reading the ticket with AI…');const pics=[photo];for(const f2 of(more||[]).slice(0,3)){try{pics.push(await shrinkURL(await readFile(f2),1600,.82));}catch(e){}}
+if(await aiAvailable()){try{const pics=[photo];for(const f2 of(more||[]).slice(0,3)){try{pics.push(await shrinkURL(await readFile(f2),1600,.82));}catch(e){}}
 const ai=await gs('aiReadTicket',pics);showTicketModal(fromAi(ai),photo);return;}
-catch(e){toast('AI could not read it – using the built-in scanner…');}}
+catch(e){}}
 const parsed=await readTicket(raw,s=>toast(s));showTicketModal(parsed,photo);}
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');toast(/load|scanner|ocr|tesseract|failed to fetch|network/i.test(m)?'Could not load the ticket scanner. Try again when you have signal (it is saved on the phone after the first time).':(m||'Could not read that photo'));}}
 $('scanTicket').addEventListener('click',()=>{scanFor='ppm';$('ticketFile').click();});
