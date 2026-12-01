@@ -1,6 +1,6 @@
-// Mayday Reports 7544f464e4 — hashed assets cache-first; HTML network-first with cache fallback.
-const C='mayday-7544f464e4';
-const PRE=["./", "index.html", "manifest.webmanifest", "icon.png", "ver.json", "assets/app.79d1c0df76.css", "assets/app.9dca47d404.js"];
+// Mayday Reports 5a2de8f477 — hashed assets cache-first; HTML network-first with cache fallback.
+const C='mayday-5a2de8f477';
+const PRE=["./", "index.html", "manifest.webmanifest", "icon.png", "ver.json", "assets/app.66c4553bd2.css", "assets/app.f993d34aa3.js"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(PRE)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
