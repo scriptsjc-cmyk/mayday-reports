@@ -537,6 +537,7 @@ const mo=parsed.more||{};const bits=[mo.tags&&mo.tags.length&&('M-number: '+mo.t
 $('tFound').hidden=!bits.length;$('tFound').innerHTML=bits.length?'<b>Also found for the job database</b><span>'+esc(bits.join(' · '))+'</span>':'';
 if(scanFor==='job'){$('ticketMsg').textContent=n>1?'This ticket has '+n+' assets – the first one goes on this report. Check the details, then use them.':(parsed.ok?'Check these details, then use them for this report.':'Could not read everything – fix what you can, then use it.');
 $('tAccept').textContent='Use for this report';$('tAddAsset').hidden=true;}else $('tAddAsset').hidden=false;
+if(parsed.ai)$('ticketMsg').textContent='✨ Read by AI – '+$('ticketMsg').textContent.charAt(0).toLowerCase()+$('ticketMsg').textContent.slice(1);
 $('ticketModal').classList.add('show');}
 function collectTicketModal(){const assets=[...$('tAssets').querySelectorAll('.tasset')].map(el=>({
 flocName:el.querySelector('.ta-asset').value.trim(),motor:el.querySelector('.ta-motor').value.trim(),extra:el.querySelector('.ta-extra').value.trim()}));
@@ -560,7 +561,7 @@ toast(jobs.length>1?('Added '+jobs.length+' inspections from the ticket'):'Inspe
 ticketDraft=null;});
 let scanFor='ppm';
 function ticketDbData(d,a,mo,parsed){const h=(parsed&&parsed.header)||{};const tags=(mo.tags||[]).slice();
-const tagHere=String(a&&a.equipDesc||'').match(/\bM\s?(\d{4,5})\b/);if(tagHere&&tags.indexOf('M'+tagHere[1])<0)tags.unshift('M'+tagHere[1]);
+const tagHere=String(a&&a.equipDesc||'').match(/\bM\s?(\d{4,5})\b/);if(tagHere&&tags.indexOf('M'+tagHere[1])<0)tags.unshift('M'+tagHere[1]);if(a&&a.tag){const i=tags.indexOf(a.tag);if(i>0)tags.splice(i,1);if(i!==0)tags.unshift(a.tag);}
 return{wo:d.wo||'',task:d.task||'',freqDays:mo.freqDays||'',tags,equipNo:(a&&a.motor)||'',funcLoc:(a&&a.floc)||'',station:(a&&a.flocName)||'',equipDesc:(a&&a.equipDesc)||'',
 plan:h.plan||'',planDesc:h.planDesc||'',activity:h.activity||'',priority:h.priority||'',parts:mo.parts||[],safety:mo.safety||[],tools:mo.tools||[],steps:mo.steps||[]};}
 const SAP_WORDS={OILR:'OILER',OUTFD:'OUTFEED',INFD:'INFEED',CONVR:'CONVEYOR',CONV:'CONVEYOR',BLT:'BELT',BELT:'BELT',ARLK:'AIRLOCK',AUGR:'AUGER',FLTR:'FILTER',GBOX:'GEARBOX',MTR:'MOTOR',PCKR:'PACKER',SEALR:'SEALER',CONVBEL:'CONVEYOR BELT'};
@@ -572,23 +573,40 @@ return t.toLowerCase().replace(/(^|[\s-])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).r
 function fillJobFromTicket(d,parsed){const a=Object.assign({},(parsed.assets||[])[0]||{},d.assets[0]||{});const mo=parsed.more||{};if(!d.task&&mo.shortText)d.task=mo.shortText;const tk=ticketDbData(d,a,mo,parsed);
 const set=(name,v)=>{const el=form[name];if(!el||!v)return;if(String(el.value||'').trim())return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));};
 set('jobNo',d.wo);
-const lm=String(a.equipDesc||'').match(/\bL0?(\d{1,2})\b/);if(lm)set('line','Line '+(+lm[1]));
+if(a.line)set('line',a.line);const lm=String(a.equipDesc||'').match(/\bL0?(\d{1,2})\b/);if(lm)set('line','Line '+(+lm[1]));
 set('area',a.flocName?a.flocName.charAt(0)+a.flocName.slice(1).toLowerCase():'');
-set('machine',tidyMachineName(d.task,a.equipDesc));
-set('asset',tk.tags[0]||a.motor||'');
+set('machine',a.machineName||tidyMachineName(d.task,a.equipDesc));
+set('asset',a.tag||tk.tags[0]||a.motor||'');
 set('workedOn',d.task);
 if(!form.client.value.trim()&&/PEPSICO|WALKERS|GB-5052|PM-GB-/i.test(String(parsed._text||'')+' '+(a.floc||''))){const w=(clients||[]).find(c=>/walkers/i.test(c[0]));if(w){form.client.value=w[0];form.client.dispatchEvent(new Event('input',{bubbles:true}));}}
 form.ticketx.value=JSON.stringify(tk);form.ticketx.dispatchEvent(new Event('input',{bubbles:true}));
 renderChips(form);if(typeof save==='function')save(true);
 if(typeof dbxPaint==='function')dbxPaint();
 toast('Filled in from the ticket – check it, then carry on');}
-async function scanTicketFile(file){if(!file)return;toast('Reading the job ticket…');
-try{const raw=await readFile(file);const photo=await shrinkURL(raw,1600,.82);const parsed=await readTicket(raw,s=>toast(s));showTicketModal(parsed,photo);}
+const AIKEY=sk('mayday-ai-on');
+async function aiAvailable(){if(!HAS_GS||!PIN||!netOnline())return false;let c=null;try{c=JSON.parse(localStorage.getItem(AIKEY)||'null');}catch(e){}
+if(c&&Date.now()-c.at<30*60*1000)return!!c.on;
+try{const r=await gs('aiStatus');try{localStorage.setItem(AIKEY,JSON.stringify({on:!!(r&&r.on),at:Date.now()}));}catch(e){}return!!(r&&r.on);}catch(e){return false;}}
+function fromAi(ai){const A=(ai&&ai.assets)||[];const tags=[];A.forEach(a=>{const t=String(a.mNumber||'').match(/M\s?-?\s?(\d{3,6})/i);if(t&&tags.indexOf('M'+t[1])<0)tags.push('M'+t[1]);});
+const h={priority:ai.priority||'',workType:ai.workType||'',activity:ai.activityType||'',plan:ai.maintenancePlan||'',planDesc:'',start:ai.startDate||'',finish:ai.finishDate||''};
+const assets=A.map(a=>{const t=String(a.mNumber||'').match(/M\s?-?\s?(\d{3,6})/i);return{floc:a.functionalLocation||'',flocName:a.area||'',motor:String(a.equipmentNo||'').replace(/\s/g,''),equipDesc:a.equipmentText||'',
+tag:t?'M'+t[1]:'',line:a.line||'',machineName:a.machineName||'',
+extra:[a.functionalLocation&&('Functional Location: '+a.functionalLocation),a.equipmentText&&('Equipment: '+a.equipmentText),h.workType&&('Work Type: '+h.workType),h.priority&&('Priority: '+h.priority),h.activity&&('Maint. Activity Type: '+h.activity),h.plan&&('Maintenance Plan: '+h.plan),h.start&&('Basic Start Date: '+h.start),ai.handwrittenNotes&&('Handwritten: '+ai.handwrittenNotes)].filter(Boolean).join('\n')};});
+const fq=String(ai.frequencyDays||'').match(/\d+/);
+return{wo:String(ai.workOrder||'').replace(/\s/g,''),task:ai.shortText||'',assets,header:h,extra:'',ok:!!(ai.workOrder||assets.length),ai:true,_text:JSON.stringify(ai),
+more:{tags,freqDays:fq?fq[0]:'',shortText:ai.shortText||'',safety:(ai.safety||[]).slice(0,8),tools:(ai.tools||[]).slice(0,12),steps:(ai.steps||[]).slice(0,20),
+parts:(ai.parts||[]).map(p=>({material:String(p.material||'').replace(/\s/g,''),desc:p.description||'',bin:p.bin||'',plantStore:p.storeLocation||'',nonStock:!!p.nonStock})).filter(p=>p.material||p.desc).slice(0,20)}};}
+async function scanTicketFile(file,more){if(!file)return;toast('Reading the job ticket…');
+try{const raw=await readFile(file);const photo=await shrinkURL(raw,1600,.82);
+if(await aiAvailable()){try{toast('Reading the ticket with AI…');const pics=[photo];for(const f2 of(more||[]).slice(0,3)){try{pics.push(await shrinkURL(await readFile(f2),1600,.82));}catch(e){}}
+const ai=await gs('aiReadTicket',pics);showTicketModal(fromAi(ai),photo);return;}
+catch(e){toast('AI could not read it – using the built-in scanner…');}}
+const parsed=await readTicket(raw,s=>toast(s));showTicketModal(parsed,photo);}
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');toast(/load|scanner|ocr|tesseract|failed to fetch|network/i.test(m)?'Could not load the ticket scanner. Try again when you have signal (it is saved on the phone after the first time).':(m||'Could not read that photo'));}}
 $('scanTicket').addEventListener('click',()=>{scanFor='ppm';$('ticketFile').click();});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-scan]');if(!b)return;scanFor=b.dataset.scan==='job'?'job':'ppm';$('ticketFile').click();});
-$('ticketFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';scanTicketFile(f);});
-if(window.__demo){window.__maydayTicketFor=k=>{scanFor=k;};window.__maydayTicketExtras=ticketExtras;window.__maydayReadTicket=readTicket;window.__maydayParse=txt=>MaydayTicket.parseJobTicket(txt);window.__maydayShowTicket=showTicketModal;}
+$('ticketFile').addEventListener('change',e=>{const fl=[...(e.target.files||[])];e.target.value='';scanTicketFile(fl[0],fl.slice(1));});
+if(window.__demo){window.__maydayScanFile=scanTicketFile;window.__maydayTicketFor=k=>{scanFor=k;};window.__maydayTicketExtras=ticketExtras;window.__maydayReadTicket=readTicket;window.__maydayParse=txt=>MaydayTicket.parseJobTicket(txt);window.__maydayShowTicket=showTicketModal;}
 const PERMIT_HOST='https://pepsico.e-ptw.co.uk/qr-plaques/permit/';
 const PERMIT_RE=/https:\/\/pepsico\.e-ptw\.co\.uk\/qr-plaques\/permit\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 function canonicalPermitLink(u){const s=String(u||'').trim().split('#')[0].trim();const m=s.match(/^https:\/\/pepsico\.e-ptw\.co\.uk\/qr-plaques\/permit\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i);return m?PERMIT_HOST+m[1].toLowerCase():'';}
