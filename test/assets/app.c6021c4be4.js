@@ -919,7 +919,7 @@ const DB_SEV={watch:['Watch it','warn'],soon:['Fix soon','soon'],urgent:['Urgent
 const DB_READ=[['Motor current','A'],['Motor temp','°C'],['Gearbox temp','°C'],['Bearing temp','°C'],['Vibration','mm/s'],['Pressure','bar'],['Speed','rpm'],['Belt tension',''],['Oil level',''],['Other','']];
 const DB_DETAILS=['Make','Model','Serial no.','Year fitted','Motor','Gearbox','Belt / chain','Bearings','Seals','Lubricant','Isolation point','Guarding / access','Supplier','Manual / drawing ref'];
 const DB_IDENT=[['name','Asset name'],['tags','M-number / tag'],['equipNo','Equipment no.'],['funcLoc','Functional location'],['line','Line'],['area','Area'],['aliases','Also called']];
-let dbSite='',dbData=null,dbStack=[],dbM=null,dbTab='log',dbFilter='all',dbQ='',dbList='machines',dbQueue=[],dbBusy=false,dbForm=null,dbFlushing=false;
+let dbOnlyOpen=false,dbSite='',dbData=null,dbStack=[],dbM=null,dbTab='log',dbFilter='all',dbQ='',dbList='machines',dbQueue=[],dbBusy=false,dbForm=null,dbFlushing=false;
 const dbImg={};
 const DBQ='db-queue';
 const dbBy=()=>{try{return localStorage.getItem(sk('mayday-db-by'))||'';}catch(e){return'';}};
@@ -993,20 +993,27 @@ function dbMatch(m,q){if(!q)return true;const hay=dbNorm([m.name,m.tags,m.aliase
 function dbPartMatch(p,q){const hay=dbNorm([p.material,p.desc,p.bin,p.plantStore].join(' '));return q.split(/\s+/).filter(Boolean).every(w=>hay.indexOf(dbNorm(w))>=0);}
 function dbResChip(m){const r=String(m.lastResult||'');if(!r)return'';const cls=/no access|not done|further|issue found|temporary/i.test(r)?'warn':/ok|fixed|complete/i.test(r)?'ok':'';
 return`<span class="dbchip ${cls}">${esc(r.length>28?r.slice(0,26)+'…':r)}${m.lastResultDate?' · '+esc(dbDate(m.lastResultDate)):''}</span>`;}
-function dbMachCard(m){const pend=dbQueue.filter(x=>x.machineId===m.id).length;
-return`<button type="button" class="dbm" data-db="open" data-id="${esc(m.id)}">
-      <span class="dbm-t"><b>${esc(dbMName(m))}</b>${m.tags&&m.name&&m.name.indexOf(m.tags)<0?`<small>${esc(m.tags)}</small>`:''}</span>
+function dbStatus(m){if(m.openProblem)return m.openProblem.severity==='urgent'?'bad':'warn';const r=String(m.lastResult||'');
+if(!r)return'none';return/no access|not done|further|issue found|temporary/i.test(r)?'warn':'ok';}
+function dbMachCard(m){const pend=dbQueue.filter(x=>x.machineId===m.id).length;const st=dbStatus(m);
+const tag=m.tags&&m.name&&m.name.indexOf(String(m.tags).split(',')[0])<0?String(m.tags).split(',')[0].trim():'';
+const logN=(m.nLog||0)-(m.nJobs||0);
+return`<button type="button" class="dbm st-${st}" data-db="open" data-id="${esc(m.id)}">
+      <span class="dbm-t"><b>${esc(dbMName(m))}</b><span class="dbm-meta">${tag?`<span class="dbpill">${esc(tag)}</span>`:''}${m.equipNo?`<span class="dbm-eq">${esc(m.equipNo)}</span>`:''}</span></span>
       ${m.openProblem?`<span class="dbm-p ${m.openProblem.severity==='urgent'?'bad':''}">⚠️ ${esc(m.openProblem.title)}</span>`:''}
-      <span class="dbm-c">${dbResChip(m)}<span class="dbchip">${m.nJobs||0} job${m.nJobs===1?'':'s'}</span>${(m.nLog||0)-(m.nJobs||0)>0?`<span class="dbchip">${(m.nLog||0)-(m.nJobs||0)} log</span>`:''}${pend?`<span class="dbchip warn">${pend} waiting</span>`:''}</span>
+      <span class="dbm-c"><span class="dbm-last">${m.lastResult?esc(m.lastResult.length>30?m.lastResult.slice(0,28)+'…':m.lastResult):'No reports yet'}${m.lastResultDate?' · '+esc(dbDate(m.lastResultDate)):''}</span>
+        <span class="dbm-n">${m.nJobs||0} job${m.nJobs===1?'':'s'}${logN>0?' · '+logN+' log':''}${pend?' · <b>'+pend+' waiting</b>':''}</span></span>
       <span class="dbgo">›</span></button>`;}
 function dbPaintHome(loading,msg){
 const top=dbStack[dbStack.length-1];if(mode!=='kbpeek'||!top||top[0]!=='home')return;
 const el=dbRoot();const sites=dbSites();const d=dbData||{machines:[],parts:[],tips:[]};
 const q=dbQ.trim();
-const mach=(d.machines||[]).filter(m=>dbMatch(m,q));
+const mach=(d.machines||[]).filter(m=>dbMatch(m,q)&&(!dbOnlyOpen||m.openProblem));
+const openN=(d.machines||[]).filter(m=>m.openProblem).length;
 const byLine={};mach.forEach(m=>{const k=m.line||'No line given';(byLine[k]=byLine[k]||[]).push(m);});
 const lines=Object.keys(byLine).sort((a,b)=>a==='No line given'?1:b==='No line given'?-1:a.localeCompare(b,undefined,{numeric:true}));
-lines.forEach(l=>byLine[l].sort((a,b)=>dbMName(a).localeCompare(dbMName(b),undefined,{numeric:true})));
+lines.forEach(l=>byLine[l].sort((a,b)=>String(a.area||'~').localeCompare(String(b.area||'~'))||dbMName(a).localeCompare(dbMName(b),undefined,{numeric:true})));
+const lineHtml=l=>{let out='',cur=null;byLine[l].forEach(m=>{const ar=m.area||'';if(ar!==cur){cur=ar;if(ar)out+=`<div class="dbarea">${esc(ar)}</div>`;}out+=dbMachCard(m);});return out;};
 const parts=(d.parts||[]).filter(p=>!q||dbPartMatch(p,q));
 const tips=(d.tips||[]);
 const nameOf=id=>{const m=(d.machines||[]).find(x=>x.id===id);return m?dbMName(m):'';};
@@ -1014,7 +1021,7 @@ const top2=dbStack[dbStack.length-1];
 if(!dbRoot().querySelector('#dbSearch')||dbRoot().dataset.scr!=='home'||!dbPaintHome.typing){
 dbRoot().dataset.scr='home';
 dbRoot().innerHTML=`
-      <div class="dbhead"><div class="co">Mayday Maintenance</div><h1>Job database</h1></div>
+      <div class="dbhead"><div class="co">Mayday Maintenance · Job database</div><h1>${esc(dbSite||'Job database')}</h1>${dbSite&&dbClientOf(dbSite)?`<div class="dbsubh">${esc(dbClientOf(dbSite))}</div>`:''}</div>
       <div id="dbQueueBar" class="dbqueue" hidden></div>
       <div class="dbsec"><div class="dblbl">Site</div><div class="dbchips">${sites.map(s=>`<button type="button" data-db="site" data-site="${esc(s)}" class="${s===dbSite?'on':''}">${esc(s)}</button>`).join('')||'<span class="dbmuted">No sites yet – add them in Settings.</span>'}</div></div>
       <div class="dbsearch"><input type="search" id="dbSearch" placeholder="Search assets, M-numbers, part numbers…" value="${esc(dbQ)}" autocomplete="off" autocorrect="off" enterkeyhint="search"></div>
@@ -1022,13 +1029,16 @@ dbRoot().innerHTML=`
       <button type="button" class="dbbtn" data-db="newm">＋ Add an asset to ${esc(dbSite||'this site')}</button>
       <details class="dbmore"><summary>More</summary>
         <button type="button" class="dbbtn ghost" data-db="fill">↻ Fill from existing reports</button>
-        <p class="dbmuted">Reads every saved report again and adds anything missing. Safe to run more than once.</p></details>`;
+        <p class="dbmuted">Reads every saved report again and adds anything missing. Safe to run more than once.</p>
+        <button type="button" class="dbbtn ghost" data-db="tidy">▦ Tidy the Google Sheet</button>
+        <p class="dbmuted">Colours, column widths and sorting on the database tabs. Doesn't change any data.</p></details>`;
 const s=$('dbSearch');if(s)s.addEventListener('input',()=>{dbQ=s.value;dbPaintHome.typing=true;try{dbPaintHome();}finally{dbPaintHome.typing=false;}});}
 let list='';
 if(loading)list='<p class="dbempty"><span class="rspinner" aria-hidden="true"></span> Loading…</p>';
 else if(dbList==='machines'){
-list=lines.length?lines.map(l=>`<div class="dbline"><h3>${esc(l)}</h3>${byLine[l].map(dbMachCard).join('')}</div>`).join(''):
-`<p class="dbempty">${q?'No assets match “'+esc(q)+'”.':'No assets for '+esc(dbSite)+' yet. Save a report for this site, or add one below.'}</p>`;
+list=(dbOnlyOpen?`<div class="dbfilter">Showing assets with an open problem <button type="button" data-db="allassets">Show all</button></div>`:'')+
+(lines.length?lines.map(l=>`<div class="dbline"><h3>${esc(l)} <span>${byLine[l].length}</span></h3>${lineHtml(l)}</div>`).join(''):
+`<p class="dbempty">${dbOnlyOpen?'No open problems at '+esc(dbSite)+'.':q?'No assets match “'+esc(q)+'”.':'No assets for '+esc(dbSite)+' yet. Save a report for this site, or add one below.'}</p>`);
 if(q&&parts.length)list+=`<div class="dbline"><h3>Parts matching “${esc(q)}”</h3>${parts.slice(0,20).map(dbPartRow).join('')}</div>`;
 }else if(dbList==='parts'){
 list=parts.length?`<div class="dbcard">${parts.map(dbPartRow).join('')}</div>`:`<p class="dbempty">${q?'No parts match “'+esc(q)+'”.':'No parts recorded for '+esc(dbSite)+' yet.'}</p>`;
@@ -1036,7 +1046,12 @@ list=parts.length?`<div class="dbcard">${parts.map(dbPartRow).join('')}</div>`:`
 list=tips.length?`<div class="dbcard">${tips.map(t=>`<div class="dbrow"><b>${esc(t.text)}</b><small>${esc([nameOf(t.machineId)||'Whole site',t.by,dbDate(t.date)].filter(Boolean).join(' · '))}</small></div>`).join('')}</div>`:`<p class="dbempty">No tips or watch-outs for ${esc(dbSite)} yet.</p>`;
 }
 $('dbHomeList').innerHTML=`
-      <div class="dbtabs">${[['machines','Assets',(d.machines||[]).length],['parts','Parts',(d.parts||[]).length],['tips','Tips',tips.length]].map(t=>`<button type="button" data-db="list" data-k="${t[0]}" class="${dbList===t[0]?'on':''}">${t[1]} <span>${t[2]}</span></button>`).join('')}</div>
+      <div class="dbstats">
+        <button type="button" data-db="list" data-k="machines" class="${dbList==='machines'&&!dbOnlyOpen?'on':''}"><b>${(d.machines||[]).length}</b><span>Assets</span></button>
+        <button type="button" data-db="openonly" class="${openN?'hot':''} ${dbOnlyOpen?'on':''}"><b>${openN}</b><span>Open problems</span></button>
+        <button type="button" data-db="list" data-k="parts" class="${dbList==='parts'?'on':''}"><b>${(d.parts||[]).length}</b><span>Parts</span></button>
+        <button type="button" data-db="list" data-k="tips" class="${dbList==='tips'?'on':''}"><b>${tips.length}</b><span>Tips</span></button></div>
+      <div class="dbtabs" hidden>${[['machines','Assets',(d.machines||[]).length],['parts','Parts',(d.parts||[]).length],['tips','Tips',tips.length]].map(t=>`<button type="button" data-db="list" data-k="${t[0]}" class="${dbList===t[0]?'on':''}">${t[1]} <span>${t[2]}</span></button>`).join('')}</div>
       ${msg?`<p class="dbnote">${esc(msg)}</p>`:''}
       ${list}`;
 dbPaintQueue();}
@@ -1113,15 +1128,13 @@ body=`<div class="dbcard">${files.length?dbThumbs(files):'<p class="dbempty">No 
 el.dataset.scr='machine';
 el.innerHTML=`${back}
       <div id="dbQueueBar" class="dbqueue" hidden></div>
-      <div class="dbhero">
-        <button type="button" class="dbphoto" data-db="mainpic" aria-label="Main photo">${m.photo?`<img alt="" data-fid="${esc(m.photo)}" data-full="1">`:'<span>📷 Add a main photo</span>'}</button>
+      <div class="dbhero ${m.photo?'has':''}">
+        <button type="button" class="dbphoto" data-db="mainpic" aria-label="Main photo">${m.photo?`<img alt="" data-fid="${esc(m.photo)}" data-full="1">`:'<span>📷 Add a photo of this asset</span>'}</button>
         <div class="dbhero-b">
           <div class="dbwhere">${esc(where)}</div>
           <h1>${esc(dbMName(m))}</h1>
-          ${m.tags&&m.name&&m.name.indexOf(m.tags)<0?`<div class="dbsub">${esc(m.tags)}</div>`:''}
-          ${nums?`<div class="dbsub">${esc(nums)}</div>`:''}
-          ${m.aliases?`<div class="dbsub">Also called: ${esc(String(m.aliases).split(/\s*\|\s*/).slice(0,4).join(', '))}</div>`:''}
-          <div class="dbchips static">${lastRep&&lastRep.severity?`<span class="dbchip ${/ok|fixed|complete/i.test(lastRep.severity)?'ok':'warn'}">Last: ${esc(lastRep.severity)} · ${esc(dbDate(lastRep.date))}</span>`:''}<span class="dbchip">${reports.length} job${reports.length===1?'':'s'}</span><span class="dbchip">${log.length-reports.length} log</span></div>
+          <div class="dbchips static">${lastRep&&lastRep.severity?`<span class="dbchip ${/ok|fixed|complete/i.test(lastRep.severity)?'ok':'warn'}">Last: ${esc(lastRep.severity)} · ${esc(dbDate(lastRep.date))}</span>`:'<span class="dbchip">No reports yet</span>'}<span class="dbchip">${reports.length} job${reports.length===1?'':'s'}</span><span class="dbchip">${log.length-reports.length} log</span></div>
+          <div class="dbfacts">${[['M-number',m.tags],['Equipment no.',m.equipNo],['Line',m.line],['Area',m.area],['Functional location',m.funcLoc],['Also called',m.aliases&&String(m.aliases).split(/\s*\|\s*/).slice(0,3).join(', ')]].filter(x=>x[1]).map(x=>`<div><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join('')}</div>
         </div></div>
       ${msg?`<p class="dbnote">${esc(msg)}</p>`:''}
       <button type="button" class="dbbtn primary" data-db="add">＋ Add to log</button>
@@ -1289,8 +1302,11 @@ dbForm=null;dbStack.pop();if(dbData&&r&&r.machine)dbData.machines.push(r.machine
 catch(e){toast(errMsg(e).replace(/^Error:\s*/,''));if(b){b.disabled=false;b.textContent='Add asset';}}}
 if($('kbPeekView')){
 $('kbPeekView').addEventListener('click',async e=>{const b=e.target.closest('[data-db]');if(!b)return;const a=b.dataset.db;const top=dbStack[dbStack.length-1]||['home'];
-if(a==='site'){dbSite=b.dataset.site;try{localStorage.setItem(sk('mayday-db-site'),dbSite);}catch(x){}dbQ='';dbLoadSite();}
-else if(a==='list'){dbList=b.dataset.k;dbPaintHome();}
+if(a==='site'){dbOnlyOpen=false;dbSite=b.dataset.site;try{localStorage.setItem(sk('mayday-db-site'),dbSite);}catch(x){}dbQ='';dbLoadSite();}
+else if(a==='list'){dbList=b.dataset.k;dbOnlyOpen=false;dbPaintHome();}
+else if(a==='openonly'){dbList='machines';dbOnlyOpen=!dbOnlyOpen;dbPaintHome();}
+else if(a==='allassets'){dbOnlyOpen=false;dbPaintHome();}
+else if(a==='tidy'){b.disabled=true;b.textContent='Tidying the Google Sheet…';try{await gs('kbTidySheet');toast('Google Sheet tidied');}catch(x){toast(errMsg(x).replace(/^Error:\s*/,''));}finally{b.disabled=false;b.textContent='▦ Tidy the Google Sheet';}}
 else if(a==='open'){dbTab='log';dbFilter='all';dbOpenMachine(b.dataset.id);}
 else if(a==='back'){dbBack();if((dbStack[dbStack.length-1]||[])[0]==='home')dbLoadSite(true);}
 else if(a==='cancel'){if(dbForm&&(dbForm.photos&&dbForm.photos.length||dbForm.text||dbForm.title)){if(!await ask('Throw away what you have typed?','Throw away','Keep going'))return;}dbForm=null;dbBack();}
