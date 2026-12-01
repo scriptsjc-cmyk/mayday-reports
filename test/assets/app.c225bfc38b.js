@@ -497,8 +497,11 @@ ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
 ctx.drawImage(img,crop.x,sy,crop.w,sh,0,0,c.width,c.height);ctx.filter='none';
 return c;}
 function loadImage(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src;});}
+const CODE_RE=/\bM([A-Z]{0,3})\s?-?\s?(\d{3,6})\b/gi;
+function assetCodes(s){const out=[];String(s||'').replace(CODE_RE,(x,l,d)=>{const c=l?'M'+l.toUpperCase()+d:'M'+(+d);if(!out.some(o=>codeKey(o)===codeKey(c)))out.push(c);return x;});return out;}
+function codeKey(s){return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/\d+/g,d=>String(+d));}
 function ticketExtras(text){const t=String(text||'');const lines=t.split(/\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
-const tags=[];(t.match(/\bM\s?-?\s?(\d{4,5})\b/g)||[]).forEach(m=>{const k='M'+m.replace(/\D/g,'');if(tags.indexOf(k)<0)tags.push(k);});
+const tags=assetCodes(t);
 const fq=t.match(/\b(\d{1,3})\s?D(?:AY)?S?\b\s*[-,]/i)||t.match(/\b(\d{1,3})\s?DAYS?\b/i);const freqDays=fq?String(+fq[1]):'';
 const parts=[];lines.forEach(l=>{const m=l.match(/\b((?:8|9)0{2,}\d{4,6})\b/);if(!m||m[1].length!==9)return;
 const bin=(l.match(/\b([A-Z][A-Z0-9]{2,8}-\d{2})\b/)||[])[1]||'';const store=(l.match(/\b(\d{4}-\d{4})\b/)||[])[1]||'';
@@ -560,12 +563,12 @@ toast(jobs.length>1?('Added '+jobs.length+' inspections from the ticket'):'Inspe
 ticketDraft=null;});
 let scanFor='ppm';
 function ticketDbData(d,a,mo,parsed){const h=(parsed&&parsed.header)||{};const tags=(mo.tags||[]).slice();
-const tagHere=String(a&&a.equipDesc||'').match(/\bM\s?(\d{4,5})\b/);if(tagHere&&tags.indexOf('M'+tagHere[1])<0)tags.unshift('M'+tagHere[1]);if(a&&a.tag){const i=tags.indexOf(a.tag);if(i>0)tags.splice(i,1);if(i!==0)tags.unshift(a.tag);}
+assetCodes(a&&a.equipDesc).reverse().forEach(c=>{if(!tags.some(x=>codeKey(x)===codeKey(c)))tags.unshift(c);});if(a&&a.tag){const i=tags.indexOf(a.tag);if(i>0)tags.splice(i,1);if(i!==0)tags.unshift(a.tag);}
 return{wo:d.wo||'',task:d.task||'',freqDays:mo.freqDays||'',tags,equipNo:(a&&a.motor)||'',funcLoc:(a&&a.floc)||'',station:(a&&a.flocName)||'',equipDesc:(a&&a.equipDesc)||'',
 plan:h.plan||'',planDesc:h.planDesc||'',activity:h.activity||'',priority:h.priority||'',parts:mo.parts||[],safety:mo.safety||[],tools:mo.tools||[],steps:mo.steps||[]};}
 const SAP_WORDS={OILR:'OILER',OUTFD:'OUTFEED',INFD:'INFEED',CONVR:'CONVEYOR',CONV:'CONVEYOR',BLT:'BELT',BELT:'BELT',ARLK:'AIRLOCK',AUGR:'AUGER',FLTR:'FILTER',GBOX:'GEARBOX',MTR:'MOTOR',PCKR:'PACKER',SEALR:'SEALER',CONVBEL:'CONVEYOR BELT'};
 function sapWords(x){return String(x||'').split(/[\s-]+/).map(w=>{const u=w.toUpperCase();return SAP_WORDS[u]||(u.length>2&&SAP_WORDS[u.replace(/^DE/,'')]?'DE-'+SAP_WORDS[u.replace(/^DE/,'')]:w);}).join(' ').replace(/DE OILER|DE-OILER/gi,'DE-OILER');}
-function tidyMachineName(task,desc){let t=String(task||'').replace(/^\s*\d{1,3}\s?D(AY)?S?\s*[-,]?\s*/i,'').replace(/^[A-Z]{2,4}\s*,\s*/,'').replace(/\b[A-Z]{4,8}\s*,\s*/g,'').replace(/\bM\s?\d{4,5}\b/gi,'').replace(/[,;]+/g,' ').replace(/\s+/g,' ').trim();
+function tidyMachineName(task,desc){let t=String(task||'').replace(/^\s*\d{1,3}\s?D(AY)?S?\s*[-,]?\s*/i,'').replace(/^[A-Z]{2,4}\s*,\s*/,'').replace(/\b[A-Z]{4,8}\s*,\s*/g,'').replace(/\bM[A-Z]{0,3}\s?-?\s?\d{3,6}\b/gi,'').replace(/[,;]+/g,' ').replace(/\s+/g,' ').trim();
 if(t.length<4){const bits=String(desc||'').split(/[;,]/).map(x=>x.trim()).filter(Boolean);const kind=(bits[0]||'').split(':')[1]||'';
 t=sapWords(bits.slice(1).filter(x=>!/^(L\d|PC\d|M\d)/i.test(x)).join(' ')+' '+kind).replace(/\s+/g,' ').trim();}
 return t.toLowerCase().replace(/(^|[\s-])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(/Deoiler/g,'De-oiler');}
@@ -581,15 +584,16 @@ if(!form.client.value.trim()&&/PEPSICO|WALKERS|GB-5052|PM-GB-/i.test(String(pars
 form.ticketx.value=JSON.stringify(tk);form.ticketx.dispatchEvent(new Event('input',{bubbles:true}));
 renderChips(form);if(typeof save==='function')save(true);
 if(typeof dbxPaint==='function')dbxPaint();
-toast('Filled in from the ticket – check it, then carry on');}
+toast('Filled in from the ticket – check it, then carry on');
+if(typeof dbxAutoMatch==='function')setTimeout(dbxAutoMatch,400);}
 const AIKEY=sk('mayday-ai-on');
 async function aiAvailable(){if(!HAS_GS||!PIN||!netOnline())return false;let c=null;try{c=JSON.parse(localStorage.getItem(AIKEY)||'null');}catch(e){}
 if(c&&Date.now()-c.at<30*60*1000)return!!c.on;
 try{const r=await gs('aiStatus');try{localStorage.setItem(AIKEY,JSON.stringify({on:!!(r&&r.on),at:Date.now()}));}catch(e){}return!!(r&&r.on);}catch(e){return false;}}
-function fromAi(ai){const A=(ai&&ai.assets)||[];const tags=[];A.forEach(a=>{const t=String(a.mNumber||'').match(/M\s?-?\s?(\d{3,6})/i);if(t&&tags.indexOf('M'+t[1])<0)tags.push('M'+t[1]);});
+function fromAi(ai){const A=(ai&&ai.assets)||[];const tags=assetCodes(A.map(a=>a.mNumber||'').join(' '));
 const h={priority:ai.priority||'',workType:ai.workType||'',activity:ai.activityType||'',plan:ai.maintenancePlan||'',planDesc:'',start:ai.startDate||'',finish:ai.finishDate||''};
-const assets=A.map(a=>{const t=String(a.mNumber||'').match(/M\s?-?\s?(\d{3,6})/i);return{floc:a.functionalLocation||'',flocName:a.area||'',motor:String(a.equipmentNo||'').replace(/\s/g,''),equipDesc:a.equipmentText||'',
-tag:t?'M'+t[1]:'',line:a.line||'',machineName:a.machineName||'',
+const assets=A.map(a=>{const t=assetCodes(a.mNumber)[0]||'';return{floc:a.functionalLocation||'',flocName:a.area||'',motor:String(a.equipmentNo||'').replace(/\s/g,''),equipDesc:a.equipmentText||'',
+tag:t,line:a.line||'',machineName:a.machineName||'',
 extra:[a.functionalLocation&&('Functional Location: '+a.functionalLocation),a.equipmentText&&('Equipment: '+a.equipmentText),h.workType&&('Work Type: '+h.workType),h.priority&&('Priority: '+h.priority),h.activity&&('Maint. Activity Type: '+h.activity),h.plan&&('Maintenance Plan: '+h.plan),h.start&&('Basic Start Date: '+h.start),ai.handwrittenNotes&&('Handwritten: '+ai.handwrittenNotes)].filter(Boolean).join('\n')};});
 const fq=String(ai.frequencyDays||'').match(/\d+/);
 return{wo:String(ai.workOrder||'').replace(/\s/g,''),task:ai.shortText||'',assets,header:h,extra:'',ok:!!(ai.workOrder||assets.length),ai:true,_text:JSON.stringify(ai),
@@ -918,7 +922,7 @@ const DB_TYPE=k=>DB_TYPES.find(x=>x.k===k)||{k:'report',ic:'📋',t:'Report'};
 const DB_SEV={watch:['Watch it','warn'],soon:['Fix soon','soon'],urgent:['Urgent','bad'],fixed:['Fixed now','ok']};
 const DB_READ=[['Motor current','A'],['Motor temp','°C'],['Gearbox temp','°C'],['Bearing temp','°C'],['Vibration','mm/s'],['Pressure','bar'],['Speed','rpm'],['Belt tension',''],['Oil level',''],['Other','']];
 const DB_DETAILS=['Make','Model','Serial no.','Year fitted','Motor','Gearbox','Belt / chain','Bearings','Seals','Lubricant','Isolation point','Guarding / access','Supplier','Manual / drawing ref'];
-const DB_IDENT=[['name','Asset name'],['tags','M-number / tag'],['equipNo','Equipment no.'],['funcLoc','Functional location'],['line','Line'],['area','Area'],['aliases','Also called']];
+const DB_IDENT=[['name','Asset name'],['tags','Asset code (M4106, MJL0018…)'],['equipNo','Equipment no.'],['funcLoc','Functional location'],['line','Line'],['area','Area'],['aliases','Also called']];
 let dbF={client:'',site:'',line:''},dbFOpen=false,dbOnlyOpen=false,dbSite='',dbData=null,dbStack=[],dbM=null,dbTab='log',dbFilter='all',dbQ='',dbList='machines',dbQueue=[],dbBusy=false,dbForm=null,dbFlushing=false;
 const dbImg={};
 const DBQ='db-queue';
@@ -973,7 +977,7 @@ el.innerHTML=`<span>📱 ${n} ${n===1?'entry':'entries'} waiting to send${bad?` 
 function dbGo(scr){dbStack.push(scr);dbRender();window.scrollTo(0,0);}
 function dbBack(){dbStack.pop();if(!dbStack.length)dbStack=[['home']];dbRender();window.scrollTo(0,0);}
 function dbRender(){const top=dbStack[dbStack.length-1]||['home'];
-if(top[0]==='home')dbPaintHome();else if(top[0]==='machine')dbPaintMachine();else if(top[0]==='add')dbPaintAdd();else if(top[0]==='edit')dbPaintEdit();else if(top[0]==='newm')dbPaintNewM();dbPaintQueue();}
+if(top[0]==='home')dbPaintHome();else if(top[0]==='machine')dbPaintMachine();else if(top[0]==='add')dbPaintAdd();else if(top[0]==='edit')dbPaintEdit();else if(top[0]==='newm')dbPaintNewM();else if(top[0]==='merge')dbPaintMerge();dbPaintQueue();}
 async function kbRenderPeek(){
 if(!dbStack.length)dbStack=[['home']];
 await dbLoadQueue();
@@ -1040,7 +1044,7 @@ dbRoot().innerHTML=`
       <div id="dbQueueBar" class="dbqueue" hidden></div>
       <div class="dbfrow"><button type="button" class="dbfbtn ${fl?'on':''}" data-db="fopen">⚙︎ ${fl?'Filter: '+esc(fl):'Set filter'}</button>${fl?'<button type="button" class="dbfx" data-db="fclear" aria-label="Clear filter">✕</button>':''}</div>
       ${dbFOpen?dbFilterPanel(d0):''}
-      <div class="dbsearch"><input type="search" id="dbSearch" placeholder="Search assets, M-numbers, part numbers…" value="${esc(dbQ)}" autocomplete="off" autocorrect="off" enterkeyhint="search"></div>
+      <div class="dbsearch"><input type="search" id="dbSearch" placeholder="Search assets, codes, part numbers…" value="${esc(dbQ)}" autocomplete="off" autocorrect="off" enterkeyhint="search"></div>
       <div id="dbHomeList"></div>
       <button type="button" class="dbbtn" data-db="newm">＋ Add an asset${dbF.site?' to '+esc(dbF.site):''}</button>
       <details class="dbmore"><summary>More</summary>
@@ -1150,7 +1154,7 @@ el.innerHTML=`${back}
           <div class="dbwhere">${esc(where)}</div>
           <h1>${esc(dbMName(m))}</h1>
           <div class="dbchips static">${lastRep&&lastRep.severity?`<span class="dbchip ${/ok|fixed|complete/i.test(lastRep.severity)?'ok':'warn'}">Last: ${esc(lastRep.severity)} · ${esc(dbDate(lastRep.date))}</span>`:'<span class="dbchip">No reports yet</span>'}<span class="dbchip">${reports.length} job${reports.length===1?'':'s'}</span><span class="dbchip">${log.length-reports.length} log</span></div>
-          <div class="dbfacts">${[['M-number',m.tags],['Equipment no.',m.equipNo],['Line',m.line],['Area',m.area],['Functional location',m.funcLoc],['Also called',m.aliases&&String(m.aliases).split(/\s*\|\s*/).slice(0,3).join(', ')]].filter(x=>x[1]).map(x=>`<div><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join('')}</div>
+          <div class="dbfacts">${[['Asset code',m.tags],['Equipment no.',m.equipNo],['Line',m.line],['Area',m.area],['Functional location',m.funcLoc],['Also called',m.aliases&&String(m.aliases).split(/\s*\|\s*/).slice(0,3).join(', ')]].filter(x=>x[1]).map(x=>`<div><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join('')}</div>
         </div></div>
       ${msg?`<p class="dbnote">${esc(msg)}</p>`:''}
       <button type="button" class="dbbtn primary" data-db="add">＋ Add to log</button>
@@ -1274,8 +1278,34 @@ el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="c
         <button type="button" class="dbbtn ghost small" data-db="addfield">＋ Add another detail</button></div>
       <div class="dbcard"><div class="dblbl">Your name</div>${dbByChips(F.by)}</div>
       <button type="button" class="dbbtn save" data-db="saveedit">Save details</button>
-      <p class="dbmuted center">No signal? It's kept on this phone and sent later.</p>`;
+      <p class="dbmuted center">No signal? It's kept on this phone and sent later.</p>
+      <div class="dbcard dbmergebox"><div class="dblbl">Saved twice?</div><p class="dbhint">If this is the same asset as another one on the list (e.g. saved once by its name and once by its code), join them so all its history is in one place.</p>
+        <button type="button" class="dbbtn ghost" data-db="merge">⇄ Same asset as another one…</button></div>`;
 const mi=$('dbMainIn');if(mi)mi.addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{F.photo=await dbFit(await readFile(f),1600,.8);dbPaintEdit();}catch(x){toast('Could not read that photo');}});}
+let dbMergeTo='',dbMergeQ='';
+function dbPaintMerge(){const top=dbStack[dbStack.length-1];const m=dbMach(top[1])||{};const el=dbRoot();el.dataset.scr='merge';
+const q=dbNorm(dbMergeQ);
+const others=((dbData&&dbData.machines)||[]).filter(x=>x.id!==m.id&&x.site===m.site&&(!q||dbNorm([x.name,x.tags,x.aliases,x.line].join(' ')).indexOf(q)>=0))
+.sort((a,b)=>String(a.line||'').localeCompare(String(b.line||''),undefined,{numeric:true})||dbMName(a).localeCompare(dbMName(b)));
+const to=dbMergeTo&&((dbData&&dbData.machines)||[]).find(x=>x.id===dbMergeTo);
+el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="cancel">Cancel</button><b>Same asset</b></div>
+      <div class="dbcard"><div class="dblbl">This one</div><div class="dbxm on"><span><b>${esc(dbMName(m))}</b><small>${esc([m.line,m.tags].filter(Boolean).join(' · '))}</small></span></div>
+        <p class="dbhint">Pick the asset it really is. Its log, parts, tips and photos move onto that one, and “${esc(dbMName(m))}” is kept under “Also called” so reports still find it. Nothing is deleted.</p></div>
+      <div class="dbsearch"><input type="search" id="dbMergeQ" placeholder="Search name or code" value="${esc(dbMergeQ)}" autocomplete="off" autocorrect="off"></div>
+      <div class="dbcard">${others.length?others.map(x=>`<button type="button" class="dbxm pick ${dbMergeTo===x.id?'on':''}" data-db="mpick" data-id="${esc(x.id)}"><span><b>${esc(dbMName(x))}</b><small>${esc([x.line,x.tags,x.nJobs?x.nJobs+' job'+(x.nJobs>1?'s':''):''].filter(Boolean).join(' · '))}</small></span></button>`).join(''):`<p class="dbempty">No other assets on ${esc(m.site||'this site')}${q?' match':''}.</p>`}</div>
+      ${to?`<div class="dbalert"><b>Join them?</b><span>“${esc(dbMName(m))}” goes into <b>${esc(dbMName(to))}</b>${to.line?' ('+esc(to.line)+')':''}. The kept asset keeps its own name and line.</span></div>
+      <label class="dbf"><span>Your name</span></label>${dbByChips(dbForm&&dbForm.by||dbBy())}
+      <button type="button" class="dbbtn save" data-db="mgo">⇄ Join into ${esc(dbMName(to))}</button>`:''}`;
+const s=$('dbMergeQ');if(s)s.addEventListener('input',e=>{dbMergeQ=e.target.value;const pos=e.target.selectionStart;dbPaintMerge();const s2=$('dbMergeQ');if(s2){s2.focus();try{s2.setSelectionRange(pos,pos);}catch(x){}}});}
+async function dbDoMerge(b){const top=dbStack[dbStack.length-1];const from=top[1];const by=(dbForm&&dbForm.by)||dbBy();
+if(!by){toast('Tap your name first');return;}if(!dbMergeTo)return;
+if(!netOnline()){toast('Needs signal – try again when you have it');return;}
+b.disabled=true;b.textContent='Joining…';
+try{const r=await gs('kbMergeMachine',from,dbMergeTo,by);dbSetBy(by);
+const into=r&&r.id||dbMergeTo;dbMergeTo='';dbMergeQ='';dbForm=null;
+if(dbData&&dbData.machines)dbData.machines=dbData.machines.filter(x=>x.id!==from);
+dbStack=[['home']];toast('Joined – all its history is on one asset now');dbTab='log';dbOpenMachine(into);dbLoadSite(true);}
+catch(x){b.disabled=false;b.textContent='Try again';toast(errMsg(x).replace(/^Error:\s*/,''));}}
 async function dbSaveEdit(){
 const top=dbStack[dbStack.length-1];const mid=top[1];const m=dbMach(mid)||{};const F=dbForm;if(!F)return;
 if(!F.by){toast('Tap your name first');return;}
@@ -1337,6 +1367,9 @@ else if(a==='more'){const p=b.previousElementSibling;if(p)p.classList.remove('cl
 else if(a==='add'){dbForm=dbNewForm(b.dataset.k||'');dbGo(['add',top[1],b.dataset.k||'']);}
 else if(a==='edit'){dbForm=null;dbGo(['edit',top[1]]);}
 else if(a==='newm'){dbForm=null;dbGo(['newm']);}
+else if(a==='merge'){dbMergeTo='';dbMergeQ='';dbForm=dbForm||{};dbGo(['merge',top[1]]);}
+else if(a==='mpick'){dbMergeTo=b.dataset.id;dbPaintMerge();const g=dbRoot().querySelector('[data-db="mgo"]');if(g)setTimeout(()=>scrollToEl(g),60);}
+else if(a==='mgo'){dbDoMerge(b);}
 else if(a==='type'){dbForm.type=b.dataset.k;dbPaintAdd();const t=dbRoot().querySelector('[data-k="title"],[data-k="text"]');if(t)setTimeout(()=>scrollToEl(t),60);}
 else if(a==='sev'){dbForm.severity=dbForm.severity===b.dataset.k?'':b.dataset.k;dbPaintAdd();}
 else if(a==='addread'){dbForm.readings.push({label:b.dataset.l==='Other'?'':b.dataset.l,value:'',unit:b.dataset.u||''});dbPaintAdd();const ins=dbRoot().querySelectorAll('[data-f="value"]');if(ins.length)ins[ins.length-1].focus();}
@@ -1346,7 +1379,7 @@ else if(a==='rmpart'){dbForm.parts.splice(+b.dataset.i,1);if(!dbForm.parts.lengt
 else if(a==='rmphoto'){dbForm.photos.splice(+b.dataset.i,1);dbPaintAdd();}
 else if(a==='rmfile'){dbForm.files.splice(+b.dataset.i,1);dbPaintAdd();}
 else if(a==='field'){dbForm.field=b.dataset.v;const cur=dbM&&dbM.machine&&dbM.machine.details&&dbM.machine.details[b.dataset.v];if(cur&&!dbForm.value)dbForm.value=cur;dbPaintAdd();}
-else if(a==='by'){dbForm.by=b.dataset.v;const t=top[0];if(t==='add')dbPaintAdd();else if(t==='edit')dbPaintEdit();else dbPaintNewM();}
+else if(a==='by'){dbForm.by=b.dataset.v;const t=top[0];if(t==='add')dbPaintAdd();else if(t==='edit')dbPaintEdit();else if(t==='merge')dbPaintMerge();else dbPaintNewM();}
 else if(a==='savelog')dbSaveLog();
 else if(a==='saveedit')dbSaveEdit();
 else if(a==='addfield'){dbForm.extra.push({k:'',v:''});dbPaintEdit();}
@@ -1383,14 +1416,25 @@ function dbxSet(o,quiet){const clean=JSON.parse(JSON.stringify(o));
 const empty=!clean.machineId&&!clean.readings.length&&!clean.problems.length&&!String(clean.tip||'').trim()&&!Object.keys(clean.details).length&&!String(clean.setting.what||clean.setting.before||clean.setting.after||'').trim();
 form.dbx.value=empty?'':JSON.stringify(clean);if(!quiet)form.dbx.dispatchEvent(new Event('input',{bubbles:true}));}
 async function dbxLoadSite(){const site=form.site.value.trim();if(!site){dbxSite=null;dbxSiteName='';return;}
-if(site===dbxSiteName&&dbxSite)return;dbxSiteName=site;dbxSite=await dbLoadCache('db-site-'+site);dbxPaintMach();
-if(HAS_GS&&PIN&&netOnline()){try{const d=await gs('kbSite2',site);if(dbxSiteName===site){dbxSite=d;dbSaveCache('db-site-'+site,d);dbxPaintMach();}}catch(e){}}}
-function dbxGuess(){const ms=(dbxSite&&dbxSite.machines)||[];if(!ms.length)return null;
-const tag=(String(form.asset.value+' '+form.machine.value).match(/\bM\s?-?\s?(\d{3,6})\b/i)||[])[1];
-if(tag){const hit=ms.filter(m=>String([m.tags,m.name,m.aliases].join(' ')).replace(/\s/g,'').toUpperCase().indexOf('M'+(+tag))>=0);if(hit.length===1)return hit[0];}
-const eq=String(form.asset.value||'').replace(/\D/g,'');if(eq.length>=10){const hit=ms.filter(m=>String(m.equipNo||'').replace(/\D/g,'')===eq);if(hit.length===1)return hit[0];}
-const nm=dbNorm(form.machine.value);if(nm.length>=4){const hit=ms.filter(m=>[m.name].concat(String(m.aliases||'').split('|')).some(x=>dbNorm(x)===nm));if(hit.length===1)return hit[0];}
+if(site===dbxSiteName&&dbxSite)return;dbxSiteName=site;dbxSite=await dbLoadCache('db-site-'+site);dbxPaintMach();dbxTryAuto();
+if(HAS_GS&&PIN&&netOnline()){try{const d=await gs('kbSite2',site);if(dbxSiteName===site){dbxSite=d;dbSaveCache('db-site-'+site,d);dbxPaintMach();dbxTryAuto();}}catch(e){}}}
+function dbxGuess(strongOnly){const ms=(dbxSite&&dbxSite.machines)||[];if(!ms.length)return null;
+let tk={};try{tk=JSON.parse(form.ticketx&&form.ticketx.value||'{}')||{};}catch(e){}
+const codes=assetCodes([form.asset.value,form.machine.value,(tk.tags||[]).join(' '),tk.equipDesc||''].join(' ')).map(codeKey);
+const one=f=>{const hit=ms.filter(f);return hit.length===1?hit[0]:null;};
+let g=codes.length?one(m=>assetCodes([m.tags,m.name,m.aliases].join(' ')).some(c=>codes.indexOf(codeKey(c))>=0)):null;if(g)return g;
+const eq=String(tk.equipNo||form.asset.value||'').replace(/\D/g,'');if(eq.length>=8){g=one(m=>String(m.equipNo||'').replace(/\D/g,'')===eq);if(g)return g;}
+const fl=dbNorm(tk.funcLoc||'');if(fl.length>=8){g=one(m=>dbNorm(m.funcLoc)===fl);if(g)return g;}
+const nm=dbNorm(form.machine.value);if(nm.length>=4){const line=form.line.value.trim();g=one(m=>(!strongOnly||!line||!m.line||dbNorm(m.line)===dbNorm(line))&&[m.name].concat(String(m.aliases||'').split('|')).some(x=>dbNorm(x)===nm));if(g)return g;}
 return null;}
+function dbxUseDbDetails(m){if(!m||mode==='view')return;
+const put=(name,v)=>{const el=form[name];if(!el||!v||String(el.value).trim()===String(v))return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));};
+put('machine',m.name);put('line',m.line);put('area',m.area);
+const codes=assetCodes(m.tags);if(codes.length&&!assetCodes(form.asset.value).some(c=>codes.some(x=>codeKey(x)===codeKey(c))))put('asset',codes[0]);
+if(typeof renderChips==='function')renderChips(form);if(typeof save==='function')save(true);}
+async function dbxAutoMatch(){try{await dbxLoadSite();dbxTryAuto();}catch(e){}}
+function dbxTryAuto(){if(mode==='view'||!form.ticketx||!form.ticketx.value)return;const o=dbxGet();if(o.machineId||dbxPick)return;const g=dbxGuess(true);if(!g)return;
+o.machineId=g.id;o.machineName=dbMName(g);dbxPick=false;dbxSet(o);dbxUseDbDetails(g);dbxPaintMach();toast('Matched to '+dbMName(g)+(g.line?' · '+g.line:'')+' in the asset database');}
 function dbxPaintMach(){const el=$('dbxMach');if(!el)return;const o=dbxGet();const ro=mode==='view';
 const ms=((dbxSite&&dbxSite.machines)||[]).slice();const line=form.line.value.trim();
 const chosen=o.machineId?(ms.find(m=>m.id===o.machineId)||{id:o.machineId,name:o.machineName||'Chosen asset'}):null;
@@ -1427,7 +1471,7 @@ el.innerHTML=`
       <p class="dbhint">🎤 Tap the mic on your keyboard to talk instead of typing.</p>`;}
 if($('dbxSec')){
 $('dbxSec').addEventListener('click',e=>{const b=e.target.closest('[data-dbx]');if(!b||mode==='view')return;const a=b.dataset.dbx;const o=dbxGet();
-if(a==='pick'){const m=((dbxSite&&dbxSite.machines)||[]).find(x=>x.id===b.dataset.id);o.machineId=b.dataset.id;o.machineName=m?dbMName(m):'';dbxPick=false;dbxSet(o);dbxPaintMach();return;}
+if(a==='pick'){const m=((dbxSite&&dbxSite.machines)||[]).find(x=>x.id===b.dataset.id);o.machineId=b.dataset.id;o.machineName=m?dbMName(m):'';dbxPick=false;dbxSet(o);dbxUseDbDetails(m);dbxPaintMach();return;}
 if(a==='unpick'){delete o.machineId;delete o.machineName;dbxPick=true;dbxSet(o);dbxPaintMach();return;}
 if(a==='list'){dbxPick=true;dbxPaintMach();return;}
 if(a==='addread')o.readings.push({label:b.dataset.l==='Other'?'':b.dataset.l,value:'',unit:b.dataset.u||''});
