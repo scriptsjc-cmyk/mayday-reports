@@ -497,8 +497,8 @@ ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
 ctx.drawImage(img,crop.x,sy,crop.w,sh,0,0,c.width,c.height);ctx.filter='none';
 return c;}
 function loadImage(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src;});}
-const CODE_RE=/\bM([A-Z]{0,3})\s?-?\s?(\d{3,6})\b/gi;
-function assetCodes(s){const out=[];String(s||'').replace(CODE_RE,(x,l,d)=>{const c=l?'M'+l.toUpperCase()+d:'M'+(+d);if(!out.some(o=>codeKey(o)===codeKey(c)))out.push(c);return x;});return out;}
+const CODE_RE=/\bM\s?-?\s?(\d{3,6})\b/gi;
+function assetCodes(s){const out=[];String(s||'').replace(CODE_RE,(x,d)=>{const c='M'+(+d);if(!out.some(o=>codeKey(o)===codeKey(c)))out.push(c);return x;});return out;}
 function codeKey(s){return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/\d+/g,d=>String(+d));}
 function ticketExtras(text){const t=String(text||'');const lines=t.split(/\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
 const tags=assetCodes(t);
@@ -568,7 +568,7 @@ return{wo:d.wo||'',task:d.task||'',freqDays:mo.freqDays||'',tags,equipNo:(a&&a.m
 plan:h.plan||'',planDesc:h.planDesc||'',activity:h.activity||'',priority:h.priority||'',parts:mo.parts||[],safety:mo.safety||[],tools:mo.tools||[],steps:mo.steps||[]};}
 const SAP_WORDS={OILR:'OILER',OUTFD:'OUTFEED',INFD:'INFEED',CONVR:'CONVEYOR',CONV:'CONVEYOR',BLT:'BELT',BELT:'BELT',ARLK:'AIRLOCK',AUGR:'AUGER',FLTR:'FILTER',GBOX:'GEARBOX',MTR:'MOTOR',PCKR:'PACKER',SEALR:'SEALER',CONVBEL:'CONVEYOR BELT'};
 function sapWords(x){return String(x||'').split(/[\s-]+/).map(w=>{const u=w.toUpperCase();return SAP_WORDS[u]||(u.length>2&&SAP_WORDS[u.replace(/^DE/,'')]?'DE-'+SAP_WORDS[u.replace(/^DE/,'')]:w);}).join(' ').replace(/DE OILER|DE-OILER/gi,'DE-OILER');}
-function tidyMachineName(task,desc){let t=String(task||'').replace(/^\s*\d{1,3}\s?D(AY)?S?\s*[-,]?\s*/i,'').replace(/^[A-Z]{2,4}\s*,\s*/,'').replace(/\b[A-Z]{4,8}\s*,\s*/g,'').replace(/\bM[A-Z]{0,3}\s?-?\s?\d{3,6}\b/gi,'').replace(/[,;]+/g,' ').replace(/\s+/g,' ').trim();
+function tidyMachineName(task,desc){let t=String(task||'').replace(/^\s*\d{1,3}\s?D(AY)?S?\s*[-,]?\s*/i,'').replace(/^[A-Z]{2,4}\s*,\s*/,'').replace(/\b[A-Z]{4,8}\s*,\s*/g,'').replace(/\bM\s?-?\s?\d{3,6}\b/gi,'').replace(/[,;]+/g,' ').replace(/\s+/g,' ').trim();
 if(t.length<4){const bits=String(desc||'').split(/[;,]/).map(x=>x.trim()).filter(Boolean);const kind=(bits[0]||'').split(':')[1]||'';
 t=sapWords(bits.slice(1).filter(x=>!/^(L\d|PC\d|M\d)/i.test(x)).join(' ')+' '+kind).replace(/\s+/g,' ').trim();}
 return t.toLowerCase().replace(/(^|[\s-])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(/Deoiler/g,'De-oiler');}
@@ -922,7 +922,7 @@ const DB_TYPE=k=>DB_TYPES.find(x=>x.k===k)||{k:'report',ic:'📋',t:'Report'};
 const DB_SEV={watch:['Watch it','warn'],soon:['Fix soon','soon'],urgent:['Urgent','bad'],fixed:['Fixed now','ok']};
 const DB_READ=[['Motor current','A'],['Motor temp','°C'],['Gearbox temp','°C'],['Bearing temp','°C'],['Vibration','mm/s'],['Pressure','bar'],['Speed','rpm'],['Belt tension',''],['Oil level',''],['Other','']];
 const DB_DETAILS=['Make','Model','Serial no.','Year fitted','Motor','Gearbox','Belt / chain','Bearings','Seals','Lubricant','Isolation point','Guarding / access','Supplier','Manual / drawing ref'];
-const DB_IDENT=[['name','Asset name'],['tags','Asset code (M4106, MJL0018…)'],['equipNo','Equipment no.'],['funcLoc','Functional location'],['line','Line'],['area','Area'],['aliases','Also called']];
+const DB_IDENT=[['name','Asset name'],['tags','M-number (e.g. M4106)'],['equipNo','Equipment no.'],['funcLoc','Functional location'],['line','Line'],['area','Area'],['aliases','Also called']];
 let dbF={client:'',site:'',line:''},dbFOpen=false,dbOnlyOpen=false,dbSite='',dbData=null,dbStack=[],dbM=null,dbTab='log',dbFilter='all',dbQ='',dbList='machines',dbQueue=[],dbBusy=false,dbForm=null,dbFlushing=false;
 const dbImg={};
 const DBQ='db-queue';
@@ -1044,7 +1044,7 @@ dbRoot().innerHTML=`
       <div id="dbQueueBar" class="dbqueue" hidden></div>
       <div class="dbfrow"><button type="button" class="dbfbtn ${fl?'on':''}" data-db="fopen">⚙︎ ${fl?'Filter: '+esc(fl):'Set filter'}</button>${fl?'<button type="button" class="dbfx" data-db="fclear" aria-label="Clear filter">✕</button>':''}</div>
       ${dbFOpen?dbFilterPanel(d0):''}
-      <div class="dbsearch"><input type="search" id="dbSearch" placeholder="Search assets, codes, part numbers…" value="${esc(dbQ)}" autocomplete="off" autocorrect="off" enterkeyhint="search"></div>
+      <div class="dbsearch"><input type="search" id="dbSearch" placeholder="Search assets, M-numbers, part numbers…" value="${esc(dbQ)}" autocomplete="off" autocorrect="off" enterkeyhint="search"></div>
       <div id="dbHomeList"></div>
       <button type="button" class="dbbtn" data-db="newm">＋ Add an asset${dbF.site?' to '+esc(dbF.site):''}</button>
       <details class="dbmore"><summary>More</summary>
@@ -1154,7 +1154,7 @@ el.innerHTML=`${back}
           <div class="dbwhere">${esc(where)}</div>
           <h1>${esc(dbMName(m))}</h1>
           <div class="dbchips static">${lastRep&&lastRep.severity?`<span class="dbchip ${/ok|fixed|complete/i.test(lastRep.severity)?'ok':'warn'}">Last: ${esc(lastRep.severity)} · ${esc(dbDate(lastRep.date))}</span>`:'<span class="dbchip">No reports yet</span>'}<span class="dbchip">${reports.length} job${reports.length===1?'':'s'}</span><span class="dbchip">${log.length-reports.length} log</span></div>
-          <div class="dbfacts">${[['Asset code',m.tags],['Equipment no.',m.equipNo],['Line',m.line],['Area',m.area],['Functional location',m.funcLoc],['Also called',m.aliases&&String(m.aliases).split(/\s*\|\s*/).slice(0,3).join(', ')]].filter(x=>x[1]).map(x=>`<div><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join('')}</div>
+          <div class="dbfacts">${[['M-number',m.tags],['Equipment no.',m.equipNo],['Line',m.line],['Area',m.area],['Functional location',m.funcLoc],['Also called',m.aliases&&String(m.aliases).split(/\s*\|\s*/).slice(0,3).join(', ')]].filter(x=>x[1]).map(x=>`<div><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join('')}</div>
         </div></div>
       ${msg?`<p class="dbnote">${esc(msg)}</p>`:''}
       <button type="button" class="dbbtn primary" data-db="add">＋ Add to log</button>
