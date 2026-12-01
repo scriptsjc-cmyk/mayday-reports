@@ -271,7 +271,7 @@ function collect(){const f={};form.querySelectorAll('input,select,textarea').for
 if(el.type==='checkbox')f[el.name]=el.checked;else if(el.type==='radio'){if(el.checked)f[el.name]=el.value;}else f[el.name]=el.value;});return packFieldExtras(tidyPermitFields(f),form);}
 function fill(fields){form.reset();if(form.asset&&form.asset.dataset)delete form.asset.dataset.hist;histLast='';form.querySelectorAll('input,select,textarea').forEach(el=>{if(!el.name||el.type==='file')return;const v=fields&&fields[el.name];if(v===undefined)return;
 if(el.type==='checkbox')el.checked=!!v;else if(el.type==='radio')el.checked=(el.value===v);else el.value=(v==null?'':(typeof v==='object'?JSON.stringify(v):v));});
-writePermitFields(form,fields||{});applyExtras(fields||{});unpackFieldExtras(form,fields||{});syncJobTypePick();syncPartsSum();syncContactVis();syncTimePh();if(typeof scheduleAssetHist==='function'&&form.asset)scheduleAssetHist(form.asset);}
+writePermitFields(form,fields||{});applyExtras(fields||{});unpackFieldExtras(form,fields||{});syncJobTypePick();syncPartsSum();syncContactVis();syncTimePh();if(typeof scheduleAssetHist==='function'&&form.asset)scheduleAssetHist(form.asset);if(typeof dbxPaint==='function')dbxPaint();}
 function grow(){document.querySelectorAll('form textarea').forEach(t=>{t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px';});}
 form.addEventListener('input',e=>{if(e.target.tagName==='TEXTAREA'){e.target.style.height='auto';e.target.style.height=(e.target.scrollHeight+2)+'px';}});
 let saveT;
@@ -310,12 +310,12 @@ return{k:++pk,wo:src.wo||'',asset:src.asset||src.line||'',motor:src.motor||src.m
 itype:src.itype==='visual'?'visual':src.itype===''?'':'full',ireason:src.ireason||'',issues:(iss||[]).map(newIss),
 result:src.result==='notdone'?'notdone':src.result==='issue'?'issue':'',moreOpen:!!src.moreOpen,
 parts:cleanParts(src.parts),partsOpen:!!src.partsOpen,
-ticketPhoto:src.ticketPhoto||null,ticketPhotoId:src.ticketPhotoId||null,extraOpen:!!(src.extraOpen||src.extra)};}
+ticketPhoto:src.ticketPhoto||null,ticketPhotoId:src.ticketPhotoId||null,extraOpen:!!(src.extraOpen||src.extra),tk:src.tk||null};}
 function jobFromSaved(j,i,photos,ids,v,tickets,ticketIds){const per=v?PER:2,ph=n=>(photos||[])[i*per+n]||null,id=n=>(ids||[])[i*per+n]||null;
 const iss=v?(j.issues||[]).map((t,q)=>({text:t||'',status:(j.issueStatuses||[])[q],photos:[ph(q*2),ph(q*2+1)],photoIds:[id(q*2),id(q*2+1)]}))
 :((j.notes||ph(0)||ph(1))?[{text:j.notes||'',photos:[ph(0),ph(1)],photoIds:[id(0),id(1)]}]:[]);
 return newJob({wo:j.wo,asset:j.asset||j.line,motor:j.motor||j.machine,itype:j.itype||'',ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,issues:iss,
-result:j.result,parts:j.parts,ticketPhoto:(tickets||[])[i]||null,ticketPhotoId:(ticketIds||[])[i]||null});}
+result:j.result,parts:j.parts,ticketPhoto:(tickets||[])[i]||null,ticketPhotoId:(ticketIds||[])[i]||null,tk:j.tk||null});}
 const issHas=x=>!!(String(x.text||'').trim()||x.photos[0]||x.photos[1]);
 const jobHas=j=>!j.fresh&&!!(j.wo||j.asset||j.motor||j.issues.some(issHas)||(j.parts||[]).some(partHas));
 const isIssue=j=>j.issues.some(issHas);
@@ -451,7 +451,7 @@ if(el.type==='checkbox')el.checked=!!v;else el.value=(v==null?'':(typeof v==='ob
 let psaveT;
 function psave(now){if(mode!=='new'||kind!=='ppm')return;clearTimeout(psaveT);psaveT=null;const doSave=()=>{psaveT=null;
 const d={fields:collectP(),jobs:pjobs.filter(jobHas).map(j=>({wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,
-parts:cleanParts(j.parts),issues:j.issues.map(x=>({text:x.text,status:x.status,photos:x.photos,orig:x.orig||null})),ticketPhoto:j.ticketPhoto,ticketPhotoId:j.ticketPhotoId})),subId:psubId};
+parts:cleanParts(j.parts),issues:j.issues.map(x=>({text:x.text,status:x.status,photos:x.photos,orig:x.orig||null})),ticketPhoto:j.ticketPhoto,ticketPhotoId:j.ticketPhotoId,tk:j.tk||null})),subId:psubId};
 IDB.set('draft-ppm',{subId:psubId,photos:d.jobs.map(j=>j.issues.map(x=>x.photos)),tickets:d.jobs.map(j=>j.ticketPhoto||null)}).catch(()=>{});
 try{localStorage.setItem(PPMKEY,JSON.stringify(d));}catch(e){try{d.jobs.forEach(j=>{j.issues.forEach(x=>x.photos=[null,null]);j.ticketPhoto=null;});localStorage.setItem(PPMKEY,JSON.stringify(d));}catch(e2){}}};if(now===true)doSave();else psaveT=setTimeout(doSave,250);}
 function clearPpmDraft(){markDraft('ppm',false);clearTimeout(psaveT);try{localStorage.removeItem(PPMKEY);}catch(e){}IDB.del('draft-ppm').catch(()=>{});}
@@ -469,7 +469,7 @@ if(ch)renderJobs();}).catch(()=>{});}
 pform.addEventListener('input',e=>{if(!e.target.closest('#jobs'))psave();});
 pform.addEventListener('change',e=>{if(!e.target.closest('#jobs')&&e.target.type!=='file')psave();});
 pform.addEventListener('submit',e=>e.preventDefault());
-const OCR_BASE='ocr';
+const OCR_BASE=IS_TEST_PAGE?'../ocr':'ocr';
 let scanWorker=null,ticketDraft=null;
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Could not load '+src));document.head.appendChild(s);});}
 async function loadScanner(step){if(step)step('Loading the scanner…');
@@ -497,6 +497,18 @@ ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
 ctx.drawImage(img,crop.x,sy,crop.w,sh,0,0,c.width,c.height);ctx.filter='none';
 return c;}
 function loadImage(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src;});}
+function ticketExtras(text){const t=String(text||'');const lines=t.split(/\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
+const tags=[];(t.match(/\bM\s?-?\s?(\d{4,5})\b/g)||[]).forEach(m=>{const k='M'+m.replace(/\D/g,'');if(tags.indexOf(k)<0)tags.push(k);});
+const fq=t.match(/\b(\d{1,3})\s?D(?:AY)?S?\b\s*[-,]/i)||t.match(/\b(\d{1,3})\s?DAYS?\b/i);const freqDays=fq?String(+fq[1]):'';
+const parts=[];lines.forEach(l=>{const m=l.match(/\b((?:8|9)0{2,}\d{4,6})\b/);if(!m||m[1].length!==9)return;
+const bin=(l.match(/\b([A-Z][A-Z0-9]{2,8}-\d{2})\b/)||[])[1]||'';const store=(l.match(/\b(\d{4}-\d{4})\b/)||[])[1]||'';
+let desc=l.slice(l.indexOf(m[1])+m[1].length).replace(/\b\d{4}-\d{4}\b.*$/,'').replace(bin,'').replace(/\s+(EA|M|KG|L|PC|SET)\b.*$/,'').trim();
+if(!parts.some(p=>p.material===m[1]))parts.push({material:m[1],desc:desc.slice(0,120),bin,plantStore:store,nonStock:/non[- ]?stock/i.test(l)});});
+const safety=lines.filter(l=>/\b(PERMIT|LOCK ?OFF|LOCKED OFF|ISOLAT|CONFINED|STEAM|CROWN VALVE|DANGER|HOT SURFACE|NO ACCESS|SWP|LOTO)\b/i.test(l)&&l.length>12).map(l=>l.replace(/^\d{1,2}[,.)]\s*/,'')).slice(0,6);
+const tools=[];const ti=lines.findIndex(l=>/TOOLS?\s+REQUIRED/i.test(l));if(ti>=0){const after=lines[ti].replace(/.*TOOLS?\s+REQUIRED\s*:?/i,'');(after?[after]:[]).concat(lines.slice(ti+1,ti+8)).forEach(l=>{if(/^(parts|operation|object|component)/i.test(l))return;l.split(/\s*,\s*|\s+-\s+/).forEach(x=>{x=x.trim();if(x.length>2&&tools.length<10)tools.push(x);});});}
+const steps=lines.filter(l=>/^\d{1,2}\s*[,.)]\s+\S/.test(l)).map(l=>l.replace(/^\d{1,2}\s*[,.)]\s+/,'')).slice(0,15);
+const hst=(t.match(/header\s*short\s*text\s*:?\s*([^\n]+)/i)||[])[1]||'';
+return{tags,freqDays,parts:parts.slice(0,20),safety,tools,steps,shortText:hst.trim()};}
 async function readTicket(src,step){const im=await loadImage(src);const crop=cropPaper(im);
 const header=regionCanvas(im,crop,0,0.42,1800),body=regionCanvas(im,crop,0,0.58,2000);
 const worker=await loadScanner(step);
@@ -509,7 +521,7 @@ let parsed=MaydayTicket.parseJobTicket(text);
 if(!parsed.ok||!parsed.assets.length){if(step)step('Trying another reading…');
 const c=await worker.recognize(body,{tessedit_pageseg_mode:'6'});
 text+='\n'+((c.data&&c.data.text)||'');parsed=MaydayTicket.parseJobTicket(text);}
-parsed._text=text;return parsed;}
+parsed._text=text;try{parsed.more=ticketExtras(text);}catch(e){parsed.more={};}return parsed;}
 function tAssetHtml(a,i){return`<div class="tasset" data-i="${i}"><b>Asset ${i+1}</b>
       <label>Asset</label><input type="text" class="ta-asset" value="${esc(a.flocName||'')}" autocapitalize="characters">
       <label>Motor / ID</label><input type="text" class="ta-motor" value="${esc(a.motor||'')}" autocapitalize="characters">
@@ -521,6 +533,10 @@ $('tAssets').innerHTML=(parsed.assets||[]).map(tAssetHtml).join('')||tAssetHtml(
 const n=(parsed.assets||[]).length;
 $('ticketMsg').textContent=n>1?('Found '+n+' assets on this ticket – check each one, then add them as inspections.'):(parsed.ok?'Check these details, then add them to the sheet.':'Could not read everything – fill in what you can and add the inspection.');
 $('tAccept').textContent=n>1?'Add '+n+' inspections':'Add inspection';
+const mo=parsed.more||{};const bits=[mo.tags&&mo.tags.length&&('M-number: '+mo.tags.join(', ')),mo.freqDays&&('Every '+mo.freqDays+' days'),mo.parts&&mo.parts.length&&(mo.parts.length+' part'+(mo.parts.length>1?'s':'')+' listed'),mo.safety&&mo.safety.length&&(mo.safety.length+' safety note'+(mo.safety.length>1?'s':'')),mo.tools&&mo.tools.length&&'tools list',mo.steps&&mo.steps.length&&(mo.steps.length+' task steps')].filter(Boolean);
+$('tFound').hidden=!bits.length;$('tFound').innerHTML=bits.length?'<b>Also found for the job database</b><span>'+esc(bits.join(' · '))+'</span>':'';
+if(scanFor==='job'){$('ticketMsg').textContent=n>1?'This ticket has '+n+' assets – the first one goes on this report. Check the details, then use them.':(parsed.ok?'Check these details, then use them for this report.':'Could not read everything – fix what you can, then use it.');
+$('tAccept').textContent='Use for this report';$('tAddAsset').hidden=true;}else $('tAddAsset').hidden=false;
 $('ticketModal').classList.add('show');}
 function collectTicketModal(){const assets=[...$('tAssets').querySelectorAll('.tasset')].map(el=>({
 flocName:el.querySelector('.ta-asset').value.trim(),motor:el.querySelector('.ta-motor').value.trim(),extra:el.querySelector('.ta-extra').value.trim()}));
@@ -532,18 +548,47 @@ $('tAssets').addEventListener('click',e=>{if(!e.target.classList.contains('tadel
 $('tCancel').addEventListener('click',()=>{$('ticketModal').classList.remove('show');ticketDraft=null;});
 $('tAccept').addEventListener('click',()=>{const d=collectTicketModal();$('ticketModal').classList.remove('show');
 if(!d.assets.length){toast('Add at least one asset');return;}
-const jobs=d.assets.map(a=>newJob({wo:d.wo,asset:a.flocName,motor:a.motor,task:d.task,extra:a.extra,ticketPhoto:d.photo,itype:'full'}));
+if(scanFor==='job'){fillJobFromTicket(d,(ticketDraft&&ticketDraft.parsed)||{});ticketDraft=null;return;}
+const mo=(ticketDraft&&ticketDraft.parsed&&ticketDraft.parsed.more)||{};
+const pa=(ticketDraft&&ticketDraft.parsed&&ticketDraft.parsed.assets)||[];
+const jobs=d.assets.map((a,i)=>newJob({wo:d.wo,asset:a.flocName,motor:a.motor,task:d.task,extra:a.extra,ticketPhoto:d.photo,itype:'full',
+tk:ticketDbData(d,Object.assign({},pa[i]||{},a),mo,(ticketDraft&&ticketDraft.parsed)||{})}));
 pjobs=pjobs.filter(j=>jobHas(j));
 pjobs=pjobs.concat(jobs);psave(true);openK=null;renderJobs();
 if(jobs.length===1)openJob(jobs[0].k,'.jnote');
 toast(jobs.length>1?('Added '+jobs.length+' inspections from the ticket'):'Inspection added from the ticket – add any issues or notes');
 ticketDraft=null;});
+let scanFor='ppm';
+function ticketDbData(d,a,mo,parsed){const h=(parsed&&parsed.header)||{};const tags=(mo.tags||[]).slice();
+const tagHere=String(a&&a.equipDesc||'').match(/\bM\s?(\d{4,5})\b/);if(tagHere&&tags.indexOf('M'+tagHere[1])<0)tags.unshift('M'+tagHere[1]);
+return{wo:d.wo||'',task:d.task||'',freqDays:mo.freqDays||'',tags,equipNo:(a&&a.motor)||'',funcLoc:(a&&a.floc)||'',station:(a&&a.flocName)||'',equipDesc:(a&&a.equipDesc)||'',
+plan:h.plan||'',planDesc:h.planDesc||'',activity:h.activity||'',priority:h.priority||'',parts:mo.parts||[],safety:mo.safety||[],tools:mo.tools||[],steps:mo.steps||[]};}
+const SAP_WORDS={OILR:'OILER',OUTFD:'OUTFEED',INFD:'INFEED',CONVR:'CONVEYOR',CONV:'CONVEYOR',BLT:'BELT',BELT:'BELT',ARLK:'AIRLOCK',AUGR:'AUGER',FLTR:'FILTER',GBOX:'GEARBOX',MTR:'MOTOR',PCKR:'PACKER',SEALR:'SEALER',CONVBEL:'CONVEYOR BELT'};
+function sapWords(x){return String(x||'').split(/[\s-]+/).map(w=>{const u=w.toUpperCase();return SAP_WORDS[u]||(u.length>2&&SAP_WORDS[u.replace(/^DE/,'')]?'DE-'+SAP_WORDS[u.replace(/^DE/,'')]:w);}).join(' ').replace(/DE OILER|DE-OILER/gi,'DE-OILER');}
+function tidyMachineName(task,desc){let t=String(task||'').replace(/^\s*\d{1,3}\s?D(AY)?S?\s*[-,]?\s*/i,'').replace(/^[A-Z]{2,4}\s*,\s*/,'').replace(/\b[A-Z]{4,8}\s*,\s*/g,'').replace(/\bM\s?\d{4,5}\b/gi,'').replace(/[,;]+/g,' ').replace(/\s+/g,' ').trim();
+if(t.length<4){const bits=String(desc||'').split(/[;,]/).map(x=>x.trim()).filter(Boolean);const kind=(bits[0]||'').split(':')[1]||'';
+t=sapWords(bits.slice(1).filter(x=>!/^(L\d|PC\d|M\d)/i.test(x)).join(' ')+' '+kind).replace(/\s+/g,' ').trim();}
+return t.toLowerCase().replace(/(^|[\s-])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(/Deoiler/g,'De-oiler');}
+function fillJobFromTicket(d,parsed){const a=Object.assign({},(parsed.assets||[])[0]||{},d.assets[0]||{});const mo=parsed.more||{};if(!d.task&&mo.shortText)d.task=mo.shortText;const tk=ticketDbData(d,a,mo,parsed);
+const set=(name,v)=>{const el=form[name];if(!el||!v)return;if(String(el.value||'').trim())return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));};
+set('jobNo',d.wo);
+const lm=String(a.equipDesc||'').match(/\bL0?(\d{1,2})\b/);if(lm)set('line','Line '+(+lm[1]));
+set('area',a.flocName?a.flocName.charAt(0)+a.flocName.slice(1).toLowerCase():'');
+set('machine',tidyMachineName(d.task,a.equipDesc));
+set('asset',tk.tags[0]||a.motor||'');
+set('workedOn',d.task);
+if(!form.client.value.trim()&&/PEPSICO|WALKERS|GB-5052|PM-GB-/i.test(String(parsed._text||'')+' '+(a.floc||''))){const w=(clients||[]).find(c=>/walkers/i.test(c[0]));if(w){form.client.value=w[0];form.client.dispatchEvent(new Event('input',{bubbles:true}));}}
+form.ticketx.value=JSON.stringify(tk);form.ticketx.dispatchEvent(new Event('input',{bubbles:true}));
+renderChips(form);if(typeof save==='function')save(true);
+if(typeof dbxPaint==='function')dbxPaint();
+toast('Filled in from the ticket – check it, then carry on');}
 async function scanTicketFile(file){if(!file)return;toast('Reading the job ticket…');
 try{const raw=await readFile(file);const photo=await shrinkURL(raw,1600,.82);const parsed=await readTicket(raw,s=>toast(s));showTicketModal(parsed,photo);}
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');toast(/load|scanner|ocr|tesseract|failed to fetch|network/i.test(m)?'Could not load the ticket scanner. Try again when you have signal (it is saved on the phone after the first time).':(m||'Could not read that photo'));}}
-$('scanTicket').addEventListener('click',()=>$('ticketFile').click());
+$('scanTicket').addEventListener('click',()=>{scanFor='ppm';$('ticketFile').click();});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-scan]');if(!b)return;scanFor=b.dataset.scan==='job'?'job':'ppm';$('ticketFile').click();});
 $('ticketFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';scanTicketFile(f);});
-if(window.__demo){window.__maydayReadTicket=readTicket;window.__maydayParse=txt=>MaydayTicket.parseJobTicket(txt);window.__maydayShowTicket=showTicketModal;}
+if(window.__demo){window.__maydayTicketFor=k=>{scanFor=k;};window.__maydayTicketExtras=ticketExtras;window.__maydayReadTicket=readTicket;window.__maydayParse=txt=>MaydayTicket.parseJobTicket(txt);window.__maydayShowTicket=showTicketModal;}
 const PERMIT_HOST='https://pepsico.e-ptw.co.uk/qr-plaques/permit/';
 const PERMIT_RE=/https:\/\/pepsico\.e-ptw\.co\.uk\/qr-plaques\/permit\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 function canonicalPermitLink(u){const s=String(u||'').trim().split('#')[0].trim();const m=s.match(/^https:\/\/pepsico\.e-ptw\.co\.uk\/qr-plaques\/permit\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i);return m?PERMIT_HOST+m[1].toLowerCase():'';}
@@ -658,7 +703,7 @@ f.kind='ppm';f.issuesV=1;if(!f.completedDate)f.completedDate=new Date().toISOStr
 jobs.forEach(j=>{j.issues=j.issues.filter(issHas);});
 f.jobs=jobs.map(j=>{const n=j.issues.length;return{wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.itype==='visual'?String(j.ireason||'').trim():'',
 task:j.task||'',note:j.note||'',extra:j.extra||'',parts:cleanParts(j.parts),issues:j.issues.map(x=>x.text.trim()),issueStatuses:j.issues.map(x=>issStatus(x.status)),
-notes:j.issues.map((x,q)=>(n>1?(q+1)+') ':'')+(x.text.trim()||'see photo')).join('\n'),result:jobResult(j)};});
+notes:j.issues.map((x,q)=>(n>1?(q+1)+') ':'')+(x.text.trim()||'see photo')).join('\n'),result:jobResult(j),tk:j.tk||undefined};});
 const slots=pick=>[].concat(...jobs.map(j=>{const a=[];for(let q=0;q<MAXISS;q++)for(let p=0;p<2;p++){const x=j.issues[q];a.push(x?pick(x,p):null);}return a;}));
 const tix=jobs.map(j=>j.ticketPhotoId?'id:'+j.ticketPhotoId:(j.ticketPhoto||null));
 if(!editing){const ph=slots((x,p)=>x.photos[p]||null);
@@ -700,16 +745,21 @@ const cBox=fm.querySelector('.chips[data-for=client]'),sBox=fm.querySelector('.c
 const cl=clients.find(c=>c[0].toLowerCase()===cv),sm=cl&&cl[1].find(x=>x.toLowerCase()===sv);
 cBox.innerHTML=clients.map(c=>`<button type="button" data-v="${esc(c[0])}" class="${c[0].toLowerCase()===cv?'on':''}">${esc(c[0])}</button>`).join('')+`<button type="button" class="other" data-other="client">Other…</button>`;
 sBox.innerHTML=cl&&cl[1].length?cl[1].map(x=>`<button type="button" data-v="${esc(x)}" class="${x.toLowerCase()===sv?'on':''}">${esc(x)}</button>`).join('')+`<button type="button" class="other" data-other="site">Other…</button>`:'';
-fm.client.classList.toggle('chipfilled',!!cl&&!fm.client.dataset.typing);fm.site.classList.toggle('chipfilled',!!sm&&!fm.site.dataset.typing);if(typeof syncPermitScan==='function')syncPermitScan(fm);}
+const cType=!!fm.client.dataset.typing||(!!cv&&!cl);
+const sType=!!fm.site.dataset.typing||(!!sv&&!sm)||cType||(!!cl&&!cl[1].length);
+fm.client.classList.toggle('chipfilled',!cType);fm.site.classList.toggle('chipfilled',!sType);
+if(sBox&&!cl&&!cType&&!sv)sBox.innerHTML='<span class="shint">Pick the client first</span>';
+if(typeof syncPermitScan==='function')syncPermitScan(fm);}
 document.addEventListener('click',e=>{const b=e.target.closest('.chips button');if(!b)return;const box=b.parentElement,fm=b.closest('form');
 if(fm.querySelector('fieldset').disabled)return;const inp=fm[box.dataset.for],v=b.dataset.v;
-if(b.dataset.other){inp.dataset.typing='1';inp.value='';if(box.dataset.for==='client')fm.site.value='';inp.dispatchEvent(new Event('input',{bubbles:true}));renderChips(fm);inp.classList.remove('chipfilled');scrollToEl(inp);return;}
+if(b.dataset.other){inp.dataset.typing='1';inp.value='';if(box.dataset.for==='client'){fm.site.value='';fm.site.dataset.typing='1';}inp.dispatchEvent(new Event('input',{bubbles:true}));renderChips(fm);inp.classList.remove('chipfilled');scrollToEl(inp);return;}
 delete inp.dataset.typing;
 inp.value=(inp.value===v)?'':v;
-if(box.dataset.for==='client'){const cl=clients.find(c=>c[0]===inp.value);if(fm.site.value&&!(cl&&cl[1].includes(fm.site.value)))fm.site.value='';}
+if(box.dataset.for==='client'){const cl=clients.find(c=>c[0]===inp.value);if(fm.site.value&&!(cl&&cl[1].includes(fm.site.value)))fm.site.value='';if(!fm.site.value)delete fm.site.dataset.typing;}
 inp.dispatchEvent(new Event('input',{bubbles:true}));renderChips(fm);});
 [form,pform].forEach(fm=>{fm.client.addEventListener('input',()=>renderChips(fm));fm.site.addEventListener('input',()=>renderChips(fm));
-fm.client.addEventListener('blur',()=>{delete fm.client.dataset.typing;renderChips(fm);});fm.site.addEventListener('blur',()=>{delete fm.site.dataset.typing;renderChips(fm);});});
+fm.client.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement===fm.site)return;if(!fm.client.value.trim()){delete fm.client.dataset.typing;if(!fm.site.value.trim())delete fm.site.dataset.typing;}renderChips(fm);},150));
+fm.site.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement===fm.client)return;if(!fm.site.value.trim()&&!fm.client.dataset.typing)delete fm.site.dataset.typing;renderChips(fm);},150));});
 const LASTKEY={job:sk('mayday-last-job'),ppm:sk('mayday-last-ppm')};
 function rememberLast(item){const f=item.fields||{},o={};
 (item.kind==='ppm'?['client','site','area','engineers','teamTicked','teamOther','completedBy','permit','permitWriter','date']:['client','site','area','line','contact','engineers','teamTicked','teamOther','completedBy','permit','permitWriter','date'])
@@ -1249,9 +1299,85 @@ else if(t.dataset.d!==undefined&&F.det)F.det[t.dataset.d]=t.value;
 else if(t.dataset.x!==undefined&&F.extra)F.extra[+t.dataset.x][t.dataset.f]=t.value;
 else if(t.dataset.n!==undefined)F[t.dataset.n]=t.value;});
 }
+let dbxSite=null,dbxSiteName='',dbxPick=false;
+function dbxGet(){let o=null;try{o=JSON.parse(form.dbx.value||'null');}catch(e){}o=o&&typeof o==='object'?o:{};
+o.readings=Array.isArray(o.readings)?o.readings:[];o.problems=Array.isArray(o.problems)?o.problems:[];o.details=o.details&&typeof o.details==='object'?o.details:{};o.setting=o.setting||{what:'',before:'',after:''};return o;}
+function dbxSet(o,quiet){const clean=JSON.parse(JSON.stringify(o));
+const empty=!clean.machineId&&!clean.readings.length&&!clean.problems.length&&!String(clean.tip||'').trim()&&!Object.keys(clean.details).length&&!String(clean.setting.what||clean.setting.before||clean.setting.after||'').trim();
+form.dbx.value=empty?'':JSON.stringify(clean);if(!quiet)form.dbx.dispatchEvent(new Event('input',{bubbles:true}));}
+async function dbxLoadSite(){const site=form.site.value.trim();if(!site){dbxSite=null;dbxSiteName='';return;}
+if(site===dbxSiteName&&dbxSite)return;dbxSiteName=site;dbxSite=await dbLoadCache('db-site-'+site);dbxPaintMach();
+if(HAS_GS&&PIN&&netOnline()){try{const d=await gs('kbSite2',site);if(dbxSiteName===site){dbxSite=d;dbSaveCache('db-site-'+site,d);dbxPaintMach();}}catch(e){}}}
+function dbxGuess(){const ms=(dbxSite&&dbxSite.machines)||[];if(!ms.length)return null;
+const tag=(String(form.asset.value+' '+form.machine.value).match(/\bM\s?-?\s?(\d{3,6})\b/i)||[])[1];
+if(tag){const hit=ms.filter(m=>String([m.tags,m.name,m.aliases].join(' ')).replace(/\s/g,'').toUpperCase().indexOf('M'+(+tag))>=0);if(hit.length===1)return hit[0];}
+const eq=String(form.asset.value||'').replace(/\D/g,'');if(eq.length>=10){const hit=ms.filter(m=>String(m.equipNo||'').replace(/\D/g,'')===eq);if(hit.length===1)return hit[0];}
+const nm=dbNorm(form.machine.value);if(nm.length>=4){const hit=ms.filter(m=>[m.name].concat(String(m.aliases||'').split('|')).some(x=>dbNorm(x)===nm));if(hit.length===1)return hit[0];}
+return null;}
+function dbxPaintMach(){const el=$('dbxMach');if(!el)return;const o=dbxGet();const ro=mode==='view';
+const ms=((dbxSite&&dbxSite.machines)||[]).slice();const line=form.line.value.trim();
+const chosen=o.machineId?(ms.find(m=>m.id===o.machineId)||{id:o.machineId,name:o.machineName||'Chosen machine'}):null;
+const guess=!chosen?dbxGuess():null;
+let h='<div class="dblbl">Which machine is this?</div>';
+if(chosen)h+=`<div class="dbxm on"><span><b>${esc(dbMName(chosen))}</b><small>${esc([chosen.line,chosen.tags&&chosen.name&&chosen.name.indexOf(chosen.tags)<0?chosen.tags:''].filter(Boolean).join(' · ')||'From the job database')}</small></span>${ro?'':'<button type="button" class="dbbtn small ghost" data-dbx="unpick">Change</button>'}</div>`;
+else if(guess&&!dbxPick)h+=`<div class="dbxm"><span><b>Is it ${esc(dbMName(guess))}?</b><small>${esc([guess.line,guess.nJobs?guess.nJobs+' job'+(guess.nJobs>1?'s':'')+' before':''].filter(Boolean).join(' · '))}</small></span>${ro?'':`<button type="button" class="dbbtn small" data-dbx="pick" data-id="${esc(guess.id)}">Yes</button>`}</div>${ro?'':'<button type="button" class="dblink" data-dbx="list">No – choose another</button>'}`;
+else if(!ro){
+const near=ms.filter(m=>!line||!m.line||dbNorm(m.line)===dbNorm(line));
+if(!form.site.value.trim())h+='<p class="dbmuted">Pick the site first and the machines worked on there will show here.</p>';
+else if(!ms.length)h+=`<p class="dbmuted">${dbxSite?'No machines saved for '+esc(form.site.value)+' yet – this report will add it.':'Loading the machines for '+esc(form.site.value)+'…'}</p>`;
+else h+=`<p class="dbmuted">${near.length?'Tap it if it is one of these'+(line?' on '+esc(line):'')+':':'None saved on '+esc(line)+' yet.'}</p><div class="dbxlist">${(dbxPick?ms:near).slice(0,30).map(m=>`<button type="button" class="dbxm btn" data-dbx="pick" data-id="${esc(m.id)}"><span><b>${esc(dbMName(m))}</b><small>${esc([m.line,m.tags&&m.name&&m.name.indexOf(m.tags)<0?m.tags:''].filter(Boolean).join(' · '))}</small></span><span class="dbgo">›</span></button>`).join('')}</div>
+        <p class="dbhint">Not there? Leave it – a new machine is added from the details at the top.</p>`;}
+else h+='<p class="dbmuted">Matched automatically when the report was saved.</p>';
+el.innerHTML=h;}
+function dbxPaint(){dbxPaintMach();dbxPaintRest();if(form.site.value.trim()!==dbxSiteName)dbxLoadSite();}
+function dbxPaintRest(){const el=$('dbxRest');if(!el)return;const o=dbxGet();const ro=mode==='view';
+if(ro){const bits=[];if(o.readings.length)bits.push('<b>Readings:</b> '+o.readings.map(r=>esc(r.label+' '+r.value+(r.unit?' '+r.unit:''))).join(', '));
+o.problems.forEach(p=>bits.push('<b>Problem'+(DB_SEV[p.severity]?' ('+DB_SEV[p.severity][0]+')':'')+':</b> '+esc(p.text)));
+if(o.tip)bits.push('<b>Tip:</b> '+esc(o.tip));Object.keys(o.details).forEach(k=>bits.push('<b>'+esc(k)+':</b> '+esc(o.details[k])));
+if(o.setting.what||o.setting.before||o.setting.after)bits.push('<b>Setting:</b> '+esc([o.setting.what,o.setting.before&&('before '+o.setting.before),o.setting.after&&('after '+o.setting.after)].filter(Boolean).join(' – ')));
+el.innerHTML=bits.length?'<div class="dbxro">'+bits.map(b=>'<p>'+b+'</p>').join('')+'</div>':'<p class="dbmuted">Nothing extra was added for the database.</p>';return;}
+el.innerHTML=`
+      <div class="dbxblk"><div class="dblbl">Readings</div>${o.readings.map((r,i)=>`<div class="dbread"><input type="text" data-dbxr="${i}" data-f="label" value="${esc(r.label)}" placeholder="What"><input type="text" inputmode="decimal" data-dbxr="${i}" data-f="value" value="${esc(r.value)}" placeholder="Value"><input type="text" data-dbxr="${i}" data-f="unit" value="${esc(r.unit)}" placeholder="Unit"><button type="button" class="dbx" data-dbx="rmread" data-i="${i}" aria-label="Remove">×</button></div>`).join('')}
+        <div class="dbchips small">${DB_READ.map(r=>`<button type="button" data-dbx="addread" data-l="${esc(r[0])}" data-u="${esc(r[1])}">＋ ${esc(r[0])}</button>`).join('')}</div></div>
+      <div class="dbxblk"><div class="dblbl">Problems spotted <small>– even if not fixed today</small></div>${o.problems.map((p,i)=>`<div class="dbxprob"><textarea data-dbxp="${i}" rows="2" placeholder="e.g. Belt edge starting to fray, drive side">${esc(p.text)}</textarea>
+          <div class="dbsev four">${Object.keys(DB_SEV).filter(k=>k!=='fixed').map(k=>`<button type="button" data-dbx="sev" data-i="${i}" data-k="${k}" class="${p.severity===k?'on '+DB_SEV[k][1]:''}">${DB_SEV[k][0]}</button>`).join('')}<button type="button" class="dbx" data-dbx="rmprob" data-i="${i}" aria-label="Remove">×</button></div></div>`).join('')}
+        <button type="button" class="dbbtn ghost small" data-dbx="addprob">＋ Add a problem</button></div>
+      <div class="dbxblk"><label class="dbf"><span>Tip for the next person</span><textarea data-dbxk="tip" rows="2" placeholder="e.g. Only reachable from the fryer side – take the long ratchet">${esc(o.tip||'')}</textarea></label></div>
+      <div class="dbxblk"><div class="dblbl">Machine details you spotted</div>${Object.keys(o.details).map(k=>`<div class="dbtwo dbxdet"><label class="dbf"><span>${esc(k)}</span><input type="text" data-dbxd="${esc(k)}" value="${esc(o.details[k])}"></label><button type="button" class="dbx" data-dbx="rmdet" data-k="${esc(k)}" aria-label="Remove">×</button></div>`).join('')}
+        <div class="dbchips small">${DB_DETAILS.filter(k=>!(k in o.details)).map(k=>`<button type="button" data-dbx="adddet" data-k="${esc(k)}">＋ ${esc(k)}</button>`).join('')}</div></div>
+      <div class="dbxblk"><div class="dblbl">Setting changed</div><label class="dbf"><span>What</span><input type="text" data-dbxs="what" value="${esc(o.setting.what||'')}" placeholder="e.g. Belt tension take-up"></label>
+        <div class="dbtwo"><label class="dbf"><span>Before</span><input type="text" data-dbxs="before" value="${esc(o.setting.before||'')}"></label><label class="dbf"><span>After</span><input type="text" data-dbxs="after" value="${esc(o.setting.after||'')}"></label></div></div>
+      <p class="dbhint">🎤 Tap the mic on your keyboard to talk instead of typing.</p>`;}
+if($('dbxSec')){
+$('dbxSec').addEventListener('click',e=>{const b=e.target.closest('[data-dbx]');if(!b||mode==='view')return;const a=b.dataset.dbx;const o=dbxGet();
+if(a==='pick'){const m=((dbxSite&&dbxSite.machines)||[]).find(x=>x.id===b.dataset.id);o.machineId=b.dataset.id;o.machineName=m?dbMName(m):'';dbxPick=false;dbxSet(o);dbxPaintMach();return;}
+if(a==='unpick'){delete o.machineId;delete o.machineName;dbxPick=true;dbxSet(o);dbxPaintMach();return;}
+if(a==='list'){dbxPick=true;dbxPaintMach();return;}
+if(a==='addread')o.readings.push({label:b.dataset.l==='Other'?'':b.dataset.l,value:'',unit:b.dataset.u||''});
+else if(a==='rmread')o.readings.splice(+b.dataset.i,1);
+else if(a==='addprob')o.problems.push({text:'',severity:''});
+else if(a==='rmprob')o.problems.splice(+b.dataset.i,1);
+else if(a==='sev'){const p=o.problems[+b.dataset.i];p.severity=p.severity===b.dataset.k?'':b.dataset.k;}
+else if(a==='adddet')o.details[b.dataset.k]='';
+else if(a==='rmdet')delete o.details[b.dataset.k];
+dbxSet(o);dbxPaintRest();
+if(a==='addread'){const ins=$('dbxRest').querySelectorAll('[data-f="value"]');if(ins.length)ins[ins.length-1].focus();}
+if(a==='addprob'){const t=$('dbxRest').querySelectorAll('[data-dbxp]');if(t.length)t[t.length-1].focus();}
+if(a==='adddet'){const t=$('dbxRest').querySelector('[data-dbxd="'+b.dataset.k.replace(/"/g,'')+'"]');if(t)t.focus();}});
+$('dbxSec').addEventListener('input',e=>{const t=e.target;if(t===form.dbx)return;const o=dbxGet();
+if(t.dataset.dbxr!==undefined)o.readings[+t.dataset.dbxr][t.dataset.f]=t.value;
+else if(t.dataset.dbxp!==undefined)o.problems[+t.dataset.dbxp].text=t.value;
+else if(t.dataset.dbxk)o[t.dataset.dbxk]=t.value;
+else if(t.dataset.dbxd!==undefined)o.details[t.dataset.dbxd]=t.value;
+else if(t.dataset.dbxs)o.setting[t.dataset.dbxs]=t.value;else return;
+e.stopPropagation();dbxSet(o);});
+['site','line','machine','asset'].forEach(n=>{if(form[n])form[n].addEventListener('input',()=>{if(n==='site')dbxLoadSite();else dbxPaintMach();});});
+form.addEventListener('reset',()=>setTimeout(()=>{dbxPick=false;dbxPaint();},0));
+setTimeout(dbxPaint,0);
+}
 window.addEventListener('online',()=>dbFlush());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')dbFlush();});
-const JOBINFO=['reportNo','jobNo','date','engineers','teamTicked','teamOther','tStart','tFinish'];
+const JOBINFO=['reportNo','jobNo','date','engineers','teamTicked','teamOther','tStart','tFinish','dbx','ticketx'];
 const PPMINFO=['reportNo','date','engineers','teamTicked','teamOther'];
 function parkIndex(){try{localStorage.setItem(PARKKEY,JSON.stringify(parked.map(p=>({id:p.id,kind:p.kind,label:p.label,at:p.at}))));}catch(e){}}
 async function parkedAll(){const a=await IDB.get('parked').catch(()=>null);return Array.isArray(a)?a:[];}
@@ -1362,7 +1488,7 @@ const f=collectP();f.kind='ppm';f.issuesV=1;if(!f.completedDate)f.completedDate=
 const js=pjobs.filter(jobHas).map(j=>Object.assign({},j,{issues:j.issues.filter(issHas)}));
 f.jobs=js.map(j=>{const n=j.issues.length;return{wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.itype==='visual'?String(j.ireason||'').trim():'',
 task:j.task||'',note:j.note||'',extra:j.extra||'',parts:cleanParts(j.parts),issues:j.issues.map(x=>x.text.trim()),issueStatuses:j.issues.map(x=>issStatus(x.status)),
-notes:j.issues.map((x,q)=>(n>1?(q+1)+') ':'')+(x.text.trim()||'see photo')).join('\n'),result:jobResult(j)};});
+notes:j.issues.map((x,q)=>(n>1?(q+1)+') ':'')+(x.text.trim()||'see photo')).join('\n'),result:jobResult(j),tk:j.tk||undefined};});
 const ph=[].concat(...js.map(j=>{const a=[];for(let q=0;q<MAXISS;q++)for(let p=0;p<2;p++){const x=j.issues[q];a.push(!x?null:(x.photoIds&&x.photoIds[p]?'id:'+x.photoIds[p]:(x.photos[p]||null)));}return a;}));
 return{fields:f,photos:ph,ticketPhotos:js.map(j=>j.ticketPhotoId?'id:'+j.ticketPhotoId:(j.ticketPhoto||null))};}
 function saveFile(res){
@@ -1371,9 +1497,49 @@ const bin=atob(res.b64||''),u8=new Uint8Array(bin.length);for(let i=0;i<bin.leng
 const url=URL.createObjectURL(new Blob([u8],{type:'application/pdf'}));
 const a=document.createElement('a');a.href=url;a.download=res.name||'report.pdf';document.body.appendChild(a);a.click();a.remove();
 setTimeout(()=>URL.revokeObjectURL(url),120000);toast('⬇️ '+(res.name||'PDF')+' downloaded');}
-$('pdfBtn').addEventListener('click',async()=>{if(mode==='view'&&!viewing)return;if(!await needNet({msg:'Making a PDF needs an internet connection'}))return;toast('Making the PDF…');
-try{const res=mode==='view'?await gs('getPdf',viewing):await gs('previewPdf',pdfPayload());saveFile(res);}
-catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');toast(isNet(m)?'No signal – can\'t make the PDF. Use Print → Save as PDF instead.':m);}});
+async function pdfStandard(){if(mode==='view'&&!viewing)return;if(!await needNet({msg:'Making a PDF needs an internet connection'}))return;toast('Making the PDF…');
+try{const res=mode==='view'?await gs('getPdf',viewing):await gs('previewPdf',pdfPayload());saveFile(res);closePdfModal();}
+catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');toast(isNet(m)?'No signal – can\'t make the PDF. Use Print → Save as PDF instead.':m);}}
+const PDF_SECS_JOB=[['Job Information','Job information'],['Client','Client & location'],['Job Details','Job details'],['Parts','Parts used'],['Safety','Safety & status'],['Videos','Videos'],['Photos','Photos'],['Report Completed By','Completed by']];
+const PDF_SECS_PPM=[['Needs Attention','Needs attention list']];
+const PDF_EDIT=[['requested','Fault reported / work requested'],['workDone','Work carried out'],['cause','Root cause / issues found'],['further','Further work / recommendations']];
+let pdfO=null;
+function closePdfModal(){$('pdfModal').classList.remove('show');pdfO=null;}
+function pdfPhotoList(){if(kind==='ppm'){const out=[];pjobs.filter(jobHas).forEach((j,ji)=>(j.issues||[]).slice(0,MAXISS).forEach((iss,q)=>[0,1].forEach(p=>{const src=iss.photos&&iss.photos[p];if(isPic(src))out.push({i:ji*PER+q*2+p,src});})));return out;}
+return(state.photos||[]).map((p,i)=>isPic(p)?{i,src:p}:null).filter(Boolean);}
+function openPdfModal(){if(!HAS_GS){window.print();return;}
+pdfO=null;sheet(false);
+$('pdfBody').innerHTML=`<p class="pdfhint">The client gets the standard PDF unless you change it here. Changes are only for this one download – the saved report doesn't change.</p>
+      <button type="button" class="pdfbig primary" data-pdf="std">⬇️ Download PDF<small>As the client normally gets it</small></button>
+      <button type="button" class="pdfbig" data-pdf="custom">✎ Change before downloading<small>Leave bits out, pick photos, change the layout, add a note</small></button>`;
+$('pdfModal').classList.add('show');}
+function paintPdfOpts(){const f=kind==='ppm'?collectP():collect();
+if(!pdfO){pdfO={hide:[],photos:pdfPhotoList().map(p=>p.i),photoCols:'',photoSize:'',density:'',noteTitle:'Additional Information',note:'',fields:{}};PDF_EDIT.forEach(x=>pdfO.fields[x[0]]=f[x[0]]||'');}
+const secs=kind==='ppm'?PDF_SECS_PPM:PDF_SECS_JOB;const pics=pdfPhotoList();
+$('pdfBody').innerHTML=`<button type="button" class="pdfback" data-pdf="back">‹ Back</button>
+      <div class="pdfsec"><b>What goes in</b>${secs.map(s=>`<label class="pdfchk"><input type="checkbox" data-hide="${esc(s[0])}" ${pdfO.hide.indexOf(s[0])<0?'checked':''}><span>${esc(s[1])}</span></label>`).join('')}</div>
+      ${pics.length?`<div class="pdfsec"><b>Photos <small>tap to leave one out</small></b><div class="pdfpics">${pics.map(p=>`<button type="button" class="pdfpic ${pdfO.photos.indexOf(p.i)>=0?'on':''}" data-pic="${p.i}"><img src="${p.src}" alt=""><span>${pdfO.photos.indexOf(p.i)>=0?'✓':'✕'}</span></button>`).join('')}</div></div>`:''}
+      <div class="pdfsec"><b>Layout</b>
+        <div class="pdfrow"><span>Photos per row</span><div class="pdfseg">${[['','Normal'],['1','1'],['2','2'],['3','3']].map(o=>`<button type="button" data-k="photoCols" data-v="${o[0]}" class="${pdfO.photoCols===o[0]?'on':''}">${o[1]}</button>`).join('')}</div></div>
+        <div class="pdfrow"><span>Photo size</span><div class="pdfseg">${[['','Normal'],['small','Small'],['large','Large']].map(o=>`<button type="button" data-k="photoSize" data-v="${o[0]}" class="${pdfO.photoSize===o[0]?'on':''}">${o[1]}</button>`).join('')}</div></div>
+        <div class="pdfrow"><span>Text</span><div class="pdfseg">${[['','Normal'],['compact','Compact']].map(o=>`<button type="button" data-k="density" data-v="${o[0]}" class="${pdfO.density===o[0]?'on':''}">${o[1]}</button>`).join('')}</div></div></div>
+      ${kind!=='ppm'?`<div class="pdfsec"><b>Change the wording <small>this PDF only</small></b>${PDF_EDIT.map(x=>`<label class="pdff"><span>${esc(x[1])}</span><textarea data-fld="${x[0]}" rows="3">${esc(pdfO.fields[x[0]]||'')}</textarea></label>`).join('')}</div>`:''}
+      <div class="pdfsec"><b>Add a note</b><label class="pdff"><span>Heading</span><input type="text" data-note="title" value="${esc(pdfO.noteTitle)}"></label><label class="pdff"><span>Note</span><textarea data-note="text" rows="3" placeholder="e.g. Quote for the new bearing to follow">${esc(pdfO.note)}</textarea></label></div>
+      <button type="button" class="pdfbig primary" data-pdf="go">⬇️ Download with these changes</button>`;}
+async function pdfCustomGo(){if(!await needNet({msg:'Making a PDF needs an internet connection'}))return;const b=$('pdfBody').querySelector('[data-pdf="go"]');if(b){b.disabled=true;b.textContent='Making the PDF…';}
+const all=pdfPhotoList().map(p=>p.i);
+const opts={hide:pdfO.hide.slice(),photos:pdfO.photos.length===all.length?null:pdfO.photos.slice(),photoCols:pdfO.photoCols,photoSize:pdfO.photoSize,density:pdfO.density,note:{title:pdfO.noteTitle,text:pdfO.note},fields:kind==='ppm'?{}:pdfO.fields};
+if(!opts.photos)delete opts.photos;
+try{const res=mode==='view'?await gs('customPdf',viewing,null,opts):await gs('customPdf',null,pdfPayload(),opts);saveFile(res);closePdfModal();}
+catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');toast(/customPdf|Unknown request/.test(m)?'The Google side needs the new code for this – deploy the latest Code.gs':(isNet(m)?'No signal – try again when you have signal':m));if(b){b.disabled=false;b.textContent='⬇️ Download with these changes';}}}
+$('pdfBtn').addEventListener('click',()=>{if(mode==='view'&&!viewing)return;openPdfModal();});
+$('pdfClose').addEventListener('click',closePdfModal);
+$('pdfModal').addEventListener('click',e=>{if(e.target===$('pdfModal')){closePdfModal();return;}const b=e.target.closest('button');
+if(!b){const c=e.target.closest('input[data-hide]');if(c){const k=c.dataset.hide;pdfO.hide=pdfO.hide.filter(x=>x!==k);if(!c.checked)pdfO.hide.push(k);}return;}
+if(b.dataset.pdf==='std')pdfStandard();else if(b.dataset.pdf==='custom')paintPdfOpts();else if(b.dataset.pdf==='back')openPdfModal();else if(b.dataset.pdf==='go')pdfCustomGo();
+else if(b.dataset.pic!==undefined){const i=+b.dataset.pic;pdfO.photos=pdfO.photos.indexOf(i)>=0?pdfO.photos.filter(x=>x!==i):pdfO.photos.concat(i);paintPdfOpts();}
+else if(b.dataset.k){pdfO[b.dataset.k]=b.dataset.v;paintPdfOpts();}});
+$('pdfModal').addEventListener('input',e=>{const t=e.target;if(!pdfO)return;if(t.dataset.fld)pdfO.fields[t.dataset.fld]=t.value;else if(t.dataset.note==='title')pdfO.noteTitle=t.value;else if(t.dataset.note==='text')pdfO.note=t.value;});
 try{if(localStorage.getItem(sk('mayday-dark'))==='1')document.body.classList.add('dark');}catch(e){}
 $('darkToggle').checked=document.body.classList.contains('dark');
 $('darkToggle').addEventListener('change',e=>{document.body.classList.toggle('dark',e.target.checked);try{localStorage.setItem(sk('mayday-dark'),e.target.checked?'1':'0');}catch(x){}});
@@ -1407,6 +1573,7 @@ if(ppm){['ppmVisit','ppmInsp','ppmNotes','ppmFinish','psafeSec'].forEach(id=>{co
 showSameDayBtns();syncTimePh();
 const shown=home?$('homeView'):peek?$('kbPeekView'):list?$('listView'):sett?$('setView'):alock?$('adminLock'):admin?$('adminView'):ppm?pform:form;
 if(shown&&!shown.hidden&&(prevMode!==m||prevKind!==kind)&&!reduceMotion()){shown.classList.remove('view-in');void shown.offsetWidth;shown.classList.add('view-in');}
+if(!form.hidden&&typeof dbxPaint==='function')dbxPaint();
 window.scrollTo(0,0);}
 [form,pform].forEach(fm=>fm.reportNo.addEventListener('click',()=>{const rn=fm.reportNo;if(mode==='new'&&rn.readOnly){rn.readOnly=false;rn.placeholder='Your number';rn.focus();
 toast('Type your own report number, or leave it blank for automatic');}}));
