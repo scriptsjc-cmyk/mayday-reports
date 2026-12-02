@@ -92,7 +92,10 @@ let state={photos:Array(N).fill(null),photoOrig:Array(N).fill(null),sigs:{},part
 let reports=[],reportsStatus='loading',reportsCached=false,reportsGen=0,reportsTimer=0,mode='new',viewing=null,viewData=null,kind='job';
 const LISTKEY=sk('mayday-report-list-v1');
 const STATUS={complete:'Complete',temp:'Temporary fix',further:'Further work needed'};
-function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),3200);}
+function toastBottom(){let el=$('submitBtn'),bar=null;while(el&&el!==document.body){if(getComputedStyle(el).position==='fixed'){bar=el;break;}el=el.parentElement;}
+let top=innerHeight;[bar,$('dbRetBtn'),document.querySelector('.listbar')].forEach(b=>{if(!b||b.hidden)return;const r=b.getBoundingClientRect();if(r.height&&r.top<innerHeight&&r.bottom>innerHeight-200&&getComputedStyle(b).display!=='none'&&getComputedStyle(b).visibility!=='hidden')top=Math.min(top,r.top);});
+return top<innerHeight?Math.max(16,innerHeight-top+12):24;}
+function toast(t){const e=$('toast');e.textContent=t;try{e.style.bottom=toastBottom()+'px';}catch(x){}e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),3200);}
 function setSubmitLabel(t){const lab=$('submitLab');if(lab)lab.textContent=t;else if($('submitBtn'))$('submitBtn').textContent=t;}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 const reduceMotion=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2496,7 +2499,7 @@ const AI_FIELD={workDone:'workDone',requested:'requested',cause:'cause',further:
 function aiFieldOf(ta){if(!ta)return'note';if(ta.name&&AI_FIELD[ta.name])return AI_FIELD[ta.name];if(ta.classList.contains('jnotes')||ta.classList.contains('jnote'))return'issue';return'note';}
 function addAiBars(root){if(!root)return;root.querySelectorAll('.micwrap').forEach(w=>{if(w.nextElementSibling&&w.nextElementSibling.classList.contains('aibar'))return;
 const bar=document.createElement('div');bar.className='aibar no-print';
-bar.innerHTML='<button type="button" class="aib" data-ai="aiVoice" data-aiact="voice">🎤 Talk</button><button type="button" class="aib" data-ai="aiTidy" data-aiact="tidy">✨ Tidy up</button>';
+bar.innerHTML='<button type="button" class="aib" data-ai="aiTidy" data-aiact="tidy">✨ Tidy up</button>';
 w.after(bar);});}
 [form,pform].forEach(f=>{addAiBars(f);try{new MutationObserver(()=>addAiBars(f)).observe(f,{childList:true,subtree:true});}catch(e){}});
 function aiTarget(btn){const bar=btn.closest('.aibar');const w=bar&&bar.previousElementSibling;return w&&w.querySelector('textarea');}
@@ -2557,8 +2560,13 @@ if(b.dataset.aiact==='voice')aiVoiceStart(ta);else aiTidyRun(ta);});
 window.__maydayAiVoiceResult=(name,txt)=>{const ta=form[name]||document.querySelector('[name="'+name+'"]');aiSheet().classList.add('show');aiVoiceResult(ta,txt);};
 function startMic(name,btn){
 const el=(btn&&btn.closest('.micwrap')&&btn.closest('.micwrap').querySelector('textarea,input,select'))||document.querySelector('[name="'+name+'"]')||document.querySelector('.'+name);
+if(el&&el.tagName==='TEXTAREA'&&aiOkNow('aiVoice')&&netOnline()){aiVoiceStart(el);return;}
 if(el){el.focus();try{el.click();}catch(e){}}
-if(!canWebSpeech()){toast('Use the microphone on the keyboard to dictate');return;}
+const c=aiCached();
+if(c&&c.on&&!c.feats)toast('AI talk needs the latest Google update – ask your manager. Use the keyboard mic for now.');
+else if(c&&c.on&&c.feats&&c.feats.aiVoice===false)toast('AI talk is switched off in settings – use the microphone on the keyboard');
+else if(c&&c.on&&!netOnline())toast('No signal – use the microphone on the keyboard');
+if(!canWebSpeech()){if(!(c&&c.on))toast('Use the microphone on the keyboard to dictate');return;}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 try{
 const rec=new SR();rec.lang='en-GB';rec.interimResults=false;rec.continuous=false;
