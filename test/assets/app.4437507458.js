@@ -564,6 +564,7 @@ function tAssetHtml(a,i){return`<div class="tasset" data-i="${i}"><b>Asset ${i+1
       <button type="button" class="rmtix tadel" style="margin-top:4px">Remove this asset</button></div>`;}
 function showTicketModal(parsed,photo){ticketDraft={parsed,photo};
 $('ticketPrev').src=photo;$('tWo').value=parsed.wo||'';$('tTask').value=parsed.task||'';
+{const jr=scanFor==='job';$('tReq').value=parsed.requested||'';$('tReq').hidden=$('tReqL').hidden=!jr;}
 $('tAssets').innerHTML=(parsed.assets||[]).map(tAssetHtml).join('')||tAssetHtml({flocName:'',motor:'',extra:parsed.extra||''},0);
 const n=(parsed.assets||[]).length;
 $('ticketMsg').textContent=n>1?('Found '+n+' assets on this ticket – check each one, then add them as inspections.'):(parsed.ok?'Check these details, then add them to the sheet.':'Could not read everything – fill in what you can and add the inspection.');
@@ -575,7 +576,7 @@ $('tAccept').textContent='Use for this report';$('tAddAsset').hidden=true;}else 
 $('ticketModal').classList.add('show');}
 function collectTicketModal(){const assets=[...$('tAssets').querySelectorAll('.tasset')].map(el=>({
 flocName:el.querySelector('.ta-asset').value.trim(),motor:el.querySelector('.ta-motor').value.trim(),extra:el.querySelector('.ta-extra').value.trim()}));
-return{wo:$('tWo').value.trim(),task:$('tTask').value.trim(),assets,photo:ticketDraft&&ticketDraft.photo};}
+return{wo:$('tWo').value.trim(),task:$('tTask').value.trim(),requested:$('tReq')&&!$('tReq').hidden?$('tReq').value.trim():'',assets,photo:ticketDraft&&ticketDraft.photo};}
 $('tAddAsset').addEventListener('click',()=>{const el=document.createElement('div');
 $('tAssets').insertAdjacentHTML('beforeend',tAssetHtml({flocName:'',motor:'',extra:($('tAssets').querySelector('.ta-extra')||{}).value||''},$('tAssets').children.length));});
 $('tAssets').addEventListener('click',e=>{if(!e.target.classList.contains('tadel'))return;const box=e.target.closest('.tasset');if(box&&$('tAssets').children.length>1)box.remove();
@@ -614,6 +615,7 @@ set('area',a.flocName?a.flocName.charAt(0)+a.flocName.slice(1).toLowerCase():'')
 set('machine',a.machineName||tidyMachineName(d.task,a.equipDesc));
 set('asset',a.tag||tk.tags[0]||a.motor||'');
 set('workedOn',d.task);
+set('requested',d.requested);
 if(!form.client.value.trim()&&/PEPSICO|WALKERS|GB-5052|PM-GB-/i.test(String(parsed._text||'')+' '+(a.floc||''))){const w=(clients||[]).find(c=>/walkers/i.test(c[0]));if(w){form.client.value=w[0];form.client.dispatchEvent(new Event('input',{bubbles:true}));}}
 form.ticketx.value=JSON.stringify(tk);form.ticketx.dispatchEvent(new Event('input',{bubbles:true}));
 renderChips(form);if(typeof save==='function')save(true);
@@ -635,7 +637,7 @@ const assets=A.map(a=>{const t=assetCodes(a.mNumber)[0]||'';return{floc:a.functi
 tag:t,line:a.line||'',machineName:a.machineName||'',
 extra:[a.functionalLocation&&('Functional Location: '+a.functionalLocation),a.equipmentText&&('Equipment: '+a.equipmentText),h.workType&&('Work Type: '+h.workType),h.priority&&('Priority: '+h.priority),h.activity&&('Maint. Activity Type: '+h.activity),h.plan&&('Maintenance Plan: '+h.plan),h.start&&('Basic Start Date: '+h.start),ai.handwrittenNotes&&('Handwritten: '+ai.handwrittenNotes)].filter(Boolean).join('\n')};});
 const fq=String(ai.frequencyDays||'').match(/\d+/);
-return{wo:String(ai.workOrder||'').replace(/\s/g,''),task:ai.shortText||'',assets,header:h,extra:'',ok:!!(ai.workOrder||assets.length),ai:true,_text:JSON.stringify(ai),
+return{wo:String(ai.workOrder||'').replace(/\s/g,''),task:ai.shortText||'',requested:String(ai.workRequested||'').trim(),assets,header:h,extra:'',ok:!!(ai.workOrder||assets.length),ai:true,_text:JSON.stringify(ai),
 more:{tags,freqDays:fq?fq[0]:'',shortText:ai.shortText||'',safety:(ai.safety||[]).slice(0,8),tools:(ai.tools||[]).slice(0,12),steps:(ai.steps||[]).slice(0,20),
 parts:(ai.parts||[]).map(p=>({material:String(p.material||'').replace(/\s/g,''),desc:p.description||'',bin:p.bin||'',plantStore:p.storeLocation||'',nonStock:!!p.nonStock})).filter(p=>p.material||p.desc).slice(0,20)}};}
 async function scanTicketFile(file,more){if(!file)return;const n=1+Math.min(9,(more||[]).length);toast(n>1?'Reading '+n+' pages…':'Reading the job ticket…');
@@ -819,7 +821,7 @@ date:['Date','The day the work was done. It is today unless you change it.',['Ni
 engineers:['Team on job','Everyone from Mayday who worked on it. Tap names, add anyone else at the bottom.',['Joshua C, Clive P','Joshua C + agency fitter (type their name)']],
 tStart:['Times','When you started and finished on this job. Use the quick picks or tap the box.',['07:00 – 14:00','22:15 – 03:40 (nights)']],
 type_breakdown:['Job type','Pick what kind of job it was. You can pick more than one.',['Breakdown – line stopped, called out','Planned maint. – PPM / SAP work order','Project / install – new kit or modification','Fabrication / welding – made or repaired a part']],
-requested:['Fault reported / work requested','What you were asked to do, or what the fault was, before you touched it.',['Belt tracking off to the drive side, tripping on overload','84-day PM – inspect and grease bearings']],
+requested:['Work requested','What you were asked to do (or the fault you were called to), before you touched it. Scanning the job ticket fills this in.',['Belt tracking off to the drive side, tripping on overload','84-day PM – inspect and grease bearings']],
 workDone:['Work carried out','What you actually did, step by step, in short lines. Tap a quick chip or the 🎤 to talk instead of typing.',['Isolated and locked off. Removed guard, replaced 2× UCF208 bearings, re-tensioned belt, refitted guard. Ran on test 15 min, no noise.','Visual inspection only – line running, no access to drive end.']],
 cause:['Root cause / issues found','Why it went wrong, and anything else you noticed that the client should know.',['Bearing ran dry – grease line blocked','Belt worn on edges from misaligned return roller','Guard bolt missing on LHS']],
 permit:['Permit','The site permit number and who issued it. On Walkers sites tap "Scan permit QR" on the permit plaque and it fills everything in – including confined space, hot works, working at height and roof access.',['PEP17575 – Mark Coyles','McCain hot-work permit HW-1032']],
@@ -1817,7 +1819,7 @@ try{const res=mode==='view'?await gs('getPdf',viewing):await gs('previewPdf',pdf
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');toast(isNet(m)?'No signal – can\'t make the PDF. Use Print → Save as PDF instead.':m);}}
 const PDF_SECS_JOB=[['Job Information','Job information'],['Client','Client & location'],['Job Details','Job details'],['Parts','Parts used'],['Safety','Safety & status'],['Videos','Videos'],['Photos','Photos'],['Report Completed By','Completed by']];
 const PDF_SECS_PPM=[['Needs Attention','Needs attention list']];
-const PDF_EDIT=[['requested','Fault reported / work requested'],['workDone','Work carried out'],['cause','Root cause / issues found'],['further','Further work / recommendations']];
+const PDF_EDIT=[['requested','Work requested'],['workDone','Work carried out'],['cause','Root cause / issues found'],['further','Further work / recommendations']];
 let pdfO=null;
 function closePdfModal(){$('pdfModal').classList.remove('show');pdfO=null;}
 function pdfPhotoList(){if(kind==='ppm'){const out=[];pjobs.filter(jobHas).forEach((j,ji)=>(j.issues||[]).slice(0,MAXISS).forEach((iss,q)=>[0,1].forEach(p=>{const src=iss.photos&&iss.photos[p];if(isPic(src))out.push({i:ji*PER+q*2+p,src});})));return out;}
@@ -2204,7 +2206,7 @@ let APP_CFG=null;
 try{APP_CFG=JSON.parse(localStorage.getItem(CFGKEY)||'null');}catch(e){APP_CFG=null;}
 const FEAT_DEFAULTS={suggestions:true,sameDayPrefill:true,timeChips:true,faultSnippets:true,photoMarkup:true,assetHistory:true,requiredChecks:true,safeToStart:false,micButton:true,permitQr:true,ticketScanner:true,compactPpmView:true,requestedBy:false,aiTicket:true,aiVoice:true,aiTidy:true,aiPlate:true,aiPart:true,aiSummary:true,aiAsk:true,aiDupes:true,aiParts:true};
 function featOn(k){if(k==='safeToStart')return false;if(k==='permitQr')return true;const f=(APP_CFG&&APP_CFG.features)||{};if(f[k]===false)return false;if(f[k]===true)return true;return FEAT_DEFAULTS[k]!==false;}
-const JOB_FLABELS={client:'Client',site:'Site',contact:'Requested by',area:'Area',line:'Line',machine:'Asset',asset:'Asset No. / Motor',jobNo:'Job / WO no.',date:'Date',engineers:'Team on Job',tStart:'Time start',tFinish:'Time finish',jobType:'Job type',requested:'Fault reported',workDone:'Work carried out',cause:'Root cause',permit:'Permit no.',permitWriter:'Permit writer',safety:'Safety',status:'Job status',handover:'Handover',further:'Further work',photos:'Photos',videos:'Videos',parts:'Parts & materials',completedBy:'Completed by',clientEmail:'Email PDF to'};
+const JOB_FLABELS={client:'Client',site:'Site',contact:'Requested by',area:'Area',line:'Line',machine:'Asset',asset:'Asset No. / Motor',jobNo:'Job / WO no.',date:'Date',engineers:'Team on Job',tStart:'Time start',tFinish:'Time finish',jobType:'Job type',requested:'Work requested',workDone:'Work carried out',cause:'Root cause',permit:'Permit no.',permitWriter:'Permit writer',safety:'Safety',status:'Job status',handover:'Handover',further:'Further work',photos:'Photos',videos:'Videos',parts:'Parts & materials',completedBy:'Completed by',clientEmail:'Email PDF to'};
 const PPM_FLABELS={client:'Client',site:'Site',area:'Area / department',date:'Date',permit:'Permit no.',permitWriter:'Permit writer',engineers:'Team on Job',completedBy:'Completed by',clientEmail:'Email PDF to'};
 const FEAT_LABELS={suggestions:'Tap-to-pick suggestions',sameDayPrefill:'Same as last job today',timeChips:'Time quick picks',faultSnippets:'Fault snippets',photoMarkup:'Photo markup',assetHistory:'Asset / site history',requiredChecks:'Required-field checks before save',micButton:'Dictate button on long text',permitQr:'Scan permit QR',ticketScanner:'Scan job ticket',compactPpmView:'Compact PPM read view',requestedBy:'Show “Requested by” on the form',aiTicket:'AI: read job tickets',aiVoice:'AI: talk-to-type (🎤 on text boxes)',aiTidy:'AI: “Tidy up” button on text boxes',aiPlate:'AI: read nameplate photos',aiPart:'AI: read part labels',aiSummary:'AI: short summary on each asset',aiAsk:'AI: ask a question about an asset',aiDupes:'AI: find assets saved twice',aiParts:'AI: parts used before on this asset'};
 function defaultCfgClient(){return{v:1,features:Object.assign({},FEAT_DEFAULTS),fields:{job:{},ppm:{}},required:{job:['workDone','status','completedBy','tStart','tFinish'],ppm:[]},customBoxes:[],lists:{jobTypes:[{id:'type_breakdown',label:'Breakdown'},{id:'type_pm',label:'Planned maint.'},{id:'type_project',label:'Project / install'},{id:'type_fab',label:'Fabrication / welding'},{id:'type_other',label:'Other'}],partsCatalogue:[],faultSnippets:['Belt worn','Sprockets worn','Belt slack','Replace bearings','Wear strips worn'],timeChips:{tStart:['07:00','08:00','09:00'],tFinish:['14:00','16:00','16:30']}},pdf:{density:'comfortable',photoSize:'medium',photoCols:3,showSafety:true,showParts:true,showPermit:true,showSignatures:false,headerText:'',accent:'#c8102e'},style:{accent:'#c8102e',density:'comfortable',theme:'system',fontSize:'medium'}};}
