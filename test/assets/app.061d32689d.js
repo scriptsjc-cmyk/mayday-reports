@@ -620,10 +620,10 @@ function tidyPermitFields(f){if(!f)return f;if(typeof f.permitExtra==='string'){
 function writePermitFields(fm,f){if(!fm||!fm.permitExtra)return;const ex=f&&f.permitExtra;fm.permitExtra.value=ex?(typeof ex==='string'?ex:JSON.stringify(ex)):'';if(fm.permitUrl)fm.permitUrl.value=(f&&f.permitUrl)||'';renderPermitDetails(fm);syncPermitScan(fm);}
 function syncPermitScan(fm){if(!fm)return;fm.classList.toggle('nowalkers',!isWalkersForm(fm));}
 function renderPermitDetails(fm){const box=fm.querySelector('.pdetails');if(!box)return;let ex=null;try{ex=fm.permitExtra&&fm.permitExtra.value?JSON.parse(fm.permitExtra.value):null;}catch(e){ex=null;}const url=(fm.permitUrl&&fm.permitUrl.value)||(ex&&ex.url)||'';if(!ex&&!url){box.hidden=true;box.querySelector('.pdetbody').innerHTML='';return;}
-const rows=[['Type',ex&&ex.permitType],['Valid from',ex&&ex.startsOn],['Valid to',ex&&ex.expiresOn],['Supervisor',ex&&ex.supervisor],['Job',ex&&ex.jobDetails],['Workers',ex&&ex.workers&&ex.workers.length&&ex.workers.join(', ')],['Isolations',ex&&ex.isolations&&ex.isolations.length&&ex.isolations.join(', ')]]
+const rows=[['Type',ex&&ex.permitType],['Valid from',ex&&ex.startsOn],['Valid to',ex&&ex.expiresOn],['Supervisor',ex&&ex.supervisor],['Job',ex&&ex.jobDetails],['Workers',ex&&ex.workers&&ex.workers.length&&ex.workers.join(', ')],['Isolations',ex&&ex.isolations&&ex.isolations.length&&ex.isolations.join(', ')],['Certificates',ex&&ex.hazards&&ex.hazards.length&&ex.hazards.join(', ')]]
 .filter(x=>x[1]);
 const href=url?esc(url):'';
-box.querySelector('.pdetbody').innerHTML='<div class="psummary">'+rows.map(([l,v],i)=>'<div class="psrow'+(String(v).length>42||l==='Job'||l==='Isolations'?' full':'')+'"><span>'+esc(l)+'</span><b>'+esc(v)+'</b></div>').join('')+(href?'<div class="psrow full"><a href="'+href+'" target="_blank" rel="noopener">Open e-PTW permit</a></div>':'')+'</div>';
+box.querySelector('.pdetbody').innerHTML='<div class="psummary">'+rows.map(([l,v],i)=>'<div class="psrow'+(String(v).length>42||l==='Job'||l==='Isolations'||l==='Certificates'?' full':'')+'"><span>'+esc(l)+'</span><b>'+esc(v)+'</b></div>').join('')+(href?'<div class="psrow full"><a href="'+href+'" target="_blank" rel="noopener">Open e-PTW permit</a></div>':'')+'</div>';
 box.hidden=false;box.classList.remove('shut');}
 document.addEventListener('click',e=>{
 const b=e.target.closest('[data-permit-scan]');if(!b)return;const fm=b.closest('form');openPermitScan(fm);});
@@ -698,10 +698,11 @@ let extra=null;try{extra=JSON.parse($('permitConfirmPane').dataset.extra||'null'
 if(extra){if(job)extra.jobDetails=job;if(site)extra.site=site;if(area)extra.area=area;if(line)extra.line=line;if(writer)extra.permitWriter=writer;extra.permitNumber=no;}
 const url=decodedPermitUrl||(extra&&extra.url)||'';
 writePermitFields(fm,{permitUrl:url,permitExtra:extra});
+const ticked=[];((extra&&extra.safety)||[]).forEach(k=>{const cb=fm.querySelector('input[type=checkbox][name="'+k+'"]');if(cb&&!cb.checked){cb.checked=true;cb.dispatchEvent(new Event('change',{bubbles:true}));ticked.push(cb.parentElement.textContent.trim());}});
 if(typeof renderChips==='function')renderChips(fm);
 closePermitModal();
 if(kind==='ppm'&&fm===pform)psave(true);else if(fm===form)save(true);
-toast('Permit '+no+' added');});
+toast('Permit '+no+' added'+(ticked.length?' · ticked '+ticked.join(', '):''));});
 if(window.__demo){window.__maydayOpenPermitScan=openPermitScan;window.__maydayShowPermitConfirm=showPermitConfirm;window.__maydayLookupPermitUrl=lookupPermitUrl;window.__maydayDecodeQr=decodeQrSource;}
 async function ppmSubmit(){if(busy)return;
 const f=collectP(),jobs=pjobs.filter(jobHas);
@@ -744,7 +745,7 @@ let step=0;const hubNotes={job:'',ppm:''};
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 function jobInfo(){const f=collect();const ph=state.photos.filter(Boolean).length,vd=videos.length;
 const pt=[...partsBody.querySelectorAll('tr')].filter(r=>[...r.querySelectorAll('input')].some(i=>i.value.trim())).length;
-const sf=['loto','confined','hotwork','height','guards','safeHandover'].filter(k=>f[k]).length;
+const sf=['loto','confined','hotwork','height','roof','guards','safeHandover'].filter(k=>f[k]).length;
 return[{sum:[f.client,f.site,f.line,f.machine].filter(Boolean).join(' · ')||'Client, site, line, asset, team',done:!!(f.client||f.jobNo)},
 {sum:(f.workDone||f.requested||'').replace(/\s+/g,' ').slice(0,70)||'What was wrong and what you did',done:!!(f.workDone||f.requested)},
 {sum:[ph?plural(ph,'photo'):'',vd?plural(vd,'video'):'',pt?plural(pt,'part'):''].filter(Boolean).join(' · ')||'Optional',done:!!(ph||vd||pt)},
@@ -1346,6 +1347,7 @@ const go=await ask('This looks like “'+dbMName(d)+'”'+(d.line?' on '+d.line:
 if(go){dbForm=null;dbStack.pop();dbOpenMachine(d.id);return;}return dbSaveNewM(true);}
 dbForm=null;dbStack.pop();if(dbData&&r&&r.machine)dbData.machines.push(r.machine);toast('Asset added');dbOpenMachine(r.machine.id);}
 catch(e){toast(errMsg(e).replace(/^Error:\s*/,''));if(b){b.disabled=false;b.textContent='Add asset';}}}
+if($('dbRetBtn')){document.body.appendChild($('dbRetBtn'));$('dbRetBtn').addEventListener('click',()=>backToReport());}
 if($('kbPeekView')){
 $('kbPeekView').addEventListener('click',async e=>{const b=e.target.closest('[data-db]');if(!b)return;const a=b.dataset.db;const top=dbStack[dbStack.length-1]||['home'];
 if(a==='fopen'){dbFOpen=!dbFOpen;dbPaintHome();}
@@ -1668,6 +1670,8 @@ function curForm(){return kind==='ppm'?pform:form;}
 function setMode(m){const prevMode=mode,prevKind=kind;mode=m;closeTeams();if(prevMode!==m||prevKind!==kind)unfoldAll();const list=m==='list',edit=m==='edit',ppm=kind==='ppm',home=m==='home';
 const sett=m==='settings';
 const peek=m==='kbpeek';
+if(!peek&&prevMode==='kbpeek'&&m!==(dbFromReport&&dbFromReport.mode))dbFromReport=null;
+if($('dbRetBtn'))$('dbRetBtn').hidden=!(peek&&dbFromReport);document.body.classList.toggle('dbfromrep',!!(peek&&dbFromReport));
 const admin=m==='admin',alock=m==='adminlock',adminish=admin||alock;
 if($('adminLock'))$('adminLock').hidden=!alock;if($('adminView'))$('adminView').hidden=!admin;if($('missBox')&&m!=='new'&&m!=='edit')hideMissing();
 $('listView').hidden=!list;$('homeView').hidden=!home;$('setView').hidden=!sett;if($('kbPeekView'))$('kbPeekView').hidden=!peek;form.hidden=list||home||sett||ppm||adminish||peek;pform.hidden=list||home||sett||adminish||!ppm||peek;document.querySelector('.bar').hidden=list||home||sett||adminish||peek;
@@ -2270,10 +2274,40 @@ return card;
 }
 function showHistNear(inp,rows){
 const card=histCardFor(inp);if(!card)return;
+if(dbOn()){
+dbFindForReport(inp).then(m=>{
+if(!rows.length&&!m){card.hidden=true;card.innerHTML='';return;}
+const last=rows[0];const n=m&&m.nJobs!=null?m.nJobs:rows.length;
+card.hidden=false;card.classList.add('dbjump');
+card.innerHTML=`<button type="button" class="dbjumpbtn" data-dbjump="1"><span class="dji">🗂</span><span class="djt"><b>View asset data</b><small>${esc([m?dbMName(m):'',n?n+' job'+(n>1?'s':'')+' on file':'',last&&last.date?'last '+last.date.split('-').reverse().join('/'):''].filter(Boolean).join(' · '))}</small></span><span class="djg">›</span></button>`;
+card.querySelector('[data-dbjump]').onclick=()=>openAssetFromReport(inp,m);});
+return;}
 if(!rows.length){card.hidden=true;card.innerHTML='';return;}
 card.hidden=false;
 card.innerHTML='<b>Last time on this asset</b>'+rows.slice(0,5).map(r=>`<button type="button" class="hitem" data-hid="${esc(r.id)}"><div class="hmeta">${esc(r.date?r.date.split('-').reverse().join('/'):'')} · ${esc(r.reportNo)} · ${esc(r.client||'')}</div><div class="hsum">${esc(r.summary||'')}</div></button>`).join('');
 }
+function dbOn(){const b=$('tabKb');return!!b&&!b.hidden&&!!$('kbPeekView');}
+async function dbFindForReport(inp){
+const fm=inp.closest('form')||curForm();const site=String(fm.site&&fm.site.value||'').trim();
+let all=(dbData&&dbData.machines)||null;if(!all){const c=await dbLoadCache('db-site-*all');all=c&&c.machines||null;}
+if(!all&&dbxSite&&dbxSite.machines)all=dbxSite.machines;if(!all)return null;
+const ms=all.filter(m=>!site||m.site===site);const v=String(inp.value||'').trim();if(!v)return null;
+const one=f=>{const h=ms.filter(f);return h.length===1?h[0]:null;};
+const codes=assetCodes(v).map(codeKey);
+let g=codes.length?one(m=>assetCodes([m.tags,m.name,m.aliases].join(' ')).some(c=>codes.indexOf(codeKey(c))>=0)):null;if(g)return g;
+const eq=v.replace(/\D/g,'');if(eq.length>=8){g=one(m=>String(m.equipNo||'').replace(/\D/g,'')===eq);if(g)return g;}
+const nm=dbNorm(v);if(nm.length>=3)g=one(m=>[m.name].concat(String(m.aliases||'').split('|')).some(x=>dbNorm(x)===nm));
+return g||null;}
+let dbFromReport=null;
+function openAssetFromReport(inp,m){
+dbFromReport={mode:mode,kind:kind,inp:inp};
+dbForm=null;dbTab='log';dbFilter='all';
+if(m){dbStack=[['home'],['machine',m.id]];}
+else{dbStack=[['home']];dbQ=String(inp.value||'').trim();}
+setMode('kbpeek');}
+function backToReport(){const r=dbFromReport;dbFromReport=null;if(!r){setMode('home');return;}
+setMode(r.mode==='kbpeek'?'new':r.mode);
+setTimeout(()=>{if(r.inp&&r.inp.isConnected){scrollToEl(r.inp);}},80);}
 let assetTarget=null,assetStream=null,assetTimer=null;
 function openAssetScan(inp){
 assetTarget=inp||form.asset;
