@@ -1252,7 +1252,7 @@ const DB_TYPES=[
 const DB_TYPE=k=>DB_TYPES.find(x=>x.k===k)||{k:'report',ic:'📋',t:'Report'};
 const DB_SEV={watch:['Watch it','warn'],soon:['Fix soon','soon'],urgent:['Urgent','bad'],fixed:['Fixed now','ok']};
 const DB_READ=[['Motor current','A'],['Motor temp','°C'],['Gearbox temp','°C'],['Bearing temp','°C'],['Vibration','mm/s'],['Pressure','bar'],['Speed','rpm'],['Belt tension',''],['Oil level',''],['Other','']];
-const DB_DETAILS=['Make','Model','Serial no.','Year fitted','Motor','Gearbox','Belt / chain','Bearings','Seals','Lubricant','Isolation point','Guarding / access','Supplier','Manual / drawing ref'];
+const DB_DETAILS=['Description','Make','Model','Serial no.','Year fitted','Motor','Gearbox','Belt / chain','Bearings','Seals','Lubricant','Isolation point','Guarding / access','Supplier','Manual / drawing ref'];
 const DB_IDENT=[['name','Asset name'],['tags','M-number (e.g. M4106)'],['equipNo','Equipment no.'],['funcLoc','Functional location'],['line','Line'],['area','Area'],['aliases','Also called']];
 let dbF={client:'',site:'',line:''},dbFOpen=false,dbOnlyOpen=false,dbSite='',dbData=null,dbStack=[],dbM=null,dbTab='log',dbFilter='all',dbQ='',dbList='machines',dbQueue=[],dbBusy=false,dbForm=null,dbFlushing=false;
 const dbImg={};
@@ -1369,15 +1369,69 @@ el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="b
         <span class="dbpw">${x.urgent?'<span class="dbpill bad">Urgent</span> ':''}${wk(x)?'<span class="dbpill new">New this week</span> ':''}${esc(x.what)}</span>
         <span class="dbpa">${esc(x.kind)}${x.date?' · '+esc(dbDate(x.date))+' ('+esc(dbAge(x.date))+')':''}</span></button>`).join('')}</div>`).join('')
       :`<p class="dbempty">Nothing open${dbFLabel()?' for '+esc(dbFLabel()):''}. 👍</p>`}`;}
-function dbMachCard(m){const pend=dbQueue.filter(x=>x.machineId===m.id).length;const st=dbStatus(m);
-const tag=m.tags&&m.name&&m.name.indexOf(String(m.tags).split(',')[0])<0?String(m.tags).split(',')[0].trim():'';
-const logN=(m.nLog||0)-(m.nJobs||0);
-return`<button type="button" class="dbm st-${st}" data-db="open" data-id="${esc(m.id)}">
-      <span class="dbm-t"><b>${esc(dbMName(m))}</b><span class="dbm-meta">${tag?`<span class="dbpill">${esc(tag)}</span>`:''}${m.equipNo?`<span class="dbm-eq">${esc(m.equipNo)}</span>`:''}</span></span>
-      ${m.openProblem?`<span class="dbm-p">Noted: ${esc(m.openProblem.title)}</span>`:''}
-      <span class="dbm-c"><span class="dbm-last">${m.lastResult?esc(m.lastResult.length>30?m.lastResult.slice(0,28)+'…':m.lastResult):'No reports yet'}${m.lastResultDate?' · '+esc(dbDate(m.lastResultDate)):''}</span>
-        <span class="dbm-n">${m.nJobs||0} job${m.nJobs===1?'':'s'}${logN>0?' · '+logN+' log':''}${pend?' · <b>'+pend+' waiting</b>':''}</span></span>
+var dbIns={},dbHowAll=false;
+const AO_ICON={
+conv:'<svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="20" width="40" height="10" rx="5" fill="#3a414b"/><circle cx="9" cy="25" r="3" fill="#9aa3ae"/><circle cx="39" cy="25" r="3" fill="#9aa3ae"/><rect x="12" y="13" width="9" height="7" rx="1.5" fill="#f5a524"/><rect x="24" y="11" width="9" height="9" rx="1.5" fill="#e08a00"/><path d="M10 30v12M38 30v12M7 42h34" stroke="#6b7480" stroke-width="2.5" stroke-linecap="round"/></svg>',
+fryer:'<svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="18" width="38" height="18" rx="4" fill="#3a414b"/><path d="M10 18c2-6 6-6 8 0M20 18c2-6 6-6 8 0M30 18c2-6 6-6 8 0" fill="none" stroke="#f5a524" stroke-width="2.5" stroke-linecap="round"/><path d="M9 36v7M39 36v7" stroke="#6b7480" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="27" r="4" fill="#c8102e"/></svg>',
+pump:'<svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><circle cx="19" cy="25" r="12" fill="#3a414b"/><circle cx="19" cy="25" r="5" fill="#8fb4ff"/><rect x="29" y="19" width="15" height="12" rx="2" fill="#6b7480"/><path d="M3 25h4M19 9v4" stroke="#f5a524" stroke-width="3" stroke-linecap="round"/><rect x="7" y="38" width="26" height="5" rx="2" fill="#9aa3ae"/></svg>',
+pack:'<svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="8" width="36" height="30" rx="4" fill="#3a414b"/><rect x="11" y="13" width="26" height="12" rx="2" fill="#8fb4ff"/><path d="M17 31h14" stroke="#f5a524" stroke-width="3" stroke-linecap="round"/><path d="M12 38v5M36 38v5" stroke="#6b7480" stroke-width="3" stroke-linecap="round"/><path d="m19 19 4 3 6-5" fill="none" stroke="#2a4c8f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+gear:'<svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6l3 5 6-2 1 6 6 1-2 6 5 3-5 3 2 6-6 1-1 6-6-2-3 5-3-5-6 2-1-6-6-1 2-6-5-3 5-3-2-6 6-1 1-6 6 2z" fill="#3a414b"/><circle cx="24" cy="24" r="7" fill="#f5a524"/><circle cx="24" cy="24" r="3" fill="#3a414b"/></svg>'};
+function aoKind(m){const s=String([m.name,m.type,m.area].join(' ')).toLowerCase();
+return/pump|fan|blower|compress|gearbox/.test(s)?'pump':/conv|belt|elevat|auger|vibrat|outfeed|infeed|spoiler/.test(s)?'conv':/fryer|oil|heat|seasoning|drum|oven/.test(s)?'fryer':/motor/.test(s)?'pump':/pack|bag|seal|weigh|case|wrap|label|palleti/.test(s)?'pack':'gear';}
+function aoDesc(m){const d=(m&&m.details)||{};return String(d.Description||[d.Make,d.Model].filter(Boolean).join(' ')||m.type||'').trim();}
+function aoTag(m){return String(m.tags||'').split(/[,|]/).map(x=>x.trim()).filter(Boolean)[0]||'';}
+function dbMachCard(m){const pend=dbQueue.filter(x=>x.machineId===m.id).length;const tag=aoTag(m);const desc=aoDesc(m);
+return`<button type="button" class="dbm aocard" data-db="open" data-id="${esc(m.id)}">
+      <span class="aothumb${m.photo?' has':''}">${m.photo?`<img alt="" data-fid="${esc(m.photo)}">`:AO_ICON[aoKind(m)]}</span>
+      <span class="aotxt"><b>${esc(dbMName(m))}</b>${tag&&dbMName(m).indexOf(tag)<0?`<span class="aotag">${esc(tag)}</span>`:''}<span class="aodesc">${esc(desc||(pend?'':'Tap to see everything on this asset'))}${pend?' <b>· '+pend+' waiting to send</b>':''}</span></span>
       <span class="dbgo">›</span></button>`;}
+function aoDate(d){const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):null;}
+function aoDue(p){const f=Number(p.freqDays)||0;const last=aoDate(p.lastDone);if(!f||!last)return null;const next=new Date(last.getTime()+f*864e5);const t=new Date();t.setHours(0,0,0,0);
+const days=Math.round((next-t)/864e5);return{p,f,last,next,days};}
+function aoPlanName(p){const f=Number(p.freqDays)||0;const t=String(p.title||'').trim();return f?(f+'-day PM'):(t.length>40?t.slice(0,38)+'…':t||'Planned job');}
+function aoNice(d){return d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});}
+function aoKey(s){return String(s||'').toLowerCase().replace(/[^a-z ]+/g,' ').replace(/\b(the|a|an|on|of|and|to|was|is|found|job report|ppm inspection|work done|root cause|issues)\b/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,4).join(' ');}
+function aoFallback(dm){const log=dm.log||[];const prob={},jobs={};
+log.forEach(e=>{if(e.type==='problem'){const k=aoKey(e.title||e.text);if(k)(prob[k]=prob[k]||{what:e.title||e.text,times:0}).times++;}
+if(e.type==='report'){const t=String(e.title||'').split('·').slice(1).join('·').trim();const k=aoKey(t);if(k)(jobs[k]=jobs[k]||{what:t,times:0}).times++;
+String(e.text||'').split('\n').forEach(l=>{const m=l.match(/^(Found|Root cause \/ issues):\s*(.+)/i);if(m){const k2=aoKey(m[2]);if(k2)(prob[k2]=prob[k2]||{what:m[2],times:0}).times++;}});}});
+const top=o=>Object.values(o).sort((a,b)=>b.times-a.times).slice(0,4).map(x=>Object.assign({},x,{what:x.what.length>48?x.what.slice(0,46)+'…':x.what}));
+const J=top(jobs);return{problems:top(prob),jobs:J.some(x=>x.times>1)?J.filter(x=>x.times>1):[]};}
+async function aoLoadIns(m){if(!m||dbIns[m.id]!==undefined||!aiOkNow('aiSummary')||!netOnline())return;dbIns[m.id]=null;
+try{dbIns[m.id]=await gs('aiAssetInsight',m.id);}catch(e){dbIns[m.id]=false;}
+const t=dbStack[dbStack.length-1];if(t&&t[0]==='machine'&&t[1]===m.id&&dbM&&dbM.machine&&dbM.machine.id===m.id)dbPaintMachine();}
+function aoOverview(dm){const m=dm.machine,det=m.details||{},log=dm.log||[];const reps=log.filter(e=>e.type==='report');
+const tags=String(m.tags||'').split(/[,|]/).map(x=>x.trim()).filter(Boolean);
+const ins=dbIns[m.id]&&dbIns[m.id].problems?dbIns[m.id]:null;const fb=aoFallback(dm);const P=(ins&&ins.problems.length?ins.problems:fb.problems),J=(ins&&ins.jobs.length?ins.jobs:fb.jobs);
+const sugg=ins&&ins.description&&!det.Description?ins.description:'';
+const copy=(lab,v)=>v?`<button type="button" class="aoid" data-db="aocopy" data-v="${esc(v)}"><b>${lab}</b>${esc(v)}</button>`:'';
+let h=`<div class="aoplate"><i></i><i></i><i></i><i></i><div class="aoph"><b>IDENTIFICATION</b><span>tap a number to copy</span></div>
+${tags.length?`<div class="aobig"><button type="button" class="aom" data-db="aocopy" data-v="${esc(tags[0])}">${esc(tags[0])}</button><span>${det['Isolation point']?esc(det['Isolation point']):'Isolator / motor no.'}${tags.length>1?'<br>also '+esc(tags.slice(1,4).join(', ')):''}</span></div>`:`<div class="aobig"><span class="aonone">No M-number yet</span><button type="button" class="aolink" data-db="edit">Add it</button></div>`}
+<div class="aoids">${copy('SAP EQUIPMENT',m.equipNo)}${copy('FUNC. LOCATION',m.funcLoc)}${copy('MAKE',[det.Make,det.Model].filter(Boolean).join(' · '))}${copy('ALSO CALLED',m.aliases&&String(m.aliases).split(/\s*\|\s*/).slice(0,3).join(', '))}</div></div>`;
+const dues=(dm.plans||[]).map(aoDue).filter(Boolean).sort((a,b)=>a.days-b.days);
+if(dues.length){const d=dues[0];const over=d.days<0,soon=d.days<=14;const col=over?'#e23a52':soon?'#f5a524':'#2fb35c';const C=2*Math.PI*28;const frac=Math.min(1,Math.max(0.03,1-d.days/d.f));
+const marks=[];dues.forEach((x,i)=>{for(let k=0;k<6;k++){const dd=x.days+k*x.f;if(dd>90)break;if(dd>=0)marks.push({pct:Math.min(96,dd/90*100),c:i===0?col:'#8fb4ff',dim:k>0});}});
+h+=`<div class="aodue"><div class="aoph"><b>COMING UP</b><span>from Walkers' planned jobs</span></div>
+<div class="aoduem"><svg width="74" height="74" viewBox="0 0 64 64" role="img" aria-label="${over?'Overdue':'Due in '+d.days+' days'}"><circle cx="32" cy="32" r="28" fill="none" stroke="#2b3037" stroke-width="7"/><circle class="aoring" cx="32" cy="32" r="28" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C-C*frac).toFixed(1)}" transform="rotate(-90 32 32)"/><text x="32" y="${over?36:34}" text-anchor="middle" font-size="${over?13:20}" font-weight="800" fill="#fff">${over?'LATE':Math.abs(d.days)}</text>${over?'':'<text x="32" y="46" text-anchor="middle" font-size="9" fill="#aab1ba">DAYS</text>'}</svg>
+<span><b>${esc(aoPlanName(d.p))} · ${esc(aoNice(d.next))}</b><small>${over?'Overdue by '+(-d.days)+' day'+(d.days===-1?'':'s'):'Every '+d.f+' days'}${d.p.activityType?' · '+esc(d.p.activityType):''}</small><small>Last done ${esc(dbDate(d.p.lastDone))}${d.p.lastWO?' · WO '+esc(d.p.lastWO):''}</small></span></div>
+<div class="aotl"><span class="aotl-l"></span><span class="aotl-now"></span>${marks.map(x=>`<span class="aotl-m" style="left:${x.pct}%;background:${x.c};opacity:${x.dim?.5:1}"></span>`).join('')}</div><div class="aotl-k"><span>Today</span><span>next 90 days</span></div>
+${dues.slice(1,4).map(x=>`<div class="aodue2"><i style="background:${x.days<0?'#e23a52':'#8fb4ff'}"></i><b>${esc(aoPlanName(x.p))}</b><span>${x.days<0?'overdue':esc(aoNice(x.next))} · every ${x.f}d</span></div>`).join('')}</div>`;}
+else if((dm.plans||[]).length)h+=`<div class="aodue quiet"><div class="aoph"><b>PLANNED JOBS</b></div>${(dm.plans||[]).slice(0,3).map(p=>`<div class="aodue2"><i></i><b>${esc(aoPlanName(p))}</b><span>${p.freqDays?'every '+esc(p.freqDays)+'d':''}</span></div>`).join('')}<small>Scan a ticket on this asset to work out when it's next due.</small></div>`;
+const nJ=reps.filter(e=>!/^PPM/i.test(e.title)).length,nI=reps.filter(e=>/^PPM/i.test(e.title)).length;
+h+=`<div class="aostats"><span><b>${nJ}</b>job${nJ===1?'':'s'}</span><span><b>${nI}</b>inspection${nI===1?'':'s'}</span><span><b>${reps[0]?esc(dbDate(reps[0].date)):'–'}</b>last visit</span></div>`;
+if(sugg)h+=`<div class="aosugg"><span><small>✨ Suggested description</small>${esc(sugg)}</span><button type="button" data-db="aodesc" data-v="${esc(sugg)}">Use this</button></div>`;
+if(P.length){const mx=Math.max(...P.map(x=>x.times));h+=`<div class="aobox"><div class="aoph"><b>COMMON PROBLEMS</b>${ins?'<span>grouped by AI</span>':''}</div>${P.map((x,i)=>`<div class="aoprob"><div><b>${esc(x.what)}</b><span>${x.times} time${x.times===1?'':'s'}</span></div><span class="aobar"><i style="width:${Math.round(x.times/mx*100)}%;background:${['#c8102e','#e0662f','#f5a524','#9aa3ae'][i]||'#9aa3ae'}"></i></span>${x.fix?`<small>Usually: ${esc(x.fix)}</small>`:''}</div>`).join('')}</div>`;}
+const plan=(dm.plans||[]).find(p=>(p.steps||[]).length)||null;const safety=(dm.tips||[]).filter(t=>t.source==='ticket');const tips=(dm.tips||[]).filter(t=>t.source!=='ticket');
+if(plan||safety.length||tips.length){const steps=plan?plan.steps:[];const tools=plan&&plan.tools?String(plan.tools).split(/\s*,\s*/).filter(Boolean).slice(0,8):[];
+h+=`<div class="aobox"><div class="aoph"><b>HOW TO${plan?' · '+esc(aoPlanName(plan).toUpperCase()):''}</b>${plan?'<span>from the job ticket</span>':''}</div>
+${safety.length||tools.length?`<div class="aochips">${tags[0]?`<span class="red">LOTO at ${esc(tags[0])}</span>`:''}${safety.slice(0,4).map(t=>`<span class="amb" title="${esc(t.text)}">${esc(t.text.length>34?t.text.slice(0,32)+'…':t.text)}</span>`).join('')}${tools.map(x=>`<span class="blu">${esc(x)}</span>`).join('')}</div>`:''}
+${steps.length?`<ol class="aosteps">${steps.slice(0,dbHowAll?30:3).map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${steps.length>3?`<button type="button" class="aolink" data-db="aohow">${dbHowAll?'Show fewer steps':'+ '+(steps.length-3)+' more step'+(steps.length-3===1?'':'s')}</button>`:''}`:''}
+${tips.slice(0,3).map(t=>`<div class="aotip"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" fill="#f5a524"/></svg><span><b>Tip:</b> ${esc(t.text)} <small>${esc([t.by,dbDate(t.date)].filter(Boolean).join(' · '))}</small></span></div>`).join('')}</div>`;}
+if(J.length)h+=`<div class="aobox"><div class="aoph"><b>COMMON JOBS</b></div><div class="aojobs">${J.map((x,i)=>`<span class="${i===0?'on':''}">${esc(x.what)} ×${x.times}</span>`).join('')}</div></div>`;
+const pf={};(dm.parts||[]).forEach(p=>{const k=(p.material||'')+'|'+String(p.desc||'').toLowerCase();const x=pf[k]||(pf[k]={desc:p.desc||p.material||'Part',no:p.material,times:0,last:''});x.times++;if(p.date>x.last)x.last=p.date;});
+const PF=Object.values(pf).sort((a,b)=>b.times-a.times||String(b.last).localeCompare(a.last)).slice(0,5);
+if(PF.length)h+=`<div class="aobox"><div class="aoph"><b>PARTS FITTED BEFORE</b></div>${PF.map(x=>`<div class="aopart"><b>×${x.times}</b><span><strong>${esc(x.desc)}</strong><small>${esc([x.no,x.last&&('last '+dbDate(x.last))].filter(Boolean).join(' · '))}</small></span></div>`).join('')}</div>`;
+return h;}
 function dbPaintHome(loading,msg){
 const top=dbStack[dbStack.length-1];if(mode!=='kbpeek'||!top||top[0]!=='home')return;
 const el=dbRoot();const d0=dbData||{machines:[],parts:[],tips:[]};
@@ -1510,25 +1564,20 @@ body=`<div class="dbcard">${files.length?dbThumbs(files):'<p class="dbempty">No 
         <button type="button" class="dbbtn ghost" data-db="add" data-k="file">📄 Add a file or PDF</button>`;
 }
 el.dataset.scr='machine';
-el.innerHTML=`${back}
+el.innerHTML=`<div class="aohero${m.photo?' has':''}">${m.photo?`<img alt="" data-fid="${esc(m.photo)}" data-full="1">`:`<span class="aoheroart">${AO_ICON[aoKind(m)]}</span>`}
+        <div class="aohero-top">${back}<button type="button" class="aopic" data-db="mainpic">${m.photo?'Change photo':'＋ Add a photo'}</button></div>
+        <div class="aohero-b"><span class="aowhere">${esc(where)}</span><h1>${esc(dbMName(m))}</h1>${aoDesc(m)?`<p>${esc(aoDesc(m))}</p>`:''}</div></div>
       <div id="dbQueueBar" class="dbqueue" hidden></div>
-      <div class="dbhero ${m.photo?'has':''}">
-        <button type="button" class="dbphoto" data-db="mainpic" aria-label="Main photo">${m.photo?`<img alt="" data-fid="${esc(m.photo)}" data-full="1">`:'<span>📷 Add a photo of this asset</span>'}</button>
-        <div class="dbhero-b">
-          <div class="dbwhere">${esc(where)}</div>
-          <h1>${esc(dbMName(m))}</h1>
-          <div class="dbchips static">${lastRep&&lastRep.severity?`<span class="dbchip ${/ok|fixed|complete/i.test(lastRep.severity)?'ok':'warn'}">Last: ${esc(lastRep.severity)} · ${esc(dbDate(lastRep.date))}</span>`:'<span class="dbchip">No reports yet</span>'}<span class="dbchip">${reports.length} job${reports.length===1?'':'s'}</span><span class="dbchip">${log.length-reports.length} log</span></div>
-          <div class="dbfacts">${[['M-number',m.tags],['Equipment no.',m.equipNo],['Line',m.line],['Area',m.area],['Functional location',m.funcLoc],['Also called',m.aliases&&String(m.aliases).split(/\s*\|\s*/).slice(0,3).join(', ')]].filter(x=>x[1]).map(x=>`<div><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join('')}</div>
-        </div></div>
       ${msg?`<p class="dbnote">${esc(msg)}</p>`:''}
-      <div class="dbfrow"><button type="button" class="dbbtn primary" data-db="add">＋ Add to log</button><button type="button" class="ihelp" data-help="d:log" aria-label="What is this?">i</button></div>
-      <div class="dbpair"><button type="button" class="dbbtn ghost" data-db="startrep">📝 New report</button><button type="button" class="dbbtn ghost" data-db="edit">✎ Edit details</button></div>
-      ${dbAiBlock(m)}
+      <div class="aoview">${aoOverview(dbM)}</div>
       ${open?`<div class="dbalert quiet"><b>Noted problem${open.severity&&DB_SEV[open.severity]?' · '+DB_SEV[open.severity][0]:''}</b><span>${esc(open.title||open.text)}</span><small>${esc([open.by,dbDate(open.date)].filter(Boolean).join(' · '))}</small></div>`:''}
-      ${tips.length?`<div class="dbwarn"><b>💡 Watch-outs &amp; tips (${tips.length})</b>${tips.slice(0,6).map(t=>`<p>${esc(t.text)}<small>${esc([t.by,dbDate(t.date)].filter(Boolean).join(' · '))}</small></p>`).join('')}</div>`:''}
+      ${dbAiBlock(m)}
+      <div class="aoacts"><button type="button" class="dbbtn primary" data-db="startrep">📝 New report here</button><button type="button" class="dbbtn ghost" data-db="add">＋ Add to log</button></div>
+      <div class="dbfrow"><button type="button" class="dbbtn ghost" data-db="edit">✎ Edit details</button><button type="button" class="ihelp" data-help="d:log" aria-label="What is this?">i</button></div>
+      <h3 class="aoeverything">Everything recorded</h3>
       <div class="dbtabsrow"><div class="dbtabs">${[['log','Log'],['details','Details'],['jobs','Jobs'],['parts','Parts'],['files','Files']].map(t=>`<button type="button" data-db="tab" data-k="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div><button type="button" class="ihelp" data-help="d:tabs" aria-label="What is this?">i</button></div>
       ${body}`;
-dbPaintQueue();dbLoadImgs();dbAiLoadSum(m);}
+dbPaintQueue();dbLoadImgs();dbAiLoadSum(m);aoLoadIns(m);}
 async function dbLoadImgs(){
 const imgs=[...dbRoot().querySelectorAll('img[data-fid]')].filter(i=>!i.src);
 for(const img of imgs){const fid=img.dataset.fid;
@@ -1731,6 +1780,10 @@ else if(a==='aiplate'){dbAiPlate();}
 else if(a==='aiplateadd'){dbAiPlateAdd();}
 else if(a==='aipartlbl'){dbAiPartLabel();}
 else if(a==='aidupes'){dbDupes=null;dbGo(['dupes']);dbLoadDupes();}
+else if(a==='aocopy'){const v=b.dataset.v||'';try{navigator.clipboard.writeText(v).then(()=>toast('Copied '+v),()=>toast(v));}catch(x){toast(v);}}
+else if(a==='aohow'){dbHowAll=!dbHowAll;dbPaintMachine();}
+else if(a==='aodesc'){const v=b.dataset.v||'';const mm=dbM&&dbM.machine;if(!mm)return;if(!(await needNet({msg:'Saving needs signal'})))return;
+b.disabled=true;try{await gs('kbSaveMachine',mm.id,{details:{Description:v}},dbBy()||'');mm.details=Object.assign({},mm.details||{},{Description:v});const lm=dbData&&(dbData.machines||[]).find(x=>x.id===mm.id);if(lm)lm.details=mm.details;toast('Description saved');dbPaintMachine();}catch(x){b.disabled=false;toast(errMsg(x).replace(/^Error:\s*/,''));}}
 else if(a==='aisug'){dbSug=null;dbGo(['aisug']);dbLoadSug();}
 else if(a==='sugyes'||a==='sugno'){dbSugAct(b.dataset.id,a==='sugyes');}
 else if(a==='nightnow'){dbNightNow(b);}
