@@ -1428,7 +1428,7 @@ ${safety.length||tools.length?`<div class="aochips">${tags[0]?`<span class="red"
 ${steps.length?`<ol class="aosteps">${steps.slice(0,dbHowAll?30:3).map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${steps.length>3?`<button type="button" class="aolink" data-db="aohow">${dbHowAll?'Show fewer steps':'+ '+(steps.length-3)+' more step'+(steps.length-3===1?'':'s')}</button>`:''}`:''}
 ${tips.slice(0,3).map(t=>`<div class="aotip"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" fill="#f5a524"/></svg><span><b>Tip:</b> ${esc(t.text)} <small>${esc([t.by,dbDate(t.date)].filter(Boolean).join(' · '))}</small></span></div>`).join('')}</div>`;}
 if(J.length)h+=`<div class="aobox"><div class="aoph"><b>COMMON JOBS</b></div><div class="aojobs">${J.map((x,i)=>`<span class="${i===0?'on':''}">${esc(x.what)} ×${x.times}</span>`).join('')}</div></div>`;
-const pf={};(dm.parts||[]).forEach(p=>{const k=(p.material||'')+'|'+String(p.desc||'').toLowerCase();const x=pf[k]||(pf[k]={desc:p.desc||p.material||'Part',no:p.material,times:0,last:''});x.times++;if(p.date>x.last)x.last=p.date;});
+const pf={};(dm.parts||[]).filter(p=>String(p.material||'').trim()).forEach(p=>{const k=(p.material||'')+'|'+String(p.desc||'').toLowerCase();const x=pf[k]||(pf[k]={desc:p.desc||p.material||'Part',no:p.material,times:0,last:''});x.times++;if(p.date>x.last)x.last=p.date;});
 const PF=Object.values(pf).sort((a,b)=>b.times-a.times||String(b.last).localeCompare(a.last)).slice(0,5);
 if(PF.length)h+=`<div class="aobox"><div class="aoph"><b>PARTS FITTED BEFORE</b></div>${PF.map(x=>`<div class="aopart"><b>×${x.times}</b><span><strong>${esc(x.desc)}</strong><small>${esc([x.no,x.last&&('last '+dbDate(x.last))].filter(Boolean).join(' · '))}</small></span></div>`).join('')}</div>`;
 return h;}
@@ -1556,7 +1556,7 @@ const plans=dbM.plans||[];
 body=(plans.length?`<div class="dbline"><h3>Planned jobs</h3><div class="dbcard">${plans.map(p=>`<div class="dbrow"><b>${esc(p.title||'Job')}</b><small>${esc([p.freqDays&&('Every '+p.freqDays+' days'),p.lastWO&&('Last WO '+p.lastWO),p.lastDone&&dbDate(p.lastDone),p.lastResult].filter(Boolean).join(' · '))}</small></div>`).join('')}</div></div>`:'')+
 `<div class="dbline"><h3>Reports on this asset</h3><div class="dbcard">${reports.length?reports.map(e=>dbEntry(e)).join(''):'<p class="dbempty">No reports linked to this asset yet.</p>'}</div></div>`;
 }else if(tab==='parts'){
-const used=dbM.parts||[];
+const used=(dbM.parts||[]).filter(p=>String(p.material||'').trim());
 body=`<div class="dbcard">${used.length?used.map(p=>`<div class="dbrow"><b>${esc(p.desc||p.material||'Part')}</b><small>${esc([p.material,p.qty&&('Qty '+p.qty),p.bin&&('Bin '+p.bin),p.nonStock==='yes'&&'Non-stock – order ahead',dbDate(p.date),p.reportNo].filter(Boolean).join(' · '))}</small></div>`).join(''):'<p class="dbempty">No parts recorded on this asset yet.</p>'}</div>
         <button type="button" class="dbbtn ghost" data-db="add" data-k="part">🔩 Record a part fitted</button>`;
 }else{
@@ -1615,7 +1615,7 @@ let extra='';
 if(F.type==='problem')extra=`<div class="dblbl">How bad?</div><div class="dbsev">${Object.keys(DB_SEV).map(k=>`<button type="button" data-db="sev" data-k="${k}" class="${F.severity===k?'on '+DB_SEV[k][1]:''}">${DB_SEV[k][0]}</button>`).join('')}</div>`;
 else if(F.type==='reading')extra=`<div class="dblbl">Readings</div>${F.readings.map((r,i)=>`<div class="dbread"><input type="text" data-r="${i}" data-f="label" value="${esc(r.label)}" placeholder="What"><input type="text" inputmode="decimal" data-r="${i}" data-f="value" value="${esc(r.value)}" placeholder="Value"><input type="text" data-r="${i}" data-f="unit" value="${esc(r.unit)}" placeholder="Unit"><button type="button" class="dbx" data-db="rmread" data-i="${i}" aria-label="Remove">×</button></div>`).join('')}
       <div class="dblbl light">Tap to add</div><div class="dbchips small">${DB_READ.map(r=>`<button type="button" data-db="addread" data-l="${esc(r[0])}" data-u="${esc(r[1])}">＋ ${esc(r[0])}</button>`).join('')}</div>`;
-else if(F.type==='part')extra=`<button type="button" class="aib" data-ai="aiPart" data-db="aipartlbl" style="margin-bottom:10px">📷 Read a part label</button><div class="dblbl">Parts fitted</div>${F.parts.map((p,i)=>`<div class="dbpart"><input type="text" list="dbPartList" data-p="${i}" data-f="material" value="${esc(p.material)}" placeholder="Part no." inputmode="text"><input type="text" data-p="${i}" data-f="desc" value="${esc(p.desc)}" placeholder="Description"><input type="text" inputmode="numeric" data-p="${i}" data-f="qty" value="${esc(p.qty)}" placeholder="Qty"><button type="button" class="dbx" data-db="rmpart" data-i="${i}" aria-label="Remove">×</button></div>`).join('')}
+else if(F.type==='part')extra=`<button type="button" class="aib" data-ai="aiPart" data-db="aipartlbl" style="margin-bottom:10px">📷 Read a part label</button><div class="dblbl">Parts fitted</div>${F.parts.map((p,i)=>`<div class="dbpart"><input type="text" list="dbPartList" data-p="${i}" data-f="material" value="${esc(p.material)}" placeholder="Part no. (needed)" inputmode="text"><input type="text" data-p="${i}" data-f="desc" value="${esc(p.desc)}" placeholder="Description"><input type="text" inputmode="numeric" data-p="${i}" data-f="qty" value="${esc(p.qty)}" placeholder="Qty"><button type="button" class="dbx" data-db="rmpart" data-i="${i}" aria-label="Remove">×</button></div>`).join('')}
       <datalist id="dbPartList">${(dbData&&dbData.parts||[]).filter(p=>p.material).map(p=>`<option value="${esc(p.material)}">${esc(p.desc||'')}</option>`).join('')}</datalist>
       <button type="button" class="dbbtn ghost small" data-db="addpart">＋ Another part</button>`;
 else if(F.type==='setting')extra=`<div class="dbtwo"><label class="dbf"><span>Before</span><input type="text" data-k="before" value="${esc(F.before)}" placeholder="e.g. 3 turns"></label><label class="dbf"><span>After</span><input type="text" data-k="after" value="${esc(F.after)}" placeholder="e.g. 5 turns"></label></div>`;
@@ -1663,7 +1663,8 @@ let text=F.text.trim();
 if(F.type==='setting'&&(F.before.trim()||F.after.trim()))text=[F.before.trim()&&('Before: '+F.before.trim()),F.after.trim()&&('After: '+F.after.trim()),text].filter(Boolean).join('\n');
 if(F.type==='problem'&&!F.title.trim()&&!text){toast('Say what the problem is');return;}
 if(F.type==='reading'&&!readings.length){toast('Add at least one reading');return;}
-if(F.type==='part'&&!parts.length){toast('Add the part number or a description');return;}
+if(F.type==='part'&&parts.some(p=>!String(p.material||'').trim())){toast('Add the part number – parts without one aren’t kept in the database');return;}
+if(F.type==='part'&&!parts.length){toast('Add the part number');return;}
 if(F.type==='photo'&&!F.photos.length){toast('Add a photo');return;}
 if(F.type==='file'&&!F.files.length){toast('Add a file');return;}
 if(F.type==='detail'&&!F.field.trim()){toast('Pick which detail');return;}
