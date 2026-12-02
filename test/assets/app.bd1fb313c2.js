@@ -618,9 +618,14 @@ if(typeof dbxPaint==='function')dbxPaint();
 toast('Filled in from the ticket – check it, then carry on');
 if(typeof dbxAutoMatch==='function')setTimeout(dbxAutoMatch,400);}
 const AIKEY=sk('mayday-ai-on');
-async function aiAvailable(){if(!HAS_GS||!PIN||!netOnline())return false;let c=null;try{c=JSON.parse(localStorage.getItem(AIKEY)||'null');}catch(e){}
-if(c&&Date.now()-c.at<30*60*1000)return!!c.on;
-try{const r=await gs('aiStatus');try{localStorage.setItem(AIKEY,JSON.stringify({on:!!(r&&r.on),at:Date.now()}));}catch(e){}return!!(r&&r.on);}catch(e){return false;}}
+const AI_KEYS=['aiTicket','aiVoice','aiTidy','aiPlate','aiPart','aiSummary','aiAsk','aiDupes','aiParts'];
+function aiCached(){let c=null;try{c=JSON.parse(localStorage.getItem(AIKEY)||'null');}catch(e){}return c;}
+function aiOkNow(k){const c=aiCached();if(!c||!c.on)return false;if(c.feats&&c.feats[k]===false)return false;if(!c.feats&&k!=='aiTicket')return false;return featOn(k);}
+async function aiRefresh(force){if(!HAS_GS||!PIN||!netOnline())return aiCached();const c=aiCached();if(!force&&c&&Date.now()-c.at<30*60*1000)return c;
+try{const r=await gs('aiStatus');const v={on:!!(r&&r.on),feats:(r&&r.feats)||null,at:Date.now()};try{localStorage.setItem(AIKEY,JSON.stringify(v));}catch(e){}aiPaint();return v;}catch(e){return c;}}
+function aiPaint(){AI_KEYS.forEach(k=>document.body.classList.toggle('ai-'+k,aiOkNow(k)&&HAS_GS));}
+async function aiOk(k){await aiRefresh();return netOnline()&&aiOkNow(k);}
+async function aiAvailable(){return aiOk('aiTicket');}
 function fromAi(ai){const A=(ai&&ai.assets)||[];const tags=assetCodes(A.map(a=>a.mNumber||'').join(' '));
 const h={priority:ai.priority||'',workType:ai.workType||'',activity:ai.activityType||'',plan:ai.maintenancePlan||'',planDesc:'',start:ai.startDate||'',finish:ai.finishDate||''};
 const assets=A.map(a=>{const t=assetCodes(a.mNumber)[0]||'';return{floc:a.functionalLocation||'',flocName:a.area||'',motor:String(a.equipmentNo||'').replace(/\s/g,''),equipDesc:a.equipmentText||'',
@@ -630,16 +635,43 @@ const fq=String(ai.frequencyDays||'').match(/\d+/);
 return{wo:String(ai.workOrder||'').replace(/\s/g,''),task:ai.shortText||'',assets,header:h,extra:'',ok:!!(ai.workOrder||assets.length),ai:true,_text:JSON.stringify(ai),
 more:{tags,freqDays:fq?fq[0]:'',shortText:ai.shortText||'',safety:(ai.safety||[]).slice(0,8),tools:(ai.tools||[]).slice(0,12),steps:(ai.steps||[]).slice(0,20),
 parts:(ai.parts||[]).map(p=>({material:String(p.material||'').replace(/\s/g,''),desc:p.description||'',bin:p.bin||'',plantStore:p.storeLocation||'',nonStock:!!p.nonStock})).filter(p=>p.material||p.desc).slice(0,20)}};}
-async function scanTicketFile(file,more){if(!file)return;toast('Reading the job ticket…');
+async function scanTicketFile(file,more){if(!file)return;const n=1+Math.min(9,(more||[]).length);toast(n>1?'Reading '+n+' pages…':'Reading the job ticket…');
 try{const raw=await readFile(file);const photo=await shrinkURL(raw,1600,.82);
-if(await aiAvailable()){try{const pics=[photo];for(const f2 of(more||[]).slice(0,3)){try{pics.push(await shrinkURL(await readFile(f2),1600,.82));}catch(e){}}
+if(await aiAvailable()){try{const pics=[photo];for(const f2 of(more||[]).slice(0,9)){try{pics.push(await shrinkURL(await readFile(f2),1600,.82));}catch(e){}}
 const ai=await gs('aiReadTicket',pics);showTicketModal(fromAi(ai),photo);return;}
 catch(e){}}
-const parsed=await readTicket(raw,s=>toast(s));showTicketModal(parsed,photo);}
+let parsed=await readTicket(raw,s=>toast(s));
+const extra=(more||[]).slice(0,9);
+if(extra.length){let text=parsed._text||'';const worker=await loadScanner();
+for(let i=0;i<extra.length;i++){toast('Reading page '+(i+2)+' of '+(extra.length+1)+'…');
+try{const im=await loadImage(await readFile(extra[i]));const c=regionCanvas(im,cropPaper(im),0,1,2000);const r=await worker.recognize(c,{tessedit_pageseg_mode:'4'});text+='\n'+((r.data&&r.data.text)||'');}catch(e){}}
+const all=MaydayTicket.parseJobTicket(text);
+['wo','task','client','site','line'].forEach(k=>{if(!all[k]&&parsed[k])all[k]=parsed[k];});if(!(all.assets||[]).length)all.assets=parsed.assets;
+all.ok=all.ok||parsed.ok;all._text=text;try{all.more=ticketExtras(text);}catch(e){all.more=parsed.more||{};}parsed=all;}
+showTicketModal(parsed,photo);}
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');toast(/load|scanner|ocr|tesseract|failed to fetch|network/i.test(m)?'Could not load the ticket scanner. Try again when you have signal (it is saved on the phone after the first time).':(m||'Could not read that photo'));}}
 $('scanTicket').addEventListener('click',()=>{scanFor='ppm';$('ticketFile').click();});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-scan]');if(!b)return;scanFor=b.dataset.scan==='job'?'job':'ppm';$('ticketFile').click();});
-$('ticketFile').addEventListener('change',e=>{const fl=[...(e.target.files||[])];e.target.value='';scanTicketFile(fl[0],fl.slice(1));});
+const SCAN_MAX=10;let scanPages=[];
+function scanTray(){let s=$('scanTray');if(!s){s=document.createElement('div');s.id='scanTray';s.className='helpsheet no-print';s.innerHTML='<div class="hsin" role="dialog" aria-modal="true"></div>';document.body.appendChild(s);
+const cam=document.createElement('input');cam.type='file';cam.accept='image/*';cam.setAttribute('capture','environment');cam.id='ticketCam';cam.hidden=true;document.body.appendChild(cam);
+cam.addEventListener('change',e=>{const fl=[...(e.target.files||[])];e.target.value='';scanAdd(fl);});
+s.addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;const a=b.dataset.st;
+if(a==='cam'){if(scanPages.length>=SCAN_MAX){toast(SCAN_MAX+' pages is the most');return;}$('ticketCam').click();}
+else if(a==='lib'){$('ticketFile').click();}
+else if(a==='rm'){scanPages.splice(+b.dataset.i,1);scanPaint();if(!scanPages.length)s.classList.remove('show');}
+else if(a==='cancel'){scanPages=[];s.classList.remove('show');}
+else if(a==='read'){const pg=scanPages.map(x=>x.file);scanPages=[];s.classList.remove('show');scanTicketFile(pg[0],pg.slice(1));}});}
+return s;}
+function scanAdd(files){const room=SCAN_MAX-scanPages.length;if(files.length>room)toast('Only '+SCAN_MAX+' pages – the first '+room+' were added');
+files.slice(0,Math.max(0,room)).forEach(f=>scanPages.push({file:f,url:URL.createObjectURL(f)}));if(!scanPages.length)return;scanPaint();scanTray().classList.add('show');}
+function scanPaint(){const s=scanTray();const n=scanPages.length;
+s.querySelector('.hsin').innerHTML=`<h3>📄 Job ticket – ${n} page${n===1?'':'s'}</h3>
+      <p class="hsb">Most tickets are more than one page. Photograph <b>every page</b> (up to ${SCAN_MAX}) – the parts list, steps and notes on the later pages all go into the report and the asset database.</p>
+      <div class="scanpages">${scanPages.map((p,i)=>`<div class="scanpg"><img src="${p.url}" alt=""><span>${i+1}</span><button type="button" data-st="rm" data-i="${i}" aria-label="Remove page ${i+1}">×</button></div>`).join('')}</div>
+      <div class="aibtns"><button type="button" class="hsok ghost" data-st="cam" ${n>=SCAN_MAX?'disabled':''}>📷 Next page</button><button type="button" class="hsok ghost" data-st="lib" ${n>=SCAN_MAX?'disabled':''}>🖼 From photos</button></div>
+      <div class="aibtns"><button type="button" class="hsok ghost" data-st="cancel">Cancel</button><button type="button" class="hsok" data-st="read">Read ${n} page${n===1?'':'s'}</button></div>`;}
+$('ticketFile').addEventListener('change',e=>{const fl=[...(e.target.files||[])];e.target.value='';if(fl.length)scanAdd(fl);});
 if(window.__demo){window.__maydayScanFile=scanTicketFile;window.__maydayTicketFor=k=>{scanFor=k;};window.__maydayTicketExtras=ticketExtras;window.__maydayReadTicket=readTicket;window.__maydayParse=txt=>MaydayTicket.parseJobTicket(txt);window.__maydayShowTicket=showTicketModal;}
 const PERMIT_HOST='https://pepsico.e-ptw.co.uk/qr-plaques/permit/';
 const PERMIT_RE=/https:\/\/pepsico\.e-ptw\.co\.uk\/qr-plaques\/permit\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -1085,7 +1117,7 @@ el.innerHTML=`<span>📱 ${n} ${n===1?'entry':'entries'} waiting to send${bad?` 
 function dbGo(scr){dbStack.push(scr);dbRender();window.scrollTo(0,0);}
 function dbBack(){dbStack.pop();if(!dbStack.length)dbStack=[['home']];dbRender();window.scrollTo(0,0);}
 function dbRender(){const top=dbStack[dbStack.length-1]||['home'];
-if(top[0]==='home')dbPaintHome();else if(top[0]==='machine')dbPaintMachine();else if(top[0]==='add')dbPaintAdd();else if(top[0]==='edit')dbPaintEdit();else if(top[0]==='newm')dbPaintNewM();else if(top[0]==='merge')dbPaintMerge();else if(top[0]==='problems')dbPaintProblems();dbPaintQueue();}
+if(top[0]==='home')dbPaintHome();else if(top[0]==='machine')dbPaintMachine();else if(top[0]==='add')dbPaintAdd();else if(top[0]==='edit')dbPaintEdit();else if(top[0]==='newm')dbPaintNewM();else if(top[0]==='merge')dbPaintMerge();else if(top[0]==='problems')dbPaintProblems();else if(top[0]==='dupes')dbPaintDupes();dbPaintQueue();}
 async function kbRenderPeek(){
 if(!dbStack.length)dbStack=[['home']];
 await dbLoadQueue();
@@ -1183,6 +1215,8 @@ dbRoot().innerHTML=`
       <div id="dbHomeList"></div>
       <button type="button" class="dbbtn" data-db="newm">＋ Add an asset${dbF.site?' to '+esc(dbF.site):''}</button>
       <details class="dbmore"><summary>More</summary>
+        <button type="button" class="dbbtn ghost" data-ai="aiDupes" style="--aid:flex" data-db="aidupes">✨ Find assets saved twice</button>
+        <p class="dbmuted" data-ai="aiDupes" style="--aid:block">The AI looks for the same asset saved under two names. You check each one and tap Join.</p>
         <button type="button" class="dbbtn ghost" data-db="problems">Open problems list${openN?' ('+openN+')':''}</button>
         <p class="dbmuted">Assets where the last report or a logged problem says something still needs doing.</p>
         <button type="button" class="dbbtn ghost" data-db="fill">↻ Fill from existing reports</button>
@@ -1295,11 +1329,12 @@ el.innerHTML=`${back}
       ${msg?`<p class="dbnote">${esc(msg)}</p>`:''}
       <div class="dbfrow"><button type="button" class="dbbtn primary" data-db="add">＋ Add to log</button><button type="button" class="ihelp" data-help="d:log" aria-label="What is this?">i</button></div>
       <div class="dbpair"><button type="button" class="dbbtn ghost" data-db="startrep">📝 New report</button><button type="button" class="dbbtn ghost" data-db="edit">✎ Edit details</button></div>
-      ${open?`<div class="dbalert ${open.severity==='urgent'?'bad':''}"><b>⚠️ Open problem${open.severity&&DB_SEV[open.severity]?' · '+DB_SEV[open.severity][0]:''}</b><span>${esc(open.title||open.text)}</span><small>${esc([open.by,dbDate(open.date)].filter(Boolean).join(' · '))}</small></div>`:''}
+      ${dbAiBlock(m)}
+      ${open?`<div class="dbalert quiet"><b>Noted problem${open.severity&&DB_SEV[open.severity]?' · '+DB_SEV[open.severity][0]:''}</b><span>${esc(open.title||open.text)}</span><small>${esc([open.by,dbDate(open.date)].filter(Boolean).join(' · '))}</small></div>`:''}
       ${tips.length?`<div class="dbwarn"><b>💡 Watch-outs &amp; tips (${tips.length})</b>${tips.slice(0,6).map(t=>`<p>${esc(t.text)}<small>${esc([t.by,dbDate(t.date)].filter(Boolean).join(' · '))}</small></p>`).join('')}</div>`:''}
       <div class="dbtabsrow"><div class="dbtabs">${[['log','Log'],['details','Details'],['jobs','Jobs'],['parts','Parts'],['files','Files']].map(t=>`<button type="button" data-db="tab" data-k="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div><button type="button" class="ihelp" data-help="d:tabs" aria-label="What is this?">i</button></div>
       ${body}`;
-dbPaintQueue();dbLoadImgs();}
+dbPaintQueue();dbLoadImgs();dbAiLoadSum(m);}
 async function dbLoadImgs(){
 const imgs=[...dbRoot().querySelectorAll('img[data-fid]')].filter(i=>!i.src);
 for(const img of imgs){const fid=img.dataset.fid;
@@ -1337,7 +1372,7 @@ let extra='';
 if(F.type==='problem')extra=`<div class="dblbl">How bad?</div><div class="dbsev">${Object.keys(DB_SEV).map(k=>`<button type="button" data-db="sev" data-k="${k}" class="${F.severity===k?'on '+DB_SEV[k][1]:''}">${DB_SEV[k][0]}</button>`).join('')}</div>`;
 else if(F.type==='reading')extra=`<div class="dblbl">Readings</div>${F.readings.map((r,i)=>`<div class="dbread"><input type="text" data-r="${i}" data-f="label" value="${esc(r.label)}" placeholder="What"><input type="text" inputmode="decimal" data-r="${i}" data-f="value" value="${esc(r.value)}" placeholder="Value"><input type="text" data-r="${i}" data-f="unit" value="${esc(r.unit)}" placeholder="Unit"><button type="button" class="dbx" data-db="rmread" data-i="${i}" aria-label="Remove">×</button></div>`).join('')}
       <div class="dblbl light">Tap to add</div><div class="dbchips small">${DB_READ.map(r=>`<button type="button" data-db="addread" data-l="${esc(r[0])}" data-u="${esc(r[1])}">＋ ${esc(r[0])}</button>`).join('')}</div>`;
-else if(F.type==='part')extra=`<div class="dblbl">Parts fitted</div>${F.parts.map((p,i)=>`<div class="dbpart"><input type="text" list="dbPartList" data-p="${i}" data-f="material" value="${esc(p.material)}" placeholder="Part no." inputmode="text"><input type="text" data-p="${i}" data-f="desc" value="${esc(p.desc)}" placeholder="Description"><input type="text" inputmode="numeric" data-p="${i}" data-f="qty" value="${esc(p.qty)}" placeholder="Qty"><button type="button" class="dbx" data-db="rmpart" data-i="${i}" aria-label="Remove">×</button></div>`).join('')}
+else if(F.type==='part')extra=`<button type="button" class="aib" data-ai="aiPart" data-db="aipartlbl" style="margin-bottom:10px">📷 Read a part label</button><div class="dblbl">Parts fitted</div>${F.parts.map((p,i)=>`<div class="dbpart"><input type="text" list="dbPartList" data-p="${i}" data-f="material" value="${esc(p.material)}" placeholder="Part no." inputmode="text"><input type="text" data-p="${i}" data-f="desc" value="${esc(p.desc)}" placeholder="Description"><input type="text" inputmode="numeric" data-p="${i}" data-f="qty" value="${esc(p.qty)}" placeholder="Qty"><button type="button" class="dbx" data-db="rmpart" data-i="${i}" aria-label="Remove">×</button></div>`).join('')}
       <datalist id="dbPartList">${(dbData&&dbData.parts||[]).filter(p=>p.material).map(p=>`<option value="${esc(p.material)}">${esc(p.desc||'')}</option>`).join('')}</datalist>
       <button type="button" class="dbbtn ghost small" data-db="addpart">＋ Another part</button>`;
 else if(F.type==='setting')extra=`<div class="dbtwo"><label class="dbf"><span>Before</span><input type="text" data-k="before" value="${esc(F.before)}" placeholder="e.g. 3 turns"></label><label class="dbf"><span>After</span><input type="text" data-k="after" value="${esc(F.after)}" placeholder="e.g. 5 turns"></label></div>`;
@@ -1411,7 +1446,8 @@ el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="c
         <p class="dbhint">Changing the name keeps the old one under “Also called”, so reports still find it.</p></div>
       <div class="dbcard"><div class="dblbl">Asset details</div>${keys.map(k=>`<label class="dbf"><span>${esc(k)}</span><input type="text" data-d="${esc(k)}" value="${esc(F.det[k]||'')}"></label>`).join('')}
         ${F.extra.map((x,i)=>`<div class="dbtwo"><label class="dbf"><span>New detail</span><input type="text" data-x="${i}" data-f="k" value="${esc(x.k)}" placeholder="e.g. Chain size"></label><label class="dbf"><span>Value</span><input type="text" data-x="${i}" data-f="v" value="${esc(x.v)}"></label></div>`).join('')}
-        <button type="button" class="dbbtn ghost small" data-db="addfield">＋ Add another detail</button></div>
+        <button type="button" class="dbbtn ghost small" data-db="addfield">＋ Add another detail</button>
+        <button type="button" class="aib" data-ai="aiPlate" data-db="aiplate" style="margin-top:10px">📷 Read a nameplate</button></div>
       <div class="dbcard"><div class="dblbl">Your name</div>${dbByChips(F.by)}</div>
       <button type="button" class="dbbtn save" data-db="saveedit">Save details</button>
       <p class="dbmuted center">No signal? It's kept on this phone and sent later.</p>
@@ -1496,6 +1532,13 @@ else if(a==='nsite'){dbForm.site=b.dataset.v;dbForm.line='';dbPaintNewM();}
 else if(a==='list'){dbList=b.dataset.k;dbOnlyOpen=false;dbPaintHome();}
 else if(a==='openonly'){dbList='machines';dbOnlyOpen=!dbOnlyOpen;dbPaintHome();}
 else if(a==='problems'){dbGo(['problems']);}
+else if(a==='aiask'){dbAiAsk();}
+else if(a==='aiplate'){dbAiPlate();}
+else if(a==='aiplateadd'){dbAiPlateAdd();}
+else if(a==='aipartlbl'){dbAiPartLabel();}
+else if(a==='aidupes'){dbDupes=null;dbGo(['dupes']);dbLoadDupes();}
+else if(a==='dupjoin'){const p=(dbDupes||[])[+b.dataset.i];if(p){dbStack=[['home'],['machine',p.a.id],['merge',p.a.id]];dbMergeTo=p.b.id;dbMergeQ='';dbForm={by:dbBy()};dbRender();window.scrollTo(0,0);}}
+else if(a==='dupnot'){const p=(dbDupes||[])[+b.dataset.i];if(p){dbDupNot(p);dbDupes.splice(+b.dataset.i,1);dbPaintDupes();}}
 else if(a==='pshare'){const txt=dbProblemsText(dbProblems());
 if(navigator.share){navigator.share({title:'Open problems',text:txt}).catch(()=>{});}
 else if(navigator.clipboard){navigator.clipboard.writeText(txt).then(()=>toast('Copied – paste it into WhatsApp or an email'),()=>toast('Could not copy'));}
@@ -2156,11 +2199,11 @@ const CFGKEY=sk('mayday-config');
 const ADMTOK=sk('mayday-admin-token');
 let APP_CFG=null;
 try{APP_CFG=JSON.parse(localStorage.getItem(CFGKEY)||'null');}catch(e){APP_CFG=null;}
-const FEAT_DEFAULTS={suggestions:true,sameDayPrefill:true,timeChips:true,faultSnippets:true,photoMarkup:true,assetHistory:true,requiredChecks:true,safeToStart:false,micButton:true,permitQr:true,ticketScanner:true,compactPpmView:true,requestedBy:false};
+const FEAT_DEFAULTS={suggestions:true,sameDayPrefill:true,timeChips:true,faultSnippets:true,photoMarkup:true,assetHistory:true,requiredChecks:true,safeToStart:false,micButton:true,permitQr:true,ticketScanner:true,compactPpmView:true,requestedBy:false,aiTicket:true,aiVoice:true,aiTidy:true,aiPlate:true,aiPart:true,aiSummary:true,aiAsk:true,aiDupes:true,aiParts:true};
 function featOn(k){if(k==='safeToStart')return false;if(k==='permitQr')return true;const f=(APP_CFG&&APP_CFG.features)||{};if(f[k]===false)return false;if(f[k]===true)return true;return FEAT_DEFAULTS[k]!==false;}
 const JOB_FLABELS={client:'Client',site:'Site',contact:'Requested by',area:'Area',line:'Line',machine:'Asset',asset:'Asset No. / Motor',jobNo:'Job / WO no.',date:'Date',engineers:'Team on Job',tStart:'Time start',tFinish:'Time finish',jobType:'Job type',requested:'Fault reported',workDone:'Work carried out',cause:'Root cause',permit:'Permit no.',permitWriter:'Permit writer',safety:'Safety',status:'Job status',handover:'Handover',further:'Further work',photos:'Photos',videos:'Videos',parts:'Parts & materials',completedBy:'Completed by',clientEmail:'Email PDF to'};
 const PPM_FLABELS={client:'Client',site:'Site',area:'Area / department',date:'Date',permit:'Permit no.',permitWriter:'Permit writer',engineers:'Team on Job',completedBy:'Completed by',clientEmail:'Email PDF to'};
-const FEAT_LABELS={suggestions:'Tap-to-pick suggestions',sameDayPrefill:'Same as last job today',timeChips:'Time quick picks',faultSnippets:'Fault snippets',photoMarkup:'Photo markup',assetHistory:'Asset / site history',requiredChecks:'Required-field checks before save',micButton:'Dictate button on long text',permitQr:'Scan permit QR',ticketScanner:'Scan job ticket',compactPpmView:'Compact PPM read view',requestedBy:'Show “Requested by” on the form'};
+const FEAT_LABELS={suggestions:'Tap-to-pick suggestions',sameDayPrefill:'Same as last job today',timeChips:'Time quick picks',faultSnippets:'Fault snippets',photoMarkup:'Photo markup',assetHistory:'Asset / site history',requiredChecks:'Required-field checks before save',micButton:'Dictate button on long text',permitQr:'Scan permit QR',ticketScanner:'Scan job ticket',compactPpmView:'Compact PPM read view',requestedBy:'Show “Requested by” on the form',aiTicket:'AI: read job tickets',aiVoice:'AI: talk-to-type (🎤 on text boxes)',aiTidy:'AI: “Tidy up” button on text boxes',aiPlate:'AI: read nameplate photos',aiPart:'AI: read part labels',aiSummary:'AI: short summary on each asset',aiAsk:'AI: ask a question about an asset',aiDupes:'AI: find assets saved twice',aiParts:'AI: parts used before on this asset'};
 function defaultCfgClient(){return{v:1,features:Object.assign({},FEAT_DEFAULTS),fields:{job:{},ppm:{}},required:{job:['workDone','status','completedBy','tStart','tFinish'],ppm:[]},customBoxes:[],lists:{jobTypes:[{id:'type_breakdown',label:'Breakdown'},{id:'type_pm',label:'Planned maint.'},{id:'type_project',label:'Project / install'},{id:'type_fab',label:'Fabrication / welding'},{id:'type_other',label:'Other'}],partsCatalogue:[],faultSnippets:['Belt worn','Sprockets worn','Belt slack','Replace bearings','Wear strips worn'],timeChips:{tStart:['07:00','08:00','09:00'],tFinish:['14:00','16:00','16:30']}},pdf:{density:'comfortable',photoSize:'medium',photoCols:3,showSafety:true,showParts:true,showPermit:true,showSignatures:false,headerText:'',accent:'#c8102e'},style:{accent:'#c8102e',density:'comfortable',theme:'system',fontSize:'medium'}};}
 if(!APP_CFG)APP_CFG=defaultCfgClient();
 function isAdminUrl(){try{const q=new URLSearchParams(location.search);if(q.has('admin'))return true;const h=(location.hash||'').replace(/^#/,'').split('?')[0].split('/')[0];return h==='admin';}catch(e){return false;}}
@@ -2220,7 +2263,7 @@ const box=document.querySelector('.qchips[data-time="'+name+'"]');
 if(box)box.innerHTML=arr.map(t=>`<button type="button" data-t="${esc(t)}">${esc(t)}</button>`).join('');
 });
 }
-function cacheConfig(c){APP_CFG=c||defaultCfgClient();try{localStorage.setItem(CFGKEY,JSON.stringify(APP_CFG));}catch(e){}applyAppConfig();}
+function cacheConfig(c){APP_CFG=c||defaultCfgClient();try{localStorage.setItem(CFGKEY,JSON.stringify(APP_CFG));}catch(e){}applyAppConfig();if(typeof aiPaint==='function')try{aiPaint();}catch(e){}}
 async function refreshConfig(){if(!HAS_GS||!PIN){applyAppConfig();return;}try{const c=await gs('getConfig');cacheConfig(c);}catch(e){applyAppConfig();}}
 function packFieldExtras(f,fm){
 const boxes=((APP_CFG&&APP_CFG.customBoxes)||[]).filter(b=>b&&!b.hidden&&(b.kind==='both'||b.kind===(fm===pform?'ppm':'job')||!b.kind));
@@ -2384,6 +2427,134 @@ $('partCat').innerHTML=hits.length?hits.map((p,i)=>`<button type="button" data-c
 }
 function closePartsPage(){writePartsToForm(readPartRows());$('partsSheet').hidden=true;}
 function canWebSpeech(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return false;const ua=navigator.userAgent||'';const ios=/iP(hone|ad|od)/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(ios)return false;return true;}
+function aiPickPhoto(){return new Promise((res)=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture','environment');i.style.display='none';document.body.appendChild(i);
+i.onchange=async()=>{const f=i.files&&i.files[0];i.remove();if(!f)return res(null);try{res(await shrinkURL(await readFile(f),1600,.82));}catch(e){toast('Could not load that photo');res(null);}};i.click();});}
+const dbAiSum={};let dbAiAns={};
+function dbAiBlock(m){const s=dbAiSum[m.id];const a=dbAiAns[m.id];
+return`<div class="aisum" data-ai="aiSummary" style="--aid:block" id="dbAiSum">${s&&s.text?`<b>✨ In short</b><p>${esc(s.text)}</p>`:s&&s.loading?'<b>✨ In short</b><p class="dbmuted"><span class="rspinner" aria-hidden="true"></span> Reading the history…</p>':''}</div>
+      <details class="aiask" data-ai="aiAsk" style="--aid:block" ${a?'open':''}><summary>✨ Ask about this asset</summary>
+        <div class="aiaskin"><input type="text" id="dbAskQ" placeholder="e.g. What bearings are fitted? When was the belt last changed?" value="${esc(a&&a.q||'')}" enterkeyhint="send"><button type="button" class="dbbtn primary small2" data-db="aiask">Ask</button></div>
+        ${a?`<div class="aians">${a.loading?'<span class="rspinner" aria-hidden="true"></span> Looking through the records…':esc(a.text)}</div>`:''}</details>`;}
+async function dbAiLoadSum(m){if(!m||!m.id||!aiOkNow('aiSummary'))return;const nLog=(dbM&&dbM.machine&&dbM.machine.id===m.id&&dbM.log?dbM.log.length:0)||m.nLog||0;
+const key=m.id+':'+nLog;const s=dbAiSum[m.id];if(s&&(s.key===key||s.loading))return;
+if(nLog<2)return;
+dbAiSum[m.id]={key:key,loading:true};const el=$('dbAiSum');if(el)el.innerHTML='<b>✨ In short</b><p class="dbmuted"><span class="rspinner" aria-hidden="true"></span> Reading the history…</p>';
+try{const r=await gs('aiAssetSummary',m.id);dbAiSum[m.id]={key:key,text:(r&&r.text)||''};}catch(e){dbAiSum[m.id]={key:key,text:''};}
+const el2=$('dbAiSum');if(el2&&dbRoot().dataset.scr==='machine')el2.innerHTML=dbAiSum[m.id].text?`<b>✨ In short</b><p>${esc(dbAiSum[m.id].text)}</p>`:'';}
+async function dbAiAsk(){const top=dbStack[dbStack.length-1];const id=top&&top[1];const q=($('dbAskQ')&&$('dbAskQ').value||'').trim();if(!id||!q){toast('Type a question first');return;}
+if(!(await aiOk('aiAsk'))){toast(netOnline()?'Ask is switched off':'Needs signal');return;}
+dbAiAns[id]={q:q,loading:true};dbPaintMachine();
+try{const r=await gs('aiAskAsset',id,q);dbAiAns[id]={q:q,text:(r&&r.answer)||'No answer'};}catch(e){dbAiAns[id]={q:q,text:'No reply from the AI – try again.'};}
+if(dbRoot().dataset.scr==='machine')dbPaintMachine();}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='dbAskQ'){e.preventDefault();dbAiAsk();}});
+let dbPlate=null;
+async function dbAiPlate(){const pick=aiPickPhoto();if(!(await aiOk('aiPlate'))){toast('Needs signal');return;}const img=await pick;if(!img)return;
+toast('Reading the nameplate…');
+try{const r=await gs('aiReadPlate',img);dbPlate=(r&&r.items)||[];if(!dbPlate.length){toast('Couldn’t read anything – try a closer, sharper photo');return;}
+const s=aiSheet();const box=s.querySelector('.hsin');s.classList.add('show');
+box.innerHTML=`<h3>📷 Found on the nameplate${r.kind?' ('+esc(r.kind)+')':''}</h3><p class="hsb">Untick anything that’s wrong.</p><div class="aiitems">${dbPlate.map((x,i)=>`<label class="aiitem"><input type="checkbox" data-pi="${i}" checked><span><b>${esc(x.label)}</b> ${esc(x.value)}</span></label>`).join('')}</div>
+        <div class="aibtns"><button type="button" class="hsok ghost" data-aix="cancel">Cancel</button><button type="button" class="hsok" data-aix="add">Add to details</button></div>`;
+box.onclick=e=>{const b=e.target.closest('[data-aix]');if(!b)return;if(b.dataset.aix==='add'){const keep=[...box.querySelectorAll('[data-pi]')].filter(c=>c.checked).map(c=>dbPlate[+c.dataset.pi]);
+if(dbForm&&dbForm.det){keep.forEach(x=>{const k=DB_DETAILS.find(d=>dbNorm(d)===dbNorm(x.label))||x.label;dbForm.det[k]=x.value;});dbPaintEdit();toast(keep.length+' detail'+(keep.length===1?'':'s')+' added – tap Save details');}}
+aiClose();};}
+catch(e){toast(/AI_OFF/.test(errMsg(e))?'Reading nameplates is switched off':'Couldn’t read it – try again');}}
+function dbAiPlateAdd(){}
+async function dbAiPartLabel(){const pick=aiPickPhoto();if(!(await aiOk('aiPart'))){toast('Needs signal');return;}const img=await pick;if(!img)return;toast('Reading the label…');
+try{const r=await gs('aiReadPart',img);if(!r||!(r.partNo||r.desc)){toast('Couldn’t read the label – try a closer photo');return;}
+const F=dbForm;if(F&&F.parts){let i=F.parts.findIndex(p=>!p.material&&!p.desc);if(i<0){F.parts.push({material:'',desc:'',qty:''});i=F.parts.length-1;}
+F.parts[i].material=r.partNo||F.parts[i].material;F.parts[i].desc=[r.desc,r.make&&r.desc&&r.desc.indexOf(r.make)<0?'('+r.make+')':''].filter(Boolean).join(' ');if(r.qty&&!F.parts[i].qty)F.parts[i].qty='1';
+dbPaintAdd();toast('Filled in from the label – check it');}}
+catch(e){toast(/AI_OFF/.test(errMsg(e))?'Reading part labels is switched off':'Couldn’t read it – try again');}}
+let dbDupes=null;const DUPNOT_KEY=sk('mayday-dup-not');
+function dbDupNotList(){try{return JSON.parse(localStorage.getItem(DUPNOT_KEY)||'[]')||[];}catch(e){return[];}}
+function dbDupNot(p){const l=dbDupNotList();l.push([p.a.id,p.b.id].sort().join('|'));try{localStorage.setItem(DUPNOT_KEY,JSON.stringify(l.slice(-300)));}catch(e){}}
+async function dbLoadDupes(){if(!(await aiOk('aiDupes'))){dbDupes=[];dbDupErr='AI is off or there’s no signal.';dbPaintDupes();return;}
+dbDupErr='';try{const r=await gs('aiDupes',dbF.site||'');const not=dbDupNotList();dbDupes=((r&&r.pairs)||[]).filter(p=>not.indexOf([p.a.id,p.b.id].sort().join('|'))<0);}
+catch(e){dbDupes=[];dbDupErr='No reply from the AI – try again.';}
+if(dbRoot().dataset.scr==='dupes')dbPaintDupes();}
+let dbDupErr='';
+function dbPaintDupes(){const el=dbRoot();el.dataset.scr='dupes';
+el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="back">‹ ${esc(dbFLabel()||'All assets')}</button><b>Saved twice?</b></div>
+      <p class="dbhint">The AI thinks these might be the same asset under two names. Only join them if you’re sure – the history moves onto the second one and nothing is deleted.</p>
+      ${dbDupes==null?'<p class="dbempty"><span class="rspinner" aria-hidden="true"></span> Looking through '+esc(dbF.site||'all sites')+'…</p>':
+        dbDupes.length?dbDupes.map((p,i)=>`<div class="dbcard dupcard"><div class="duppair"><span><b>${esc(p.a.name)}</b><small>${esc([p.a.line,p.a.tags].filter(Boolean).join(' · '))}</small></span><span class="dupeq">=</span><span><b>${esc(p.b.name)}</b><small>${esc([p.b.line,p.b.tags].filter(Boolean).join(' · '))}</small></span></div>
+          <p class="dbmuted">${esc(p.site)}${p.why?' – '+esc(p.why):''}</p><div class="dbpair"><button type="button" class="dbbtn ghost" data-db="dupnot" data-i="${i}">Not the same</button><button type="button" class="dbbtn primary small2" data-db="dupjoin" data-i="${i}">Join…</button></div></div>`).join('')
+        :`<p class="dbempty">${esc(dbDupErr||'Nothing looks saved twice. 👍')}</p>`}`;}
+if($('partLabelBtn'))$('partLabelBtn').addEventListener('click',async()=>{const pick=aiPickPhoto();if(!(await aiOk('aiPart'))){toast('Needs signal');return;}const img=await pick;if(!img)return;toast('Reading the label…');
+try{const r=await gs('aiReadPart',img);if(!r||!(r.partNo||r.desc)){toast('Couldn’t read the label – try a closer photo');return;}
+$('partFreeName').value=[r.desc,r.make&&r.desc&&r.desc.indexOf(r.make)<0?'('+r.make+')':''].filter(Boolean).join(' ');$('partFreeNo').value=r.partNo||'';if(!$('partFreeQty').value)$('partFreeQty').value='1';
+toast('Filled in – check it, then tap +');}catch(e){toast(/AI_OFF/.test(errMsg(e))?'Reading part labels is switched off':'Couldn’t read it – try again');}});
+if($('partSuggestBtn'))$('partSuggestBtn').addEventListener('click',async()=>{const o=dbxGet();let id=o.machineId;if(!id){const g=dbxGuess(true);id=g&&g.id;}
+const box=$('partSugg');if(!id){box.hidden=false;box.innerHTML='<p class="dbmuted">Pick the asset first (Client, Site and Asset at the top), then try again.</p>';return;}
+if(!(await aiOk('aiParts'))){toast('Needs signal');return;}
+box.hidden=false;box.innerHTML='<p class="dbmuted"><span class="rspinner" aria-hidden="true"></span> Checking past jobs on this asset…</p>';
+try{const r=await gs('aiSuggestParts',id,[form.requested.value,form.workDone.value,form.cause.value].filter(Boolean).join('\n'));const it=(r&&r.items)||[];
+box.innerHTML=it.length?'<p class="shint">Fitted on this asset before – tap ＋ to add:</p>'+it.map((x,i)=>`<div class="sugrow"><span><b>${esc(x.desc||x.material)}</b><small>${esc([x.material&&x.desc?x.material:'',x.why].filter(Boolean).join(' · '))}</small></span><button type="button" class="ascan" data-sug="${i}">＋</button></div>`).join(''):'<p class="dbmuted">No parts recorded on this asset yet.</p>';
+box.onclick=e=>{const b=e.target.closest('[data-sug]');if(!b)return;const x=it[+b.dataset.sug];const rows=readPartRows();rows.push({name:x.desc||x.material,partNo:x.material||'',qty:x.qty||'1'});renderPartRows(rows);b.textContent='✓';b.disabled=true;};}
+catch(e){box.innerHTML='<p class="dbmuted">No reply from the AI – try again.</p>';}});
+const AI_FIELD={workDone:'workDone',requested:'requested',cause:'cause',further:'further'};
+function aiFieldOf(ta){if(!ta)return'note';if(ta.name&&AI_FIELD[ta.name])return AI_FIELD[ta.name];if(ta.classList.contains('jnotes')||ta.classList.contains('jnote'))return'issue';return'note';}
+function addAiBars(root){if(!root)return;root.querySelectorAll('.micwrap').forEach(w=>{if(w.nextElementSibling&&w.nextElementSibling.classList.contains('aibar'))return;
+const bar=document.createElement('div');bar.className='aibar no-print';
+bar.innerHTML='<button type="button" class="aib" data-ai="aiVoice" data-aiact="voice">🎤 Talk</button><button type="button" class="aib" data-ai="aiTidy" data-aiact="tidy">✨ Tidy up</button>';
+w.after(bar);});}
+[form,pform].forEach(f=>{addAiBars(f);try{new MutationObserver(()=>addAiBars(f)).observe(f,{childList:true,subtree:true});}catch(e){}});
+function aiTarget(btn){const bar=btn.closest('.aibar');const w=bar&&bar.previousElementSibling;return w&&w.querySelector('textarea');}
+function aiSheet(){let s=$('aiSheet');if(!s){s=document.createElement('div');s.id='aiSheet';s.className='helpsheet aisheet no-print';s.innerHTML='<div class="hsin" role="dialog" aria-modal="true"></div>';document.body.appendChild(s);
+s.addEventListener('click',e=>{if(e.target===s&&!s.dataset.busy)aiClose();});}return s;}
+function aiClose(){const s=$('aiSheet');if(s){s.classList.remove('show');delete s.dataset.busy;}if(aiRec&&aiRec.stop)try{aiRec.cancel=true;aiRec.stop();}catch(e){}aiRec=null;clearInterval(aiTick);}
+function aiPutText(ta,txt,mode){if(!ta)return;const v=mode==='append'&&ta.value.trim()?ta.value.replace(/\s*$/,'')+'\n'+txt:txt;ta.value=v;ta.dispatchEvent(new Event('input',{bubbles:true}));ta.dispatchEvent(new Event('change',{bubbles:true}));
+try{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px';}catch(e){}}
+let aiRec=null,aiTick=null;
+async function aiWav(blob){try{const AC=window.AudioContext||window.webkitAudioContext,OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+const ab=await blob.arrayBuffer();const ac=new AC();const buf=await new Promise((res,rej)=>ac.decodeAudioData(ab,res,rej));try{ac.close();}catch(e){}
+const sr=16000,len=Math.max(1,Math.ceil(buf.duration*sr));const off=new OAC(1,len,sr);const src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start(0);
+const r=await off.startRendering();const d=r.getChannelData(0);const out=new DataView(new ArrayBuffer(44+d.length*2));
+const w=(o,s)=>{for(let i=0;i<s.length;i++)out.setUint8(o+i,s.charCodeAt(i));};
+w(0,'RIFF');out.setUint32(4,36+d.length*2,true);w(8,'WAVE');w(12,'fmt ');out.setUint32(16,16,true);out.setUint16(20,1,true);out.setUint16(22,1,true);out.setUint32(24,sr,true);out.setUint32(28,sr*2,true);out.setUint16(32,2,true);out.setUint16(34,16,true);w(36,'data');out.setUint32(40,d.length*2,true);
+for(let i=0;i<d.length;i++){const v=Math.max(-1,Math.min(1,d[i]));out.setInt16(44+i*2,v<0?v*0x8000:v*0x7fff,true);}
+return new Blob([out.buffer],{type:'audio/wav'});}catch(e){return blob;}}
+const blobURL=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b);});
+async function aiVoiceStart(ta){
+if(!(await aiOk('aiVoice'))){toast(netOnline()?'Talk-to-type is switched off':'Needs signal – use the keyboard mic instead');return;}
+if(!navigator.mediaDevices||!window.MediaRecorder){toast('This phone can’t record here – use the keyboard mic');return;}
+let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e){toast('Allow the microphone to use Talk');return;}
+const s=aiSheet();const box=s.querySelector('.hsin');const t0=Date.now();
+const chunks=[];const rec=new MediaRecorder(stream);aiRec=rec;rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+const paint=()=>{const sec=Math.floor((Date.now()-t0)/1000);box.innerHTML=`<h3>🎙 Listening…</h3><p class="hsb">Say what you did. Tap <b>Done</b> when you’ve finished.</p><div class="aitime">${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}<span> / 2:00</span></div><div class="aibtns"><button type="button" class="hsok ghost" data-aix="cancel">Cancel</button><button type="button" class="hsok" data-aix="stop">Done</button></div>`;};
+paint();aiTick=setInterval(()=>{paint();if(Date.now()-t0>120000)try{rec.stop();}catch(e){}},500);s.classList.add('show');
+box.onclick=e=>{const b=e.target.closest('[data-aix]');if(!b)return;if(b.dataset.aix==='cancel')aiClose();else if(b.dataset.aix==='stop')try{rec.stop();}catch(x){}};
+rec.onstop=async()=>{clearInterval(aiTick);stream.getTracks().forEach(x=>x.stop());if(rec.cancel)return;
+s.dataset.busy='1';box.innerHTML='<h3>Writing it out…</h3><p class="hsb"><span class="rspinner" aria-hidden="true"></span> A few seconds.</p>';
+try{const raw=new Blob(chunks,{type:rec.mimeType||chunks[0]&&chunks[0].type||'audio/mp4'});const wav=await aiWav(raw);
+const r=await gs('aiVoice',await blobURL(wav),{field:aiFieldOf(ta),site:String((form.site&&form.site.value)||(pform.site&&pform.site.value)||'')});
+delete s.dataset.busy;aiVoiceResult(ta,(r&&r.text)||'');}
+catch(e){delete s.dataset.busy;box.innerHTML=`<h3>Couldn’t write that out</h3><p class="hsb">${esc(/AI_OFF/.test(errMsg(e))?'Talk-to-type is switched off.':'No reply from the AI – try again, or use the keyboard mic.')}</p><button type="button" class="hsok" data-aix="cancel">OK</button>`;}};
+rec.start();}
+function aiVoiceResult(ta,txt){const s=aiSheet();const box=s.querySelector('.hsin');
+if(!txt.trim()){box.innerHTML='<h3>Didn’t catch anything</h3><p class="hsb">Try again a bit closer to the phone.</p><button type="button" class="hsok" data-aix="cancel">OK</button>';box.onclick=e=>{if(e.target.closest('[data-aix]'))aiClose();};return;}
+box.innerHTML=`<h3>Here’s what you said</h3><p class="hsb">Change anything that’s wrong, then add it.</p><textarea class="aitext" rows="5">${esc(txt)}</textarea>
+      <div class="aibtns"><button type="button" class="hsok ghost" data-aix="cancel">Cancel</button>${aiOkNow('aiTidy')?'<button type="button" class="hsok ghost" data-aix="tidy">✨ Tidy up</button>':''}<button type="button" class="hsok" data-aix="add">Add it</button></div>`;
+box.onclick=e=>{const b=e.target.closest('[data-aix]');if(!b)return;const v=box.querySelector('.aitext').value.trim();
+if(b.dataset.aix==='cancel')aiClose();else if(b.dataset.aix==='add'){aiPutText(ta,v,'append');aiClose();toast('Added');}
+else if(b.dataset.aix==='tidy')aiTidyRun(ta,v,true);};}
+async function aiTidyRun(ta,text,fromVoice){
+text=String(text==null?(ta&&ta.value):text).trim();if(!text){toast('Type or say something first, then tidy it up');return;}
+if(!(await aiOk('aiTidy'))){toast(netOnline()?'Tidy up is switched off':'Needs signal');return;}
+const s=aiSheet();const box=s.querySelector('.hsin');s.classList.add('show');s.dataset.busy='1';
+box.innerHTML='<h3>Tidying up…</h3><p class="hsb"><span class="rspinner" aria-hidden="true"></span> A few seconds.</p>';
+try{const r=await gs('aiTidy',text,aiFieldOf(ta),{});delete s.dataset.busy;const out=(r&&r.text||'').trim();
+if(!out){box.innerHTML='<h3>Nothing to change</h3><button type="button" class="hsok" data-aix="cancel">OK</button>';box.onclick=e=>{if(e.target.closest('[data-aix]'))aiClose();};return;}
+box.innerHTML=`<h3>✨ Tidied up</h3><div class="aicmp"><div class="aiold"><b>Yours</b><p>${esc(text).replace(/\n/g,'<br>')}</p></div>
+        <div class="ainew"><b>Tidied up – you can change it</b><textarea class="aitext" rows="5">${esc(out)}</textarea></div></div>
+        <div class="aibtns"><button type="button" class="hsok ghost" data-aix="keep">Keep mine</button><button type="button" class="hsok" data-aix="use">Use this</button></div>`;
+box.onclick=e=>{const b=e.target.closest('[data-aix]');if(!b)return;const v=box.querySelector('.aitext').value.trim();
+if(b.dataset.aix==='use'){aiPutText(ta,fromVoice?v:v,fromVoice?'append':'replace');aiClose();toast('Updated');}
+else if(b.dataset.aix==='keep'){if(fromVoice)aiPutText(ta,text,'append');aiClose();}};}
+catch(e){delete s.dataset.busy;box.innerHTML=`<h3>Couldn’t tidy that up</h3><p class="hsb">${esc(/AI_OFF/.test(errMsg(e))?'Tidy up is switched off.':'No reply from the AI – your words are unchanged.')}</p><button type="button" class="hsok" data-aix="cancel">OK</button>`;box.onclick=x=>{if(x.target.closest('[data-aix]'))aiClose();};}}
+document.addEventListener('click',e=>{const b=e.target.closest('.aib[data-aiact]');if(!b)return;e.preventDefault();const ta=aiTarget(b);if(!ta)return;
+if(b.dataset.aiact==='voice')aiVoiceStart(ta);else aiTidyRun(ta);});
+window.__maydayAiVoiceResult=(name,txt)=>{const ta=form[name]||document.querySelector('[name="'+name+'"]');aiSheet().classList.add('show');aiVoiceResult(ta,txt);};
 function startMic(name,btn){
 const el=(btn&&btn.closest('.micwrap')&&btn.closest('.micwrap').querySelector('textarea,input,select'))||document.querySelector('[name="'+name+'"]')||document.querySelector('.'+name);
 if(el){el.focus();try{el.click();}catch(e){}}
@@ -2662,7 +2833,8 @@ if(!isAdminUrl()||!PIN)return;
 if(adminTok()){await refreshConfig();openAdminSettings();return;}
 setMode('adminlock');
 }
-async function afterUnlocked(){await refreshConfig();enterAdminIfUrl();}
+async function afterUnlocked(){await refreshConfig();enterAdminIfUrl();aiPaint();aiRefresh(true);}
+window.__maydayRefreshAll=async()=>{await refreshConfig();await aiRefresh(true);aiPaint();};
 window.addEventListener('hashchange',()=>{if(PIN&&isAdminUrl())enterAdminIfUrl();});
 window.addEventListener('popstate',()=>{if(PIN&&isAdminUrl())enterAdminIfUrl();});
 const typPick=$('jobTypePick');if(typPick)typPick.addEventListener('click',openTypeSheet);
