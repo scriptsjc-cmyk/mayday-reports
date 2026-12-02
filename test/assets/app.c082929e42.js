@@ -707,7 +707,7 @@ if(typeof dbxPaint==='function')dbxPaint();
 toast((pre?'Job '+scanJob+' filled in':'Filled in')+' from the ticket – check it, then carry on');scanJob=1;
 if(!pre&&typeof dbxAutoMatch==='function')setTimeout(dbxAutoMatch,400);}
 const AIKEY=sk('mayday-ai-on');
-const AI_KEYS=['aiTicket','aiVoice','aiTidy','aiPlate','aiPart','aiSummary','aiAsk','aiDupes','aiParts'];
+const AI_KEYS=['aiTicket','aiVoice','aiTidy','aiPlate','aiPart','aiSummary','aiAsk','aiDupes','aiParts','aiNightly'];
 function aiCached(){let c=null;try{c=JSON.parse(localStorage.getItem(AIKEY)||'null');}catch(e){}return c;}
 function aiOkNow(k){const c=aiCached();if(!c||!c.on)return false;if(c.feats&&c.feats[k]===false)return false;if(!c.feats&&k!=='aiTicket')return false;return featOn(k);}
 async function aiRefresh(force){if(!HAS_GS||!PIN||!netOnline())return aiCached();const c=aiCached();if(!force&&c&&Date.now()-c.at<30*60*1000)return c;
@@ -1208,7 +1208,7 @@ el.innerHTML=`<span>📱 ${n} ${n===1?'entry':'entries'} waiting to send${bad?` 
 function dbGo(scr){dbStack.push(scr);dbRender();window.scrollTo(0,0);}
 function dbBack(){dbStack.pop();if(!dbStack.length)dbStack=[['home']];dbRender();window.scrollTo(0,0);}
 function dbRender(){const top=dbStack[dbStack.length-1]||['home'];
-if(top[0]==='home')dbPaintHome();else if(top[0]==='machine')dbPaintMachine();else if(top[0]==='add')dbPaintAdd();else if(top[0]==='edit')dbPaintEdit();else if(top[0]==='newm')dbPaintNewM();else if(top[0]==='merge')dbPaintMerge();else if(top[0]==='problems')dbPaintProblems();else if(top[0]==='dupes')dbPaintDupes();dbPaintQueue();}
+if(top[0]==='home')dbPaintHome();else if(top[0]==='machine')dbPaintMachine();else if(top[0]==='add')dbPaintAdd();else if(top[0]==='edit')dbPaintEdit();else if(top[0]==='newm')dbPaintNewM();else if(top[0]==='merge')dbPaintMerge();else if(top[0]==='problems')dbPaintProblems();else if(top[0]==='dupes')dbPaintDupes();else if(top[0]==='aisug')dbPaintSug();dbPaintQueue();}
 async function kbRenderPeek(){
 if(!dbStack.length)dbStack=[['home']];
 await dbLoadQueue();
@@ -1303,18 +1303,21 @@ dbRoot().innerHTML=`
       <div class="dbfrow"><button type="button" class="dbfbtn ${fl?'on':''}" data-db="fopen">⚙︎ ${fl?'Filter: '+esc(fl):'Set filter'}</button>${fl?'<button type="button" class="dbfx" data-db="fclear" aria-label="Clear filter">✕</button>':''}<button type="button" class="ihelp" data-help="d:filter" aria-label="What is this?">i</button></div>
       ${dbFOpen?dbFilterPanel(d0):''}
       <div class="dbsearch"><input type="search" id="dbSearch" placeholder="Search assets, M-numbers, part numbers…" value="${esc(dbQ)}" autocomplete="off" autocorrect="off" enterkeyhint="search"></div>
+      <div id="dbSugBar"></div>
       <div id="dbHomeList"></div>
       <button type="button" class="dbbtn" data-db="newm">＋ Add an asset${dbF.site?' to '+esc(dbF.site):''}</button>
-      <details class="dbmore"><summary>More</summary>
+      <details class="dbmore"${dbMoreOpen?' open':''}><summary>More</summary>
         <button type="button" class="dbbtn ghost" data-ai="aiDupes" style="--aid:flex" data-db="aidupes">✨ Find assets saved twice</button>
         <p class="dbmuted" data-ai="aiDupes" style="--aid:block">The AI looks for the same asset saved under two names. You check each one and tap Join.</p>
         <button type="button" class="dbbtn ghost" data-db="problems">Open problems list${openN?' ('+openN+')':''}</button>
         <p class="dbmuted">Assets where the last report or a logged problem says something still needs doing.</p>
+        <button type="button" class="dbbtn ghost" data-db="nightnow">✨ Check new reports now</button>
+        <p class="dbmuted" id="dbNightTxt">Every night the app checks new job reports and PPM sheets and makes sure the database has every job and inspection. The AI's ideas wait under AI suggestions for you to accept.</p>
         <button type="button" class="dbbtn ghost" data-db="fill">↻ Fill from existing reports</button>
         <p class="dbmuted">Reads every saved report again and adds anything missing. Safe to run more than once.</p>
         <button type="button" class="dbbtn ghost" data-db="tidy">▦ Tidy the Google Sheet</button>
         <p class="dbmuted">Colours, column widths and sorting on the database tabs. Doesn't change any data.</p></details>`;
-const s=$('dbSearch');if(s)s.addEventListener('input',()=>{dbQ=s.value;dbPaintHome.typing=true;try{dbPaintHome();}finally{dbPaintHome.typing=false;}});}
+const s=$('dbSearch');if(s)s.addEventListener('input',()=>{dbQ=s.value;dbPaintHome.typing=true;try{dbPaintHome();}finally{dbPaintHome.typing=false;}});{const dm=dbRoot().querySelector('details.dbmore');if(dm)dm.addEventListener('toggle',()=>{dbMoreOpen=dm.open;});}dbNightLoad();}
 let list='';
 if(loading)list='<p class="dbempty"><span class="rspinner" aria-hidden="true"></span> Loading…</p>';
 else if(dbList==='machines'){
@@ -1628,6 +1631,9 @@ else if(a==='aiplate'){dbAiPlate();}
 else if(a==='aiplateadd'){dbAiPlateAdd();}
 else if(a==='aipartlbl'){dbAiPartLabel();}
 else if(a==='aidupes'){dbDupes=null;dbGo(['dupes']);dbLoadDupes();}
+else if(a==='aisug'){dbSug=null;dbGo(['aisug']);dbLoadSug();}
+else if(a==='sugyes'||a==='sugno'){dbSugAct(b.dataset.id,a==='sugyes');}
+else if(a==='nightnow'){dbNightNow(b);}
 else if(a==='dupjoin'){const p=(dbDupes||[])[+b.dataset.i];if(p){dbStack=[['home'],['machine',p.a.id],['merge',p.a.id]];dbMergeTo=p.b.id;dbMergeQ='';dbForm={by:dbBy()};dbRender();window.scrollTo(0,0);}}
 else if(a==='dupnot'){const p=(dbDupes||[])[+b.dataset.i];if(p){dbDupNot(p);dbDupes.splice(+b.dataset.i,1);dbPaintDupes();}}
 else if(a==='pshare'){const txt=dbProblemsText(dbProblems());
@@ -2329,11 +2335,11 @@ const CFGKEY=sk('mayday-config');
 const ADMTOK=sk('mayday-admin-token');
 let APP_CFG=null;
 try{APP_CFG=JSON.parse(localStorage.getItem(CFGKEY)||'null');}catch(e){APP_CFG=null;}
-const FEAT_DEFAULTS={suggestions:true,sameDayPrefill:true,timeChips:true,faultSnippets:true,photoMarkup:true,assetHistory:true,requiredChecks:true,safeToStart:false,micButton:true,permitQr:true,ticketScanner:true,compactPpmView:true,requestedBy:false,aiTicket:true,aiVoice:true,aiTidy:true,aiPlate:true,aiPart:true,aiSummary:true,aiAsk:true,aiDupes:true,aiParts:true};
+const FEAT_DEFAULTS={suggestions:true,sameDayPrefill:true,timeChips:true,faultSnippets:true,photoMarkup:true,assetHistory:true,requiredChecks:true,safeToStart:false,micButton:true,permitQr:true,ticketScanner:true,compactPpmView:true,requestedBy:false,aiTicket:true,aiVoice:true,aiTidy:true,aiPlate:true,aiPart:true,aiSummary:true,aiAsk:true,aiDupes:true,aiParts:true,aiNightly:true};
 function featOn(k){if(k==='safeToStart')return false;if(k==='permitQr')return true;const f=(APP_CFG&&APP_CFG.features)||{};if(f[k]===false)return false;if(f[k]===true)return true;return FEAT_DEFAULTS[k]!==false;}
 const JOB_FLABELS={client:'Client',site:'Site',contact:'Requested by',area:'Area',line:'Line',machine:'Asset',asset:'Asset No. / Motor',jobNo:'Job / WO no.',date:'Date',engineers:'Team on Job',tStart:'Time start',tFinish:'Time finish',jobType:'Job type',requested:'Work requested',workDone:'Work carried out',cause:'Root cause',permit:'Permit no.',permitWriter:'Permit writer',safety:'Safety',status:'Job status',handover:'Handover',further:'Further work',photos:'Photos',videos:'Videos',parts:'Parts & materials',completedBy:'Completed by',clientEmail:'Email PDF to'};
 const PPM_FLABELS={client:'Client',site:'Site',area:'Area / department',date:'Date',permit:'Permit no.',permitWriter:'Permit writer',engineers:'Team on Job',completedBy:'Completed by',clientEmail:'Email PDF to'};
-const FEAT_LABELS={suggestions:'Tap-to-pick suggestions',sameDayPrefill:'Same as last job today',timeChips:'Time quick picks',faultSnippets:'Fault snippets',photoMarkup:'Photo markup',assetHistory:'Asset / site history',requiredChecks:'Required-field checks before save',micButton:'Dictate button on long text',permitQr:'Scan permit QR',ticketScanner:'Scan job ticket',compactPpmView:'Compact PPM read view',requestedBy:'Show “Requested by” on the form',aiTicket:'AI: read job tickets',aiVoice:'AI: talk-to-type (🎤 on text boxes)',aiTidy:'AI: “Tidy up” button on text boxes',aiPlate:'AI: read nameplate photos',aiPart:'AI: read part labels',aiSummary:'AI: short summary on each asset',aiAsk:'AI: ask a question about an asset',aiDupes:'AI: find assets saved twice',aiParts:'AI: parts used before on this asset'};
+const FEAT_LABELS={suggestions:'Tap-to-pick suggestions',sameDayPrefill:'Same as last job today',timeChips:'Time quick picks',faultSnippets:'Fault snippets',photoMarkup:'Photo markup',assetHistory:'Asset / site history',requiredChecks:'Required-field checks before save',micButton:'Dictate button on long text',permitQr:'Scan permit QR',ticketScanner:'Scan job ticket',compactPpmView:'Compact PPM read view',requestedBy:'Show “Requested by” on the form',aiTicket:'AI: read job tickets',aiVoice:'AI: talk-to-type (🎤 on text boxes)',aiTidy:'AI: “Tidy up” button on text boxes',aiPlate:'AI: read nameplate photos',aiPart:'AI: read part labels',aiSummary:'AI: short summary on each asset',aiAsk:'AI: ask a question about an asset',aiDupes:'AI: find assets saved twice',aiParts:'AI: parts used before on this asset',aiNightly:'AI: nightly database check (job reports + PPM sheets)'};
 function defaultCfgClient(){return{v:1,features:Object.assign({},FEAT_DEFAULTS),fields:{job:{},ppm:{}},required:{job:['workDone','status','completedBy','tStart','tFinish'],ppm:[]},customBoxes:[],lists:{jobTypes:[{id:'type_breakdown',label:'Breakdown'},{id:'type_pm',label:'Planned maint.'},{id:'type_project',label:'Project / install'},{id:'type_fab',label:'Fabrication / welding'},{id:'type_other',label:'Other'}],partsCatalogue:[],faultSnippets:['Belt worn','Sprockets worn','Belt slack','Replace bearings','Wear strips worn'],timeChips:{tStart:['07:00','08:00','09:00'],tFinish:['14:00','16:00','16:30']}},pdf:{density:'comfortable',photoSize:'medium',photoCols:3,showSafety:true,showParts:true,showPermit:true,showSignatures:false,headerText:'',accent:'#c8102e'},style:{accent:'#c8102e',density:'comfortable',theme:'system',fontSize:'medium'}};}
 if(!APP_CFG)APP_CFG=defaultCfgClient();
 function isAdminUrl(){try{const q=new URLSearchParams(location.search);if(q.has('admin'))return true;const h=(location.hash||'').replace(/^#/,'').split('?')[0].split('/')[0];return h==='admin';}catch(e){return false;}}
@@ -2607,6 +2613,32 @@ dbDupErr='';try{const r=await gs('aiDupes',dbF.site||'');const not=dbDupNotList(
 catch(e){dbDupes=[];dbDupErr='No reply from the AI – try again.';}
 if(dbRoot().dataset.scr==='dupes')dbPaintDupes();}
 let dbDupErr='';
+var dbMoreOpen=false,dbNight=null,dbNightAt=0,dbSug=null,dbSugErr='';
+function dbNightPaint(){const bar=$('dbSugBar');const n=dbNight&&dbNight.open||0;
+if(bar)bar.innerHTML=n?`<button type="button" class="dbsugbar" data-db="aisug"><span>✨ <b>${n} AI suggestion${n>1?'s':''}</b> from checking new reports</span><span class="go">Review ›</span></button>`:'';
+const tx=$('dbNightTxt');const L=dbNight&&dbNight.last;
+if(tx&&L){const a=L.added||{};const bits=[a.Log?a.Log+' history':'',a.Machines?a.Machines+' asset'+(a.Machines>1?'s':''):'',a.PartsUsed?a.PartsUsed+' part'+(a.PartsUsed>1?'s':'')+' used':''].filter(Boolean);
+tx.textContent='Last check '+new Date(L.at).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'})+': '+L.checked+' report'+(L.checked===1?'':'s')+' checked'+(bits.length?', added '+bits.join(', '):', nothing missing')+(L.suggestions?', '+L.suggestions+' suggestion'+(L.suggestions>1?'s':''):'')+(L.left?' – '+L.left+' more tomorrow':'')+'.'+(dbNight.setUp?'':' (Not set to run every night yet.)');}}
+async function dbNightLoad(force){if(!HAS_GS||!netOnline())return;if(!force&&dbNight&&Date.now()-dbNightAt<120000){dbNightPaint();return;}
+try{dbNight=await gs('nightlyStatus');dbNightAt=Date.now();}catch(e){return;}dbNightPaint();}
+async function dbNightNow(b){if(!(await needNet({msg:'Checking reports needs signal'})))return;b.disabled=true;const was=b.textContent;b.textContent='Checking new reports…';
+try{const r=await gs('nightlyRunNow');if(r&&r.busy)toast('A check is already running – try again in a few minutes');else if(r&&r.off)toast('The nightly check is switched off in Admin');
+else{const a=(r&&r.added)||{};const add=(a.Log||0)+(a.Machines||0)+(a.PartsUsed||0);toast(r.checked?('Checked '+r.checked+' report'+(r.checked>1?'s':'')+(add?' – added '+add+' missing item'+(add>1?'s':''):' – nothing missing')+(r.suggestions?', '+r.suggestions+' suggestion'+(r.suggestions>1?'s':''):'')):'No new reports to check');}
+await dbNightLoad(true);}
+catch(e){toast(errMsg(e).replace(/^Error:\s*/,'')||'Could not check – try again');}finally{b.disabled=false;b.textContent=was;}}
+async function dbLoadSug(){dbSugErr='';try{dbSug=await gs('aiSuggestions',dbF.site||'');}catch(e){dbSug=[];dbSugErr=isNet(errMsg(e))?'No signal – try again.':errMsg(e).replace(/^Error:\s*/,'');}if(dbRoot().dataset.scr==='aisug')dbPaintSug();}
+const SUG_ICON={join:'🔗',part:'🔩',tip:'💡'};
+function dbPaintSug(){const el=dbRoot();el.dataset.scr='aisug';
+el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="back">‹ ${esc(dbFLabel()||'All assets')}</button><b>AI suggestions</b></div>
+      <p class="dbhint">Found by the nightly check of new job reports and PPM sheets. Nothing here has been changed yet – tap <b>Accept</b> to add it to the database, or <b>Ignore</b>.</p>
+      ${dbSug==null?'<p class="dbempty"><span class="rspinner" aria-hidden="true"></span> Loading…</p>':dbSug.length?dbSug.map(s=>`<div class="dbcard sugcard"><div class="sughead"><span class="sugico">${SUG_ICON[s.type]||'✨'}</span><b>${esc(s.title)}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div>
+          <p>${esc(s.text)}</p><div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">Ignore</button><button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${s.type==='join'?'Join…':'Accept'}</button></div></div>`).join(''):`<p class="dbempty">${esc(dbSugErr||'Nothing to look at. 👍')}</p>`}`;}
+async function dbSugAct(id,yes){const s=(dbSug||[]).find(x=>x.id===id);if(!s)return;
+if(yes&&s.type==='join'&&!await ask('Join these two assets? All the history moves onto the existing one. Nothing is deleted.','Join','Cancel'))return;
+if(!(await needNet({msg:'This needs signal'})))return;
+try{await gs('aiSuggestAct',id,yes?'accept':'ignore',dbBy()||(form.completedBy&&form.completedBy.value)||'');dbSug=dbSug.filter(x=>x.id!==id);if(dbNight)dbNight.open=Math.max(0,(dbNight.open||1)-1);
+toast(yes?(s.type==='join'?'Joined':'Added to the database'):'Ignored');if(yes){try{dbLoadSite(true);}catch(e){}}dbPaintSug();}
+catch(e){toast(errMsg(e).replace(/^Error:\s*/,''));}}
 function dbPaintDupes(){const el=dbRoot();el.dataset.scr='dupes';
 el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="back">‹ ${esc(dbFLabel()||'All assets')}</button><b>Saved twice?</b></div>
       <p class="dbhint">The AI thinks these might be the same asset under two names. Only join them if you’re sure – the history moves onto the second one and nothing is deleted.</p>
