@@ -2797,7 +2797,8 @@ if(dbRoot().dataset.scr==='dupes')dbPaintDupes();}
 let dbDupErr='';
 var dbMoreOpen=false,dbNight=null,dbNightAt=0,dbSug=null,dbSugErr='';
 function dbNightPaint(){const bar=$('dbSugBar');const n=dbNight&&dbNight.open||0;
-if(bar)bar.innerHTML=n?`<button type="button" class="dbsugbar" data-db="aisug"><span>✨ <b>${n} AI suggestion${n>1?'s':''}</b> from checking new reports</span><span class="go">Review ›</span></button>`:'';
+const nc=dbNight&&dbNight.checks||0;
+if(bar)bar.innerHTML=n?`<button type="button" class="dbsugbar" data-db="aisug"><span>✨ <b>${n} AI suggestion${n>1?'s':''}</b>${nc?` · <b>❓ ${nc} to check</b>`:''} from checking new reports</span><span class="go">Review ›</span></button>`:'';
 const tx=$('dbNightTxt');const L=dbNight&&dbNight.last;
 if(tx&&L){const a=L.added||{};const bits=[a.Log?a.Log+' history':'',a.Machines?a.Machines+' asset'+(a.Machines>1?'s':''):'',a.PartsUsed?a.PartsUsed+' part'+(a.PartsUsed>1?'s':'')+' used':''].filter(Boolean);
 tx.textContent='Last check '+new Date(L.at).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'})+': '+L.checked+' report'+(L.checked===1?'':'s')+' checked'+(bits.length?', added '+bits.join(', '):', nothing missing')+(L.suggestions?', '+L.suggestions+' suggestion'+(L.suggestions>1?'s':''):'')+(L.left?' – '+L.left+' more tomorrow':'')+'.'+(dbNight.setUp?'':' (Not set to run every night yet.)');}}
@@ -2809,17 +2810,25 @@ else{const a=(r&&r.added)||{};const add=(a.Log||0)+(a.Machines||0)+(a.PartsUsed|
 await dbNightLoad(true);}
 catch(e){toast(errMsg(e).replace(/^Error:\s*/,'')||'Could not check – try again');}finally{b.disabled=false;b.textContent=was;}}
 async function dbLoadSug(){dbSugErr='';try{dbSug=await gs('aiSuggestions',dbF.site||'');}catch(e){dbSug=[];dbSugErr=isNet(errMsg(e))?'No signal – try again.':errMsg(e).replace(/^Error:\s*/,'');}if(dbRoot().dataset.scr==='aisug')dbPaintSug();}
-const SUG_ICON={join:'🔗',part:'🔩',tip:'💡'};
+const SUG_ICON={join:'🔗',part:'🔩',tip:'💡',check:'❓'};
+const CHK_EDIT=['M-number','Name','Line','Area','Description'];
+function sugCheckCard(s){const c=s.check||{};const ed=CHK_EDIT.indexOf(c.field)>=0&&s.machineId;
+return`<div class="dbcard sugcard sugchk"><div class="sughead"><span class="sugico">❓</span><b>Check this${c.field&&c.field!=='Other'?' · '+esc(c.field):''}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div>
+<p class="chknow">${esc(s.text)}</p>${c.why?`<div class="chkwhy"><b>Why the AI isn’t sure</b><span>${esc(c.why)}</span></div>`:''}${c.how?`<div class="chkhow"><b>How to fix it</b><span>${esc(c.how)}</span></div>`:''}
+${ed?`<label class="chkfix"><span>${esc(c.field)}${c.suggest?' – AI’s best guess, change it if wrong':''}</span><input type="text" data-chk="${esc(s.id)}" value="${esc(c.suggest||c.now||'')}" autocomplete="off"></label>`:''}
+<div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">${ed?'Leave it':'Ignore'}</button><button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${ed?'Save':'Done – sorted'}</button></div></div>`;}
 function dbPaintSug(){const el=dbRoot();el.dataset.scr='aisug';
 el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="back">‹ ${esc(dbFLabel()||'All assets')}</button><b>AI suggestions</b></div>
-      <p class="dbhint">Found by the nightly check of new job reports and PPM sheets. Nothing here has been changed yet – tap <b>Accept</b> to add it to the database, or <b>Ignore</b>.</p>
-      ${dbSug==null?'<p class="dbempty"><span class="rspinner" aria-hidden="true"></span> Loading…</p>':dbSug.length?dbSug.map(s=>`<div class="dbcard sugcard"><div class="sughead"><span class="sugico">${SUG_ICON[s.type]||'✨'}</span><b>${esc(s.title)}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div>
+      <p class="dbhint">Found by the nightly check of new job reports and PPM sheets. Nothing here has been changed yet. <b>❓ Check this</b> = the AI wasn’t sure – it says why and how to fix it; change the box if needed and tap <b>Save</b>. Others: <b>Accept</b> adds it to the database, <b>Ignore</b> drops it.</p>
+      ${dbSug==null?'<p class="dbempty"><span class="rspinner" aria-hidden="true"></span> Loading…</p>':dbSug.length?dbSug.map(s=>s.type==='check'?sugCheckCard(s):`<div class="dbcard sugcard"><div class="sughead"><span class="sugico">${SUG_ICON[s.type]||'✨'}</span><b>${esc(s.title)}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div>
           <p>${esc(s.text)}</p><div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">Ignore</button><button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${s.type==='join'?'Join…':'Accept'}</button></div></div>`).join(''):`<p class="dbempty">${esc(dbSugErr||'Nothing to look at. 👍')}</p>`}`;}
 async function dbSugAct(id,yes){const s=(dbSug||[]).find(x=>x.id===id);if(!s)return;
 if(yes&&s.type==='join'&&!await ask('Join these two assets? All the history moves onto the existing one. Nothing is deleted.','Join','Cancel'))return;
 if(!(await needNet({msg:'This needs signal'})))return;
-try{await gs('aiSuggestAct',id,yes?'accept':'ignore',dbBy()||(form.completedBy&&form.completedBy.value)||'');dbSug=dbSug.filter(x=>x.id!==id);if(dbNight)dbNight.open=Math.max(0,(dbNight.open||1)-1);
-toast(yes?(s.type==='join'?'Joined':'Added to the database'):'Ignored');if(yes){try{dbLoadSite(true);}catch(e){}}dbPaintSug();}
+const inp=document.querySelector('[data-chk="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');const val=inp?inp.value.trim():'';
+if(yes&&s.type==='check'&&inp&&!val){toast('Type the right '+((s.check&&s.check.field)||'value')+' first');inp.focus();return;}
+try{await gs('aiSuggestAct',id,yes?'accept':'ignore',dbBy()||(form.completedBy&&form.completedBy.value)||'',val);dbSug=dbSug.filter(x=>x.id!==id);if(dbNight)dbNight.open=Math.max(0,(dbNight.open||1)-1);
+toast(yes?(s.type==='join'?'Joined':s.type==='check'?(inp?'Saved':'Ticked off'):'Added to the database'):(s.type==='check'?'Left as it is':'Ignored'));if(yes){try{dbLoadSite(true);}catch(e){}}dbPaintSug();}
 catch(e){toast(errMsg(e).replace(/^Error:\s*/,''));}}
 function dbPaintDupes(){const el=dbRoot();el.dataset.scr='dupes';
 el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="back">‹ ${esc(dbFLabel()||'All assets')}</button><b>Saved twice?</b></div>
