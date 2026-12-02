@@ -233,7 +233,7 @@ step('Ticket photo '+(ttot>1?tn+' of '+ttot+'…':'…'));it.tup[i]=await gs('up
 for(let i=0;i<it.videos.length;i++){const v=it.videos[i];if(v.id||!v.file)continue;
 step('Video '+(i+1)+'… 0%');v.id=await uploadVideo(v,i,p=>step('Video '+(i+1)+'… '+p+'%'));await IDB.put(it).catch(()=>{});}
 step(it.emailNow&&it.fields.clientEmail?'Sending & emailing…':'Sending…');
-return gs('submitReport',{fields:it.fields,parts:it.parts,emailNow:it.emailNow,subId:it.id,
+return gs('submitReport',{pdfLater:true,fields:it.fields,parts:it.parts,emailNow:it.emailNow,subId:it.id,
 videoIds:it.videos.map(v=>v.id).filter(Boolean),photos:it.photos.map((p,i)=>p?(it.up[i]?'tmp:'+it.up[i]:p):null),
 photoOrig:it.photoOrig||[],
 ticketPhotos:(it.ticketPhotos||[]).map((p,i)=>p?(it.tup&&it.tup[i]?'tmp:'+it.tup[i]:p):null)});}
@@ -887,10 +887,10 @@ await submitNew({id:psubId||newSubId(),kind:'ppm',label:['PPM sheet',f.client,f.
 fields:f,parts:0,emailNow:!!f.emailNow,photos:ph,up:ph.map(()=>null),ticketPhotos:tix,tup:tix.map(()=>null),videos:[]},btn);return;}
 const payload={fields:f,emailNow:!!f.emailNow,photos:slots((x,p)=>x.photoIds[p]?'id:'+x.photoIds[p]:(x.photos[p]||null)),ticketPhotos:tix};
 let res;
-if(editing){payload.id=viewing;res=await gs('updateReport',payload);noteKb(res);editDrop();}
-else{payload.subId=psubId;res=await gs('submitReport',payload);noteKb(res);clearPpmDraft();}
+if(editing){payload.id=viewing;payload.pdfLater=true;res=await gs('updateReport',payload);noteKb(res);editDrop();}
+else{payload.subId=psubId;payload.pdfLater=true;res=await gs('submitReport',payload);noteKb(res);clearPpmDraft();}
 let msg='PPM sheet '+res.reportNo+' saved to server';
-if(!res.pdf)msg+=' – but the PDF failed';else if(res.emailed)msg+=' & emailed to '+res.emailed;else if(res.emailError)msg+=' – email failed: '+res.emailError;else msg+=' – PDF saved';
+if(res.pdf==='later')msg+=(res.emailed?'':' – PDF on its way');else if(!res.pdf)msg+=' – but the PDF failed';else if(res.emailed)msg+=' & emailed to '+res.emailed;else if(res.emailError)msg+=' – email failed: '+res.emailError;else msg+=' – PDF saved';
 toast(msg);{const g=navGen;await refresh();if(navGen===g)openReport(res.id);}
 }catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');const net=!m||/network|HTTP 0|failed to fetch|timed? ?out|connection/i.test(m);
 toast(net?(editing?'No signal – could not save to the server. Your changes are on this phone.':'No signal – saved to phone and will send automatically.'):m);}
@@ -1909,7 +1909,7 @@ setTimeout(()=>URL.revokeObjectURL(url),120000);toast('⬇️ '+(res.name||'PDF'
 var PDF_KEEP=25,pdfQ=Promise.resolve();
 const pdfUrlOf=id=>{const r=(reports||[]).find(x=>x.id===id);return r&&r.pdfUrl||'';};
 async function pdfCacheGet(id){try{return await IDB.get('pdf:'+id);}catch(e){return null;}}
-async function pdfCacheSet(id,res){if(!res||!res.b64)return;try{await IDB.set('pdf:'+id,{name:res.name,b64:res.b64,url:pdfUrlOf(id),at:Date.now()});
+async function pdfCacheSet(id,res){if(!res||!res.b64)return;try{const u=/^https:/.test(res.url||'')?res.url:pdfUrlOf(id);const li=(reports||[]).find(x=>x.id===id);if(li&&u)li.pdfUrl=u;await IDB.set('pdf:'+id,{name:res.name,b64:res.b64,url:u,at:Date.now()});
 let idx=(await IDB.get('pdfidx'))||[];idx=idx.filter(x=>x!==id);idx.push(id);while(idx.length>PDF_KEEP){const old=idx.shift();await IDB.del('pdf:'+old).catch(()=>{});}await IDB.set('pdfidx',idx);}catch(e){}}
 const pdfFresh=(c,id)=>!!(c&&c.b64)&&(!pdfUrlOf(id)||c.url===pdfUrlOf(id));
 function pdfPrefetch(id,changed){if(!id||!HAS_GS)return;pdfQ=pdfQ.then(async()=>{
@@ -2194,11 +2194,11 @@ const payload={fields:f,parts:partsBody.children.length,emailNow:!!f.emailNow,vi
 photos:state.photos.map((p,i)=>state.photoIds&&state.photoIds[i]?'id:'+state.photoIds[i]:p),photoOrig:(state.photoOrig||[]).map((p,i)=>p?p:null)};
 let res;
 if(!state.subId)state.subId=newSubId();
-if(editing){payload.id=viewing;res=await gs('updateReport',payload);noteKb(res);editDrop();}
-else{payload.subId=state.subId;res=await gs('submitReport',payload);noteKb(res);clearDraft();}
+if(editing){payload.id=viewing;payload.pdfLater=true;res=await gs('updateReport',payload);noteKb(res);editDrop();}
+else{payload.subId=state.subId;payload.pdfLater=true;res=await gs('submitReport',payload);noteKb(res);clearDraft();}
 videos=[];
 let msg='Report '+res.reportNo+' saved to server';
-if(!res.pdf)msg+=' – but the PDF failed';
+if(res.pdf==='later')msg+=(res.emailed?'':' – PDF on its way');else if(!res.pdf)msg+=' – but the PDF failed';
 else if(res.emailed)msg+=' & PDF emailed to '+res.emailed;
 else if(res.emailError)msg+=' – email failed: '+res.emailError;
 else msg+=' – PDF saved';
@@ -2219,7 +2219,7 @@ if(stored){const r=await runOutbox({watch:item.id,step:s=>{setSubmitLabel(s);}})
 else{try{res=await sendItem(item,s=>{setSubmitLabel(s);});}catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');if(isNet(m))net=true;else fail=m;}}
 if(res){resetForm();
 let msg=(item.kind==='ppm'?'PPM sheet ':'Report ')+res.reportNo+' saved to server';
-if(!res.pdf)msg+=' – but the PDF failed';else if(res.emailed)msg+=' & emailed to '+res.emailed;else if(res.emailError)msg+=' – email failed: '+res.emailError;else msg+=' – PDF saved';
+if(res.pdf==='later')msg+=(res.emailed?'':' – PDF on its way');else if(!res.pdf)msg+=' – but the PDF failed';else if(res.emailed)msg+=' & emailed to '+res.emailed;else if(res.emailError)msg+=' – email failed: '+res.emailError;else msg+=' – PDF saved';
 toast(msg);{const g=navGen;await refresh();if(navGen===g)await openReport(res.id);}
 if(wantEmail&&!res.emailed&&viewing===res.id&&viewData)$('vEmail').click();return;}
 if(fail){if(stored){await IDB.rm(item.id).catch(()=>{});obItems=obItems.filter(i=>i.id!==item.id);renderOutbox();}
