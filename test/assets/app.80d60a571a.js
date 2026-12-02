@@ -263,7 +263,7 @@ let a=[];try{a=(await IDB.get('kb-retry'))||[];}catch(e){a=[];}if(!Array.isArray
 const left=[];
 for(const id of a){try{await gs('kbRetryReport',id);}catch(e){left.push(id);}}
 try{await IDB.set('kb-retry',left);}catch(e){}}
-function noteKb(res){if(!res)return res;try{if(res.kbOk===false&&res.id)kbQueue(res.id).then(()=>kbFlush()).catch(()=>{});else kbFlush();}catch(e){}return res;}
+function noteKb(res){if(!res)return res;try{if(res.id&&res.pdf!==false&&typeof pdfPrefetch==='function')pdfPrefetch(res.id,true);}catch(e){}try{if(res.kbOk===false&&res.id)kbQueue(res.id).then(()=>kbFlush()).catch(()=>{});else kbFlush();}catch(e){}return res;}
 function scheduleRetry(){clearTimeout(retryT);retryT=setTimeout(()=>runOutbox(),retryDelay);retryDelay=Math.min(retryDelay*2,300000);}
 async function loadOutbox(){try{obItems=((await IDB.all())||[]).sort((a,b)=>a.created-b.created);}catch(e){obItems=[];}renderOutbox();}
 function renderOutbox(){const el=$('outbox');if(!el)return;const n=obItems.length;el.hidden=!n||mode==='home';if(mode==='home')renderHome();if(!n){el.classList.remove('openp');return;}
@@ -1906,9 +1906,34 @@ const bin=atob(res.b64||''),u8=new Uint8Array(bin.length);for(let i=0;i<bin.leng
 const url=URL.createObjectURL(new Blob([u8],{type:'application/pdf'}));
 const a=document.createElement('a');a.href=url;a.download=res.name||'report.pdf';document.body.appendChild(a);a.click();a.remove();
 setTimeout(()=>URL.revokeObjectURL(url),120000);toast('⬇️ '+(res.name||'PDF')+' downloaded');}
-async function pdfStandard(){if(mode==='view'&&!viewing)return;if(!await needNet({msg:'Making a PDF needs an internet connection'}))return;toast('Making the PDF…');
-try{const res=mode==='view'?await gs('getPdf',viewing):await gs('previewPdf',pdfPayload());saveFile(res);closePdfModal();}
-catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');toast(isNet(m)?'No signal – can\'t make the PDF. Use Print → Save as PDF instead.':m);}}
+var PDF_KEEP=25,pdfQ=Promise.resolve();
+const pdfUrlOf=id=>{const r=(reports||[]).find(x=>x.id===id);return r&&r.pdfUrl||'';};
+async function pdfCacheGet(id){try{return await IDB.get('pdf:'+id);}catch(e){return null;}}
+async function pdfCacheSet(id,res){if(!res||!res.b64)return;try{await IDB.set('pdf:'+id,{name:res.name,b64:res.b64,url:pdfUrlOf(id),at:Date.now()});
+let idx=(await IDB.get('pdfidx'))||[];idx=idx.filter(x=>x!==id);idx.push(id);while(idx.length>PDF_KEEP){const old=idx.shift();await IDB.del('pdf:'+old).catch(()=>{});}await IDB.set('pdfidx',idx);}catch(e){}}
+const pdfFresh=(c,id)=>!!(c&&c.b64)&&(!pdfUrlOf(id)||c.url===pdfUrlOf(id));
+function pdfPrefetch(id,changed){if(!id||!HAS_GS)return;pdfQ=pdfQ.then(async()=>{
+if(changed){try{await IDB.del('pdf:'+id);}catch(e){}}else{const c=await pdfCacheGet(id);if(pdfFresh(c,id))return;}
+if(!netOnline())return;try{const r=await gs('getPdf',id);await pdfCacheSet(id,r);}catch(e){}}).catch(()=>{});}
+const pdfRace=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('NetworkError: timed out')),ms))]);
+async function pdfOnPhone(why){if(!await ask(why+' You can make a copy on this phone instead: tap the share button, then Print (or Save to Files) and it saves as a PDF.','Make it on this phone','Cancel'))return;
+closePdfModal();setTimeout(()=>window.print(),300);}
+async function pdfStandard(){if(mode==='view'&&!viewing)return;
+if(mode==='view'){const id=viewing;const c=await pdfCacheGet(id);
+if(pdfFresh(c,id)){saveFile(c);closePdfModal();return;}
+if(!netOnline()){if(c&&c.b64){saveFile(c);closePdfModal();toast('No signal – this is the copy saved on your phone (it may be from before the last change)');return;}
+pdfOnPhone('No signal, and this PDF isn’t saved on this phone yet.');return;}
+toast('Getting the PDF…');const job=gs('getPdf',id);job.then(r=>pdfCacheSet(id,r)).catch(()=>{});
+try{const res=await pdfRace(job,30000);saveFile(res);closePdfModal();}
+catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');if(!isNet(m)){toast(m);return;}
+if(c&&c.b64){saveFile(c);closePdfModal();toast('Weak signal – this is the copy saved on your phone');return;}
+job.then(r=>{if(r&&r.b64)toast('The PDF for this report is ready now – tap Download PDF again');}).catch(()=>{});
+pdfOnPhone('The signal is too weak to get the PDF right now (it will keep trying in the background).');}
+return;}
+if(!netOnline()){pdfOnPhone('No signal to make the PDF.');return;}
+toast('Making the PDF…');const pl=pdfPayload();delete pl.photoOrig;
+try{const res=await pdfRace(gs('previewPdf',pl),45000);saveFile(res);closePdfModal();}
+catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');if(isNet(m))pdfOnPhone('The signal is too weak to make the PDF right now.');else toast(m);}}
 const PDF_SECS_JOB=[['Job Information','Job information'],['Client','Client & location'],['Job Details','Job details'],['Parts','Parts used'],['Safety','Safety & status'],['Videos','Videos'],['Photos','Photos'],['Report Completed By','Completed by']];
 const PDF_SECS_PPM=[['Needs Attention','Needs attention list']];
 const PDF_SECS_MULTI=[['Report Details','Report details'],['Permit','Permit & safety'],['Parts','Parts (in each job)'],['Photos','Photos (in each job)'],['Videos','Videos'],['Report Completed By','Completed by']];
@@ -1923,9 +1948,10 @@ return(state.photos||[]).map((p,i)=>isPic(p)?{i,src:p}:null).filter(Boolean);}
 function openPdfModal(){if(!HAS_GS){window.print();return;}
 pdfO=null;sheet(false);
 $('pdfBody').innerHTML=`<p class="pdfhint">The client gets the standard PDF unless you change it here. Changes are only for this one download – the saved report doesn't change.</p>
-      <button type="button" class="pdfbig primary" data-pdf="std">⬇️ Download PDF<small>As the client normally gets it</small></button>
+      <button type="button" class="pdfbig primary" data-pdf="std">⬇️ Download PDF<small id="pdfStdSub">As the client normally gets it</small></button>
       <button type="button" class="pdfbig" data-pdf="custom">✎ Change before downloading<small>Leave bits out, pick photos, change the layout, add a note</small></button>`;
-$('pdfModal').classList.add('show');}
+$('pdfModal').classList.add('show');
+if(mode==='view'&&viewing){const id=viewing;pdfCacheGet(id).then(c=>{const s=$('pdfStdSub');if(s&&pdfFresh(c,id))s.textContent='Saved on this phone – opens straight away, even with no signal';else pdfPrefetch(id);});}}
 function paintPdfOpts(){const f=kind==='ppm'?collectP():collect();
 if(!pdfO){pdfO={hide:[],drop:[],photos:pdfPhotoList().map(p=>p.i),photoCols:'',photoSize:'',density:'',noteTitle:'Additional Information',note:'',fields:{}};PDF_EDIT.forEach(x=>pdfO.fields[x[0]]=f[x[0]]||'');}
 const pjl=kind==='ppm'?[]:pdfJobList(f);const multi=pjl.length>1;
@@ -1946,7 +1972,7 @@ const all=pdfPhotoList().map(p=>p.i);
 if(pdfO.drop&&pdfO.drop.length){const n=pdfJobList(collectForPdf()).length;if(pdfO.drop.length>=n){toast('Keep at least one job on the PDF');if(b){b.disabled=false;b.textContent='⬇️ Download with these changes';}return;}}
 const opts={dropJobs:(pdfO.drop||[]).slice(),hide:pdfO.hide.slice(),photos:pdfO.photos.length===all.length?null:pdfO.photos.slice(),photoCols:pdfO.photoCols,photoSize:pdfO.photoSize,density:pdfO.density,note:{title:pdfO.noteTitle,text:pdfO.note},fields:kind==='ppm'?{}:pdfO.fields};
 if(!opts.photos)delete opts.photos;
-try{const res=mode==='view'?await gs('customPdf',viewing,null,opts):await gs('customPdf',null,pdfPayload(),opts);saveFile(res);closePdfModal();}
+try{const pl=mode==='view'?null:pdfPayload();if(pl)delete pl.photoOrig;const res=await pdfRace(mode==='view'?gs('customPdf',viewing,null,opts):gs('customPdf',null,pl,opts),60000);saveFile(res);closePdfModal();}
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');toast(/customPdf|Unknown request/.test(m)?'The Google side needs the new code for this – deploy the latest Code.gs':(isNet(m)?'No signal – try again when you have signal':m));if(b){b.disabled=false;b.textContent='⬇️ Download with these changes';}}}
 $('pdfBtn').addEventListener('click',()=>{if(mode==='view'&&!viewing)return;openPdfModal();});
 $('pdfClose').addEventListener('click',closePdfModal);
