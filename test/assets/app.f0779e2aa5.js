@@ -804,7 +804,7 @@ const HELP_SEC={
 'Photos':['Photos','Before / after photos help most. Tap a photo to draw on it (circle the problem). Photos go on the PDF.',['Before: worn sprocket','After: new sprocket fitted','The asset tag, so the database learns its number']],
 'Videos':['Videos','Up to 3 short clips, e.g. a noise or vibration. Keep the app open while it sends.',[]],
 'Parts & materials used':['Parts & materials','Every part or material you fitted. The part number lets the database tell the next person exactly what fits.',['Bearing UCF208 – 800064512 – qty 2','Food-grade grease cartridge – qty 1']],
-'For the asset database':['For the asset database','Optional, and never on the client’s PDF. Anything here goes on the asset’s record for the next person: readings, problems you spotted, a tip, details off the nameplate.',['Motor current 2.3 A','Problem: guard bracket cracked (not fixed)','Tip: only reachable from the fryer side – take the long ratchet','Gearbox: SEW R47, ratio 28.7']],
+'For the asset database':['For the asset database','Optional, and never on the client’s PDF. Tap “＋ Add” only if you have something for the next person: a problem you spotted, a tip, details off the nameplate or a setting you changed.',['Problem: guard bracket cracked (not fixed)','Tip: only reachable from the fryer side – take the long ratchet','Gearbox: SEW R47, ratio 28.7']],
 'Finish & send':['Finish & send','Your name, then Save to server. If there’s no signal it saves on the phone and sends itself later.',[]],
 'Visit details':['Visit details','Where the PPM round is and the permit for it. Scan the permit QR to fill it in.',['Walkers → Coventry → Packaging (Valve Set 2) → PEP17575']],
 'Inspections':['Inspections','One inspection per asset. Scan the job ticket to add them all at once, or tap Add inspection. Each one: work order, Asset (its name), Motor / ID (M-number or SAP equipment no.), then OK or the issues found.',['WO 42001422523 · CASEPACK 07 · 12000000029747 · OK','WO 42001422428 · CASESEAL · M5120 · Loose guard – open']]
@@ -812,8 +812,8 @@ const HELP_SEC={
 const HELP_DB={
 home:['Asset database','Every asset Mayday has worked on, built automatically from the reports. Tap an asset to see its full history: every job, part fitted, problem, reading, photo and tip.',['Walkers → Leycroft → Line 1 → Fryer fines box','Search "M4106" or a part number like "800064512"']],
 filter:['Set filter','Pick a client, then a site, then a line to see just those assets. Clear it (✕) to see every asset again. The phone remembers your filter.',['Leycroft · Line 1','All McCain sites']],
-problems:['Open problems','Every asset where something is still wrong: a problem logged and not fixed, or the last report said Further work needed / Temporary fix / issues not fixed. Newest first; "New this week" ones are marked. Tap Share to send the list on WhatsApp or email.',['Guard bracket cracked – Line 1 de-oiler – 3 days','Temporary fix – belt clipped, new belt on order']],
-log:['Add to log','Anything worth knowing about this asset that isn\u2019t a full report: a problem you spotted, a reading, a tip, a photo, a part fitted. It\u2019s saved straight to the asset – never on a client PDF.',['Problem: oil leak from gearbox (not fixed)','Reading: motor current 2.3 A','Tip: isolator is behind the fryer on the mezzanine']],
+problems:['Open problems','Just for reference – no need to chase these. Every asset where something is still wrong: a problem logged and not fixed, or the last report said Further work needed / Temporary fix / issues not fixed. Newest first; "New this week" ones are marked. Tap Share to send the list on WhatsApp or email.',['Guard bracket cracked – Line 1 de-oiler – 3 days','Temporary fix – belt clipped, new belt on order']],
+log:['Add to log','Anything worth knowing about this asset that isn\u2019t a full report: a problem you spotted, a tip, a photo, a part fitted. It\u2019s saved straight to the asset – never on a client PDF.',['Problem: oil leak from gearbox (not fixed)','Tip: isolator is behind the fryer on the mezzanine','Part: new UCF208 bearing, drive side']],
 tabs:['Log · Details · Jobs · Parts · Files','Log = everything in date order. Details = nameplate info (make, model, sizes). Jobs = every report on it. Parts = every part fitted, with part numbers. Files = manuals, drawings, PDFs.',[]],
 edit:['Edit details','Fix the name, line or area, add its M-number or SAP equipment number, or what it\u2019s also called on job sheets. If it was saved twice, use "Same asset as another one" at the bottom to join them.',['Also called: L1 spoiler conv, Seasoning spoiler','M-number: M4106']]
 };
@@ -1020,7 +1020,6 @@ $('tabKb').addEventListener('click',()=>{dbStack=[['home']];dbForm=null;setMode(
 const DB_TYPES=[
 {k:'problem',ic:'⚠️',t:'Problem',ph:'e.g. Belt edge fraying'},
 {k:'note',ic:'📝',t:'Note',ph:'e.g. Checked after clean-down'},
-{k:'reading',ic:'📏',t:'Readings',ph:'e.g. Motor checks'},
 {k:'part',ic:'🔩',t:'Part fitted',ph:'e.g. New bearing, non-drive side'},
 {k:'setting',ic:'⚙️',t:'Setting',ph:'e.g. Belt tension adjusted'},
 {k:'tip',ic:'💡',t:'Tip',ph:'e.g. Take the long ratchet'},
@@ -1103,22 +1102,28 @@ try{const d=await gs('kbSite2','');dbData=d;dbSaveCache('db-site-*all',d);dbPain
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');
 dbPaintHome(false,/kbSite2|Unknown request|needs updating/i.test(m)?'The Google side needs the new job-database code. Paste the new Code.gs and deploy a new version.':(isNet(m)?'No signal – showing what was on this phone last time.':m));}}
 function dbSaveF(){dbSite=dbF.site;try{localStorage.setItem(sk('mayday-db-filter'),JSON.stringify(dbF));}catch(e){}}
-function dbInF(site,line){if(dbF.site&&String(site||'')!==dbF.site)return false;
-if(!dbF.site&&dbF.client){const c=(clients||[]).find(x=>x[0]===dbF.client);const ss=c?c[1]:[];if(ss.indexOf(String(site||''))<0)return false;}
+const dbSameSite=(a,b)=>dbNorm(a)===dbNorm(b);
+function dbClientOfAny(site){return dbClientOf(site)||(()=>{const c=(clients||[]).find(x=>(x[1]||[]).some(s=>dbSameSite(s,site)));return c?c[0]:'';})();}
+function dbInF(site,line){if(dbF.site&&!dbSameSite(site,dbF.site))return false;
+if(!dbF.site&&dbF.client){const cc=dbClientOfAny(site);if(cc?dbNorm(cc)!==dbNorm(dbF.client):true)return false;}
 if(dbF.line&&dbNorm(line)!==dbNorm(dbF.line))return false;return true;}
+function dbFSites(d){const out=[];const add=s=>{s=String(s||'').trim();if(s&&!out.some(x=>dbSameSite(x,s)))out.push(s);};
+if(dbF.client){(((clients||[]).find(x=>x[0]===dbF.client)||[])[1]||[]).forEach(add);(d.machines||[]).forEach(m=>{if(dbNorm(dbClientOfAny(m.site))===dbNorm(dbF.client))add(m.site);});}
+else{dbSites().forEach(add);(d.machines||[]).forEach(m=>add(m.site));}
+return out;}
 function dbFLabel(){return[dbF.client&&!dbF.site?dbF.client:'',dbF.site,dbF.line].filter(Boolean).join(' · ');}
-function dbFilterPanel(d){const cl=(clients||[]);const sites=dbF.client?((cl.find(x=>x[0]===dbF.client)||[])[1]||[]):dbSites();
-const lines=[...new Set((d.machines||[]).filter(m=>dbF.site?m.site===dbF.site:(!dbF.client||sites.indexOf(m.site)>=0)).map(m=>m.line).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+function dbFilterPanel(d){const cl=(clients||[]);const sites=dbFSites(d);
+const lines=[...new Set((d.machines||[]).filter(m=>dbInF(m.site,'')).map(m=>m.line).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
 return`<div class="dbcard dbfp">
       <div class="dblbl">Client</div><div class="dbchips small"><button type="button" data-db="fset" data-k="client" data-v="" class="${!dbF.client?'on':''}">All</button>${cl.map(c=>`<button type="button" data-db="fset" data-k="client" data-v="${esc(c[0])}" class="${dbF.client===c[0]?'on':''}">${esc(c[0])}</button>`).join('')}</div>
-      <div class="dblbl">Site</div><div class="dbchips small"><button type="button" data-db="fset" data-k="site" data-v="" class="${!dbF.site?'on':''}">All</button>${sites.map(x=>`<button type="button" data-db="fset" data-k="site" data-v="${esc(x)}" class="${dbF.site===x?'on':''}">${esc(x)}</button>`).join('')}</div>
+      <div class="dblbl">Site</div><div class="dbchips small"><button type="button" data-db="fset" data-k="site" data-v="" class="${!dbF.site?'on':''}">All</button>${sites.map(x=>`<button type="button" data-db="fset" data-k="site" data-v="${esc(x)}" class="${dbF.site&&dbSameSite(dbF.site,x)?'on':''}">${esc(x)}</button>`).join('')}</div>
       <div class="dblbl">Line</div><div class="dbchips small"><button type="button" data-db="fset" data-k="line" data-v="" class="${!dbF.line?'on':''}">All</button>${lines.map(x=>`<button type="button" data-db="fset" data-k="line" data-v="${esc(x)}" class="${dbF.line===x?'on':''}">${esc(x)}</button>`).join('')||'<span class="dbmuted">No lines yet</span>'}</div>
-      <div class="dbpair"><button type="button" class="dbbtn ghost" data-db="fclear">Clear filter</button><button type="button" class="dbbtn primary small2" data-db="fdone">Show assets</button></div></div>`;}
+      <div class="dbpair"><button type="button" class="dbbtn ghost" data-db="fclear">Clear filter</button><button type="button" class="dbbtn primary small2" data-db="fdone">Show ${(()=>{const n=(d.machines||[]).filter(m=>dbInF(m.site,m.line)).length;return n+' asset'+(n===1?'':'s');})()}</button></div></div>`;}
 function dbMatch(m,q){if(!q)return true;const hay=dbNorm([m.name,m.tags,m.aliases,m.equipNo,m.funcLoc,m.line,m.area,m.type].join(' '));return q.split(/\s+/).filter(Boolean).every(w=>hay.indexOf(dbNorm(w))>=0);}
 function dbPartMatch(p,q){const hay=dbNorm([p.material,p.desc,p.bin,p.plantStore].join(' '));return q.split(/\s+/).filter(Boolean).every(w=>hay.indexOf(dbNorm(w))>=0);}
 function dbResChip(m){const r=String(m.lastResult||'');if(!r)return'';const cls=/no access|not done|further|issue found|temporary/i.test(r)?'warn':/ok|fixed|complete/i.test(r)?'ok':'';
 return`<span class="dbchip ${cls}">${esc(r.length>28?r.slice(0,26)+'…':r)}${m.lastResultDate?' · '+esc(dbDate(m.lastResultDate)):''}</span>`;}
-function dbStatus(m){if(m.openProblem)return m.openProblem.severity==='urgent'?'bad':'warn';const r=String(m.lastResult||'');
+function dbStatus(m){const r=String(m.lastResult||'');
 if(!r)return'none';return/no access|not done|further|issue found|temporary/i.test(r)?'warn':'ok';}
 function dbIsOpen(m){return!!m.openProblem||dbStatus(m)==='warn';}
 function dbAge(d){const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return'';const days=Math.floor((Date.now()-new Date(+m[1],+m[2]-1,+m[3]).getTime())/864e5);
@@ -1135,7 +1140,7 @@ const by={};list.forEach(x=>{const k=x.m.site||'No site';(by[k]=by[k]||[]).push(
 const nNew=list.filter(wk).length;
 el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="back">‹ ${esc(dbFLabel()||'All assets')}</button><b>Open problems</b><button type="button" class="ihelp" data-help="d:problems" aria-label="What is this?">i</button></div>
       <div class="dbhead"><h1>${list.length} open</h1><div class="dbsubh">${esc(dbFLabel()||'Every site')}${nNew?' · '+nNew+' new this week':''}</div></div>
-      ${list.length?`<button type="button" class="dbbtn primary" data-db="pshare">📤 Share this list</button>`:''}
+      ${list.length?`<button type="button" class="dbbtn ghost" data-db="pshare">Share this list</button>`:''}
       ${list.length?sites.map(s=>`<div class="dbline"><h3>${esc(s)} <span>${by[s].length}</span></h3>${by[s].map(x=>`<button type="button" class="dbprob ${x.urgent?'urgent':''}" data-db="open" data-id="${esc(x.m.id)}">
         <span class="dbpt"><b>${esc(dbMName(x.m))}</b><small>${esc([x.m.line,x.m.area].filter(Boolean).join(' · '))}</small></span>
         <span class="dbpw">${x.urgent?'<span class="dbpill bad">Urgent</span> ':''}${wk(x)?'<span class="dbpill new">New this week</span> ':''}${esc(x.what)}</span>
@@ -1146,7 +1151,7 @@ const tag=m.tags&&m.name&&m.name.indexOf(String(m.tags).split(',')[0])<0?String(
 const logN=(m.nLog||0)-(m.nJobs||0);
 return`<button type="button" class="dbm st-${st}" data-db="open" data-id="${esc(m.id)}">
       <span class="dbm-t"><b>${esc(dbMName(m))}</b><span class="dbm-meta">${tag?`<span class="dbpill">${esc(tag)}</span>`:''}${m.equipNo?`<span class="dbm-eq">${esc(m.equipNo)}</span>`:''}</span></span>
-      ${m.openProblem?`<span class="dbm-p ${m.openProblem.severity==='urgent'?'bad':''}">⚠️ ${esc(m.openProblem.title)}</span>`:''}
+      ${m.openProblem?`<span class="dbm-p">Noted: ${esc(m.openProblem.title)}</span>`:''}
       <span class="dbm-c"><span class="dbm-last">${m.lastResult?esc(m.lastResult.length>30?m.lastResult.slice(0,28)+'…':m.lastResult):'No reports yet'}${m.lastResultDate?' · '+esc(dbDate(m.lastResultDate)):''}</span>
         <span class="dbm-n">${m.nJobs||0} job${m.nJobs===1?'':'s'}${logN>0?' · '+logN+' log':''}${pend?' · <b>'+pend+' waiting</b>':''}</span></span>
       <span class="dbgo">›</span></button>`;}
@@ -1178,6 +1183,8 @@ dbRoot().innerHTML=`
       <div id="dbHomeList"></div>
       <button type="button" class="dbbtn" data-db="newm">＋ Add an asset${dbF.site?' to '+esc(dbF.site):''}</button>
       <details class="dbmore"><summary>More</summary>
+        <button type="button" class="dbbtn ghost" data-db="problems">Open problems list${openN?' ('+openN+')':''}</button>
+        <p class="dbmuted">Assets where the last report or a logged problem says something still needs doing.</p>
         <button type="button" class="dbbtn ghost" data-db="fill">↻ Fill from existing reports</button>
         <p class="dbmuted">Reads every saved report again and adds anything missing. Safe to run more than once.</p>
         <button type="button" class="dbbtn ghost" data-db="tidy">▦ Tidy the Google Sheet</button>
@@ -1198,7 +1205,6 @@ list=tips.length?`<div class="dbcard">${tips.map(t=>`<div class="dbrow"><b>${esc
 $('dbHomeList').innerHTML=`
       <div class="dbstats">
         <button type="button" data-db="list" data-k="machines" class="${dbList==='machines'&&!dbOnlyOpen?'on':''}"><b>${(d.machines||[]).length}</b><span>Assets</span></button>
-        <button type="button" data-db="problems" class="${openN?'hot':''}"><b>${openN}</b><span>Open problems</span></button>
         <button type="button" data-db="list" data-k="parts" class="${dbList==='parts'?'on':''}"><b>${(d.parts||[]).length}</b><span>Parts</span></button>
         <button type="button" data-db="list" data-k="tips" class="${dbList==='tips'?'on':''}"><b>${tips.length}</b><span>Tips</span></button></div>
       <div class="dbtabs" hidden>${[['machines','Assets',(d.machines||[]).length],['parts','Parts',(d.parts||[]).length],['tips','Tips',tips.length]].map(t=>`<button type="button" data-db="list" data-k="${t[0]}" class="${dbList===t[0]?'on':''}">${t[1]} <span>${t[2]}</span></button>`).join('')}</div>
@@ -1255,7 +1261,7 @@ const nums=[m.equipNo&&('Equip. '+m.equipNo),m.funcLoc&&('FL '+m.funcLoc)].filte
 const tab=dbTab;
 let body='';
 if(tab==='log'){
-body=`<div class="dbchips small">${[['all','All'],['problem','Problems'],['reading','Readings'],['part','Parts'],['photo','Photos'],['report','Reports'],['note','Notes']].map(f=>`<button type="button" data-db="filter" data-k="${f[0]}" class="${dbFilter===f[0]?'on':''}">${f[1]}</button>`).join('')}</div>
+body=`<div class="dbchips small">${[['all','All'],['problem','Problems'],['part','Parts'],['photo','Photos'],['report','Reports'],['note','Notes']].map(f=>`<button type="button" data-db="filter" data-k="${f[0]}" class="${dbFilter===f[0]?'on':''}">${f[1]}</button>`).join('')}</div>
         <div class="dbcard">${shown.length?shown.slice(0,dbM.more?999:25).map(e=>dbEntry(e,!!e.qid)).join(''):'<p class="dbempty">Nothing recorded here yet. Use ＋ Add to log.</p>'}
         ${shown.length>25&&!dbM.more?`<button type="button" class="dbbtn ghost" data-db="older">Show older (${shown.length-25})</button>`:''}</div>`;
 }else if(tab==='details'){
@@ -1480,7 +1486,10 @@ if($('dbRetBtn')){document.body.appendChild($('dbRetBtn'));$('dbRetBtn').addEven
 if($('kbPeekView')){
 $('kbPeekView').addEventListener('click',async e=>{const b=e.target.closest('[data-db]');if(!b)return;const a=b.dataset.db;const top=dbStack[dbStack.length-1]||['home'];
 if(a==='fopen'){dbFOpen=!dbFOpen;dbPaintHome();}
-else if(a==='fset'){const k=b.dataset.k,v=b.dataset.v;dbF[k]=v;if(k==='client'){dbF.site='';dbF.line='';}if(k==='site'){dbF.line='';if(v)dbF.client=dbClientOf(v)||dbF.client;}dbSaveF();dbOnlyOpen=false;dbPaintHome();}
+else if(a==='fset'){const k=b.dataset.k,v=b.dataset.v;dbF[k]=v;if(k==='client'){dbF.site='';dbF.line='';}if(k==='site'){dbF.line='';if(v)dbF.client=dbClientOfAny(v)||dbF.client;}dbSaveF();dbOnlyOpen=false;
+const d0=dbData||{machines:[]};const hasLines=(d0.machines||[]).some(m=>dbInF(m.site,'')&&m.line);
+if((k==='line'&&v)||(k==='site'&&v&&!hasLines))dbFOpen=false;
+dbPaintHome();if(!dbFOpen)window.scrollTo(0,0);}
 else if(a==='fclear'){dbF={client:'',site:'',line:''};dbSaveF();dbFOpen=false;dbOnlyOpen=false;dbPaintHome();}
 else if(a==='fdone'){dbFOpen=false;dbPaintHome();}
 else if(a==='nsite'){dbForm.site=b.dataset.v;dbForm.line='';dbPaintNewM();}
@@ -1575,6 +1584,7 @@ function dbxPaintMach(){const el=$('dbxMach');if(!el)return;const o=dbxGet();con
 const ms=((dbxSite&&dbxSite.machines)||[]).slice();const line=form.line.value.trim();
 const chosen=o.machineId?(ms.find(m=>m.id===o.machineId)||{id:o.machineId,name:o.machineName||'Chosen asset'}):null;
 const guess=!chosen?dbxGuess():null;
+el.classList.toggle('keep',!!(chosen||(guess&&!dbxPick)));
 let h='<div class="dblbl">Which asset is this?</div>';
 if(chosen)h+=`<div class="dbxm on"><span><b>${esc(dbMName(chosen))}</b><small>${esc([chosen.line,chosen.tags&&chosen.name&&chosen.name.indexOf(chosen.tags)<0?chosen.tags:''].filter(Boolean).join(' · ')||'From the asset database')}</small></span>${ro?'':'<button type="button" class="dbbtn small ghost" data-dbx="unpick">Change</button>'}</div>`;
 else if(guess&&!dbxPick)h+=`<div class="dbxm"><span><b>Is it ${esc(dbMName(guess))}?</b><small>${esc([guess.line,guess.nJobs?guess.nJobs+' job'+(guess.nJobs>1?'s':'')+' before':''].filter(Boolean).join(' · '))}</small></span>${ro?'':`<button type="button" class="dbbtn small" data-dbx="pick" data-id="${esc(guess.id)}">Yes</button>`}</div>${ro?'':'<button type="button" class="dblink" data-dbx="list">No – choose another</button>'}`;
@@ -1586,7 +1596,11 @@ else h+=`<p class="dbmuted">${near.length?'Tap it if it is one of these'+(line?'
         <p class="dbhint">Not there? Leave it – a new asset is added from the details at the top.</p>`;}
 else h+='<p class="dbmuted">Matched automatically when the report was saved.</p>';
 el.innerHTML=h;}
-function dbxPaint(){dbxPaintMach();dbxPaintRest();if(form.site.value.trim()!==dbxSiteName)dbxLoadSite();}
+function dbxHas(){const o=dbxGet();return!!((o.readings||[]).length||(o.problems||[]).some(p=>p.text)||o.tip||Object.keys(o.details||{}).length||(o.setting&&(o.setting.what||o.setting.before||o.setting.after)));}
+let dbxOpened=false;
+function dbxSetOpen(){const s=$('dbxSec');if(!s)return;s.classList.toggle('dbxclosed',!(dbxOpened||dbxHas()));}
+if($('dbxOpen'))$('dbxOpen').addEventListener('click',()=>{dbxOpened=true;dbxSetOpen();dbxPaint();});
+function dbxPaint(){dbxSetOpen();dbxPaintMach();dbxPaintRest();if(form.site.value.trim()!==dbxSiteName)dbxLoadSite();}
 function dbxPaintRest(){const el=$('dbxRest');if(!el)return;const o=dbxGet();const ro=mode==='view';
 if(ro){const bits=[];if(o.readings.length)bits.push('<b>Readings:</b> '+o.readings.map(r=>esc(r.label+' '+r.value+(r.unit?' '+r.unit:''))).join(', '));
 o.problems.forEach(p=>bits.push('<b>Problem'+(DB_SEV[p.severity]?' ('+DB_SEV[p.severity][0]+')':'')+':</b> '+esc(p.text)));
@@ -1594,8 +1608,6 @@ if(o.tip)bits.push('<b>Tip:</b> '+esc(o.tip));Object.keys(o.details).forEach(k=>
 if(o.setting.what||o.setting.before||o.setting.after)bits.push('<b>Setting:</b> '+esc([o.setting.what,o.setting.before&&('before '+o.setting.before),o.setting.after&&('after '+o.setting.after)].filter(Boolean).join(' – ')));
 el.innerHTML=bits.length?'<div class="dbxro">'+bits.map(b=>'<p>'+b+'</p>').join('')+'</div>':'<p class="dbmuted">Nothing extra was added for the database.</p>';return;}
 el.innerHTML=`
-      <div class="dbxblk"><div class="dblbl">Readings</div>${o.readings.map((r,i)=>`<div class="dbread"><input type="text" data-dbxr="${i}" data-f="label" value="${esc(r.label)}" placeholder="What"><input type="text" inputmode="decimal" data-dbxr="${i}" data-f="value" value="${esc(r.value)}" placeholder="Value"><input type="text" data-dbxr="${i}" data-f="unit" value="${esc(r.unit)}" placeholder="Unit"><button type="button" class="dbx" data-dbx="rmread" data-i="${i}" aria-label="Remove">×</button></div>`).join('')}
-        <div class="dbchips small">${DB_READ.map(r=>`<button type="button" data-dbx="addread" data-l="${esc(r[0])}" data-u="${esc(r[1])}">＋ ${esc(r[0])}</button>`).join('')}</div></div>
       <div class="dbxblk"><div class="dblbl">Problems spotted <small>– even if not fixed today</small></div>${o.problems.map((p,i)=>`<div class="dbxprob"><textarea data-dbxp="${i}" rows="2" placeholder="e.g. Belt edge starting to fray, drive side">${esc(p.text)}</textarea>
           <div class="dbsev four">${Object.keys(DB_SEV).filter(k=>k!=='fixed').map(k=>`<button type="button" data-dbx="sev" data-i="${i}" data-k="${k}" class="${p.severity===k?'on '+DB_SEV[k][1]:''}">${DB_SEV[k][0]}</button>`).join('')}<button type="button" class="dbx" data-dbx="rmprob" data-i="${i}" aria-label="Remove">×</button></div></div>`).join('')}
         <button type="button" class="dbbtn ghost small" data-dbx="addprob">＋ Add a problem</button></div>
@@ -1814,6 +1826,7 @@ document.body.classList.remove('hubmode');document.body.classList.toggle('editin
 if(m==='new'||edit)showStep(0,true);else document.body.classList.remove('athub');
 if(home)renderHome();if(peek)kbRenderPeek();renderHub();
 if((m==='new'||m==='edit')){dupAsked='';setTimeout(paintDup,50);}
+if(m!==prevMode){dbxOpened=false;}if(typeof dbxSetOpen==='function')dbxSetOpen();
 if((m==='new'||m==='edit')&&typeof hideHistNear==='function'){[form.asset].concat([...pform.querySelectorAll('.jasset,.jmotor')]).forEach(i=>{if(i&&!String(i.value||'').trim())hideHistNear(i);});}
 photoSlots();
 partsBody.querySelectorAll('tr').forEach(tr=>{tr.hidden=m==='view'&&![...tr.querySelectorAll('input')].some(i=>i.value.trim());});
