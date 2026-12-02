@@ -311,7 +311,7 @@ try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){try{localStorage.se
 function loadDraft(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){}
 state={photos:(d&&d.photos)||Array(N).fill(null),photoOrig:(d&&d.photoOrig)||Array(N).fill(null),sigs:(d&&d.sigs)||{},parts:5,subId:(d&&d.subId)||newSubId()};
 setParts(d&&d.parts);
-hubNotes.job='';if(d)fill(d.fields);else{const L=lastOf('job');fill(L||{});const t=new Date().toISOString().slice(0,10);form.date.value=t;if(L&&L.client)hubNotes.job='Filled in from your last job ('+[L.client,L.site,L.line].filter(Boolean).join(' · ')+') – change anything that\'s different.';
+hubNotes.job='';if(d)fill(d.fields);else{const L=lastOf('job');fill(L&&L.completedBy?{completedBy:L.completedBy}:{});form.date.value=todayISO();
 if(!form.type_breakdown.checked&&!form.type_pm.checked&&!form.type_project.checked&&!form.type_fab.checked&&!form.type_other.checked)form.type_pm.checked=true;if(typeof syncJobTypePick==='function')syncJobTypePick();}
 trimParts();showPhotos();
 const sid=state.subId;
@@ -487,7 +487,7 @@ function clearPpmDraft(){markDraft('ppm',false);clearTimeout(psaveT);try{localSt
 function loadPpmDraft(){let d=null;try{d=JSON.parse(localStorage.getItem(PPMKEY)||'null');}catch(e){}
 psubId=(d&&d.subId)||newSubId();openK=null;hubNotes.ppm='';
 if(d){fillP(d.fields);pjobs=(d.jobs||[]).map(newJob);}
-else{const L=lastOf('ppm');fillP(L||{});const t=new Date().toISOString().slice(0,10);pform.date.value=t;pjobs=[];if(L&&L.client)hubNotes.ppm='Filled in from your last PPM ('+[L.client,L.site].filter(Boolean).join(' · ')+') – change anything that\'s different.';}
+else{const L=lastOf('ppm');fillP(L&&L.completedBy?{completedBy:L.completedBy}:{});pform.date.value=todayISO();pjobs=[];}
 renderJobs();
 const sid=psubId;
 IDB.get('draft-ppm').then(x=>{if(!x||x.subId!==sid||psubId!==sid)return;let ch=false;
@@ -785,7 +785,7 @@ const go=await ask('This needs an internet connection. Save to this phone and it
 const editing=(mode==='edit'),idleLabel='Save to server';
 busy=true;submitWaiting=true;const btn=$('submitBtn');btn.disabled=true;setSubmitLabel((editing?'Saving':'Sending')+(f.emailNow&&f.clientEmail?' & emailing…':'…'));
 try{
-f.kind='ppm';f.issuesV=1;if(!f.completedDate)f.completedDate=new Date().toISOString().slice(0,10);
+f.kind='ppm';f.issuesV=1;if(!f.completedDate)f.completedDate=todayISO();
 jobs.forEach(j=>{j.issues=j.issues.filter(issHas);});
 f.jobs=jobs.map(j=>{const n=j.issues.length;return{wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.itype==='visual'?String(j.ireason||'').trim():'',
 task:j.task||'',note:j.note||'',extra:j.extra||'',parts:cleanParts(j.parts),issues:j.issues.map(x=>x.text.trim()),issueStatuses:j.issues.map(x=>issStatus(x.status)),
@@ -963,10 +963,10 @@ const r=rows[0];
 return{client:r.client,site:r.site,engineers:r.engineers,date:r.date,at:r.date,kind:r.kind};}
 function applySameDay(k){const L=lastToday(k);if(!L){toast('No report from today to copy from yet');return;}
 const fm=k==='ppm'?pform:form;
-['client','site','area','engineers','teamTicked','teamOther','permit','permitWriter'].forEach(key=>{if(L[key]){const el=fm.querySelector('[name="'+key+'"]');if(el)el.value=L[key];}});
+['client','site','area','engineers','teamTicked','teamOther'].forEach(key=>{if(L[key]){const el=fm.querySelector('[name="'+key+'"]');if(el)el.value=L[key];}});
 if(k!=='ppm'&&L.line){form.line.value=L.line;}
 if(k!=='ppm'&&L.contact){form.contact.value=L.contact;}
-writePermitFields(fm,L);renderChips(fm);
+renderChips(fm);
 const ticks=String(L.teamTicked||'').split('|').filter(Boolean);
 if(k==='ppm'){ppmTeam.render(ticks);if(L.completedBy)renderSel(pform.completedBy,L.completedBy);psave();}
 else{jobTeam.render(ticks);if(L.completedBy)renderCompleted(L.completedBy);save();}
@@ -1046,7 +1046,7 @@ if(/ADMIN_PIN_REQUIRED/.test(m)){$('setAdminRow').hidden=false;scrollToEl($('set
 else toast(isNet(m)?'No signal – could not save the lists. Try again when you have signal.':m);}});
 $('tabSet').addEventListener('click',openSettings);
 if($('tabKb')){
-$('tabKb').hidden=!IS_TEST_PAGE;
+$('tabKb').hidden=false;
 $('tabKb').addEventListener('click',()=>{dbStack=[['home']];dbForm=null;setMode('kbpeek');});
 }
 const DB_TYPES=[
@@ -1165,7 +1165,7 @@ return(d0.machines||[]).filter(m=>dbInF(m.site,m.line)&&dbIsOpen(m)).map(m=>{con
 return{m:m,what:p?p.title:(m.lastResult||'Needs more work'),date:p?p.date:(m.lastResultDate||''),urgent:!!(p&&p.severity==='urgent'),kind:p?'Problem logged':'Last report'};})
 .sort((a,b)=>(b.urgent-a.urgent)||String(b.date).localeCompare(String(a.date)));}
 function dbProblemsText(list){const fl=dbFLabel()||'All sites';const by={};list.forEach(x=>{const k=(x.m.site||'No site')+(x.m.line?' · '+x.m.line:'');(by[k]=by[k]||[]).push(x);});
-return'Open problems – '+fl+' ('+dbDate(new Date().toISOString().slice(0,10))+')\n'+Object.keys(by).sort().map(k=>'\n'+k+'\n'+by[k].map(x=>'• '+dbMName(x.m)+' – '+x.what+(x.urgent?' (URGENT)':'')+(x.date?' – '+dbAge(x.date):'')).join('\n')).join('\n');}
+return'Open problems – '+fl+' ('+dbDate(todayISO())+')\n'+Object.keys(by).sort().map(k=>'\n'+k+'\n'+by[k].map(x=>'• '+dbMName(x.m)+' – '+x.what+(x.urgent?' (URGENT)':'')+(x.date?' – '+dbAge(x.date):'')).join('\n')).join('\n');}
 function dbPaintProblems(){const el=dbRoot();el.dataset.scr='problems';const list=dbProblems();
 const wk=x=>{const m=String(x.date||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m&&(Date.now()-new Date(+m[1],+m[2]-1,+m[3]).getTime())<7*864e5;};
 const by={};list.forEach(x=>{const k=x.m.site||'No site';(by[k]=by[k]||[]).push(x);});const sites=Object.keys(by).sort();
@@ -1732,7 +1732,7 @@ if(k==='ppm'){kind='ppm';loadPpmDraft();setMode('new');}
 else{if(mode==='view')videos=newVideos;kind='job';videos=[];loadDraft();setMode('new');renderVideos();}}
 async function copyToNew(src,k,extra){
 const f=Object.assign({},src);(k==='ppm'?PPMINFO:JOBINFO).forEach(x=>delete f[x]);delete f.jobs;delete f.issuesV;delete f.kind;['permit','permitWriter','permitUrl','permitExtra'].forEach(x=>delete f[x]);
-const today=new Date().toISOString().slice(0,10);
+const today=todayISO();
 if(workingHas(k))await parkStored(k);
 viewing=null;
 if(k==='ppm'){clearPpmDraft();kind='ppm';mode='new';psubId=newSubId();fillP(f);pform.date.value=today;
@@ -1796,7 +1796,7 @@ $('mEmail').addEventListener('click',()=>{if(mode==='view'){$('vEmail').click();
 if(mode!=='new')return;emailAfter=true;$('submitBtn').click();emailAfter=false;});
 function pdfPayload(){
 if(kind!=='ppm'){keepCaps();return{fields:collect(),photos:state.photos.map((p,i)=>state.photoIds&&state.photoIds[i]?'id:'+state.photoIds[i]:p),photoOrig:(state.photoOrig||[]).map((p,i)=>p?p:null)};}
-const f=collectP();f.kind='ppm';f.issuesV=1;if(!f.completedDate)f.completedDate=new Date().toISOString().slice(0,10);
+const f=collectP();f.kind='ppm';f.issuesV=1;if(!f.completedDate)f.completedDate=todayISO();
 const js=pjobs.filter(jobHas).map(j=>Object.assign({},j,{issues:j.issues.filter(issHas)}));
 f.jobs=js.map(j=>{const n=j.issues.length;return{wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.itype==='visual'?String(j.ireason||'').trim():'',
 task:j.task||'',note:j.note||'',extra:j.extra||'',parts:cleanParts(j.parts),issues:j.issues.map(x=>x.text.trim()),issueStatuses:j.issues.map(x=>issStatus(x.status)),
@@ -1989,7 +1989,7 @@ $('list').querySelectorAll('.card').forEach(c=>c.classList.toggle('sel',selected
 function startSelect(){selecting=true;selected.clear();$('listView').classList.add('selecting');$('listBar').hidden=false;$('selBtn').hidden=true;updSel();}
 function endSelect(){selecting=false;selected.clear();$('listView').classList.remove('selecting');$('listBar').hidden=true;$('selBtn').hidden=false;updSel();}
 $('selBtn').addEventListener('click',startSelect);$('selCancel').addEventListener('click',endSelect);
-$('selAll').addEventListener('click',()=>{const t=new Date().toISOString().slice(0,10);
+$('selAll').addEventListener('click',()=>{const t=todayISO();
 reports.filter(r=>r.date===t).forEach(r=>selected.add(r.id));updSel();if(!selected.size)toast('No reports dated today');});
 $('selEmail').addEventListener('click',()=>{if(!selected.size)return;const ids=[...selected];
 const rs=ids.map(id=>reports.find(r=>r.id===id)).filter(Boolean);
