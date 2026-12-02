@@ -105,11 +105,13 @@ tr.innerHTML=`<td><input type="text" name="pDesc${i}"></td><td><input type="text
 partsBody.appendChild(tr);}
 function setParts(n){partsBody.innerHTML='';for(let i=0;i<Math.max(1,n||1);i++)addPartRow();}
 function trimParts(){const rows=[...partsBody.querySelectorAll('tr')];for(let i=rows.length-1;i>0;i--){if([...rows[i].querySelectorAll('input')].some(x=>x.value.trim()))break;rows[i].remove();}}
+const PHOTO_TAGS=['Before','After','Asset tag','Nameplate','Problem'];
 for(let i=0;i<N;i++){
 const d=document.createElement('div');d.className='ph';
 d.innerHTML=`<span class="num">Photo ${i+1}</span>
       <div class="box" data-i="${i}"><span class="hint">+ Add photo</span><img alt="" hidden>
         <input type="file" accept="image/*"><button type="button" class="rm" aria-label="Remove photo">×</button></div>
+      <div class="capchips no-print">${PHOTO_TAGS.map(x=>`<button type="button" data-cap="${x}">${x}</button>`).join('')}</div>
       <textarea name="cap${i}" placeholder="Describe photo…"></textarea>`;
 photosEl.appendChild(d);
 }
@@ -118,8 +120,9 @@ if(isPic(src)){img.src=src;img.hidden=false;box.classList.add('has');box.classLi
 else if(isPend(src)){img.removeAttribute('src');img.hidden=true;box.classList.remove('has');box.classList.add('pending');hint.hidden=false;hint.textContent='Loading…';}
 else{img.removeAttribute('src');img.hidden=true;box.classList.remove('has','pending');hint.hidden=false;hint.textContent='+ Add photo';}if(isPic(src)){let mk=box.querySelector('.mkbtn');if(!mk){mk=document.createElement('button');mk.type='button';mk.className='mkbtn no-print';mk.textContent='Mark up';box.appendChild(mk);}mk.dataset.i=String(i);}else{const mk=box.querySelector('.mkbtn');if(mk)mk.remove();}photoSlots();}
 function showPhotos(){for(let i=0;i<N;i++)showPhoto(i);}
-function photoSlots(){let spare=mode!=='view';photosEl.querySelectorAll('.ph').forEach((ph,i)=>{const has=!!state.photos[i];
-const show=has||spare;if(!has&&spare)spare=false;ph.hidden=!show;});
+function photoSlots(){let spare=mode!=='view';const nPic=state.photos.filter(isPic).length;photosEl.querySelectorAll('.ph').forEach((ph,i)=>{const has=!!state.photos[i];
+const show=has||spare;if(!has&&spare){spare=false;const h=ph.querySelector('.hint');if(h&&!ph.querySelector('.box.pending'))h.textContent=nPic===0?'+ Add a “before” photo':nPic===1?'+ Add an “after” photo':'+ Add photo';}ph.hidden=!show;
+const cap=form['cap'+i];const cur=cap?String(cap.value):'';ph.querySelectorAll('.capchips button').forEach(b=>b.classList.toggle('on',cur.indexOf(b.dataset.cap)===0));});
 const n=state.photos.filter(isPic).length;const h=photosEl.closest('section').querySelector('h2');if(h)h.textContent='Photos'+(n?' ('+n+')':'');}
 function shrinkURL(src,max,q){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{
 let w=im.width,h=im.height;const s=Math.min(1,max/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);
@@ -129,6 +132,12 @@ function squareURL(src,size,q){return new Promise((res,rej)=>{const im=new Image
 const s=Math.min(im.width,im.height),o=size;const c=document.createElement('canvas');c.width=o;c.height=o;
 c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,o,o);res(c.toDataURL('image/jpeg',q));};im.onerror=rej;im.src=src;});}
 function readFile(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f);});}
+photosEl.addEventListener('click',e=>{const b=e.target.closest('.capchips button');if(!b)return;e.preventDefault();
+const ph=b.closest('.ph');const i=[...photosEl.querySelectorAll('.ph')].indexOf(ph);const cap=form['cap'+i];if(!cap)return;
+const tag=b.dataset.cap;let v=String(cap.value);const was=PHOTO_TAGS.find(x=>v.indexOf(x)===0);
+if(was===tag)v=v.slice(tag.length).replace(/^\s*[–:-]\s*/,'');
+else{if(was)v=v.slice(was.length).replace(/^\s*[–:-]\s*/,'');v=tag+(v.trim()?' – '+v.trim():'');}
+cap.value=v;cap.dispatchEvent(new Event('input',{bubbles:true}));photoSlots();});
 photosEl.addEventListener('change',async e=>{if(e.target.type!=='file')return;const box=e.target.closest('.box');const i=+box.dataset.i;const f=e.target.files[0];if(!f)return;
 try{state.photos[i]=await squareURL(await readFile(f),1000,.8);if(state.photoIds)state.photoIds[i]=null;if(state.photoOrig)state.photoOrig[i]=null;showPhoto(i);save();}catch(err){toast('Could not load that image');}e.target.value='';});
 photosEl.addEventListener('click',e=>{if(e.target.classList.contains('rm')){e.preventDefault();const i=+e.target.closest('.box').dataset.i;state.photos[i]=null;if(state.photoIds)state.photoIds[i]=null;if(state.photoOrig)state.photoOrig[i]=null;showPhoto(i);save();}});
@@ -271,6 +280,23 @@ window.addEventListener('online',()=>{retryDelay=20000;runOutbox();kbFlush();});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&obItems.length)runOutbox();});
 function collect(){const f={};form.querySelectorAll('input,select,textarea').forEach(el=>{if(!el.name||el.type==='file')return;
 if(el.type==='checkbox')f[el.name]=el.checked;else if(el.type==='radio'){if(el.checked)f[el.name]=el.value;}else f[el.name]=el.value;});return packFieldExtras(tidyPermitFields(f),form);}
+let dupAsked='';
+function sameDayDup(){
+if(kind!=='job'||!(mode==='new'||mode==='edit'))return null;
+const site=String(form.site.value||'').trim(),name=dbNorm(form.machine.value),day=String(form.date.value||'').slice(0,10);
+if(!site||name.length<3||!day)return null;
+let names=[name];
+try{const o=dbxGet();const ms=(dbxSite&&dbxSite.machines)||[];const m=o.machineId&&ms.find(x=>x.id===o.machineId);
+if(m)names=names.concat([m.name].concat(String(m.aliases||'').split('|')).map(dbNorm).filter(Boolean));}catch(e){}
+return(reports||[]).find(r=>r.kind!=='ppm'&&r.id!==viewing&&String(r.date||'').slice(0,10)===day&&String(r.site||'').trim().toLowerCase()===site.toLowerCase()&&names.indexOf(dbNorm(r.machine))>=0)||null;}
+function paintDup(){
+let el=$('dupNote');const anchor=form.machine&&form.machine.closest('.f');if(!anchor)return;
+if(!el){el=document.createElement('div');el.id='dupNote';el.className='dupnote no-print f full';anchor.after(el);}
+const d=sameDayDup();
+if(!d){el.hidden=true;el.innerHTML='';return;}
+el.hidden=false;el.innerHTML=`<b>⚠️ Already reported today</b><span>${esc(d.reportNo)}${d.engineers?' – '+esc(String(d.engineers).split(',').slice(0,2).join(', ')):''} is on this asset today. Check it isn\u2019t the same job before you write it up again.</span><button type="button" data-dupopen="${esc(d.id)}">Open ${esc(d.reportNo)} ›</button>`;}
+let dupT=null;form.addEventListener('input',e=>{if(!/^(machine|site|date|asset)$/.test(e.target.name||''))return;clearTimeout(dupT);dupT=setTimeout(paintDup,400);});
+form.addEventListener('click',e=>{const b=e.target.closest('[data-dupopen]');if(b){e.preventDefault();save(true);openReport(b.dataset.dupopen);return;}if(e.target.closest('.chips[data-for=site]'))setTimeout(paintDup,300);});
 function clearHidden(fm){fm.querySelectorAll('input[type=hidden][name]').forEach(el=>{el.value='';});}
 function fill(fields){form.reset();clearHidden(form);if(form.asset&&form.asset.dataset)delete form.asset.dataset.hist;histLast='';form.querySelectorAll('input,select,textarea').forEach(el=>{if(!el.name||el.type==='file')return;const v=fields&&fields[el.name];if(v===undefined)return;
 if(el.type==='checkbox')el.checked=!!v;else if(el.type==='radio')el.checked=(el.value===v);else el.value=(v==null?'':(typeof v==='object'?JSON.stringify(v):v));});
@@ -783,6 +809,14 @@ const HELP_SEC={
 'Visit details':['Visit details','Where the PPM round is and the permit for it. Scan the permit QR to fill it in.',['Walkers → Coventry → Packaging (Valve Set 2) → PEP17575']],
 'Inspections':['Inspections','One inspection per asset. Scan the job ticket to add them all at once, or tap Add inspection. Each one: work order, Asset (its name), Motor / ID (M-number or SAP equipment no.), then OK or the issues found.',['WO 42001422523 · CASEPACK 07 · 12000000029747 · OK','WO 42001422428 · CASESEAL · M5120 · Loose guard – open']]
 };
+const HELP_DB={
+home:['Asset database','Every asset Mayday has worked on, built automatically from the reports. Tap an asset to see its full history: every job, part fitted, problem, reading, photo and tip.',['Walkers → Leycroft → Line 1 → Fryer fines box','Search "M4106" or a part number like "800064512"']],
+filter:['Set filter','Pick a client, then a site, then a line to see just those assets. Clear it (✕) to see every asset again. The phone remembers your filter.',['Leycroft · Line 1','All McCain sites']],
+problems:['Open problems','Every asset where something is still wrong: a problem logged and not fixed, or the last report said Further work needed / Temporary fix / issues not fixed. Newest first; "New this week" ones are marked. Tap Share to send the list on WhatsApp or email.',['Guard bracket cracked – Line 1 de-oiler – 3 days','Temporary fix – belt clipped, new belt on order']],
+log:['Add to log','Anything worth knowing about this asset that isn\u2019t a full report: a problem you spotted, a reading, a tip, a photo, a part fitted. It\u2019s saved straight to the asset – never on a client PDF.',['Problem: oil leak from gearbox (not fixed)','Reading: motor current 2.3 A','Tip: isolator is behind the fryer on the mezzanine']],
+tabs:['Log · Details · Jobs · Parts · Files','Log = everything in date order. Details = nameplate info (make, model, sizes). Jobs = every report on it. Parts = every part fitted, with part numbers. Files = manuals, drawings, PDFs.',[]],
+edit:['Edit details','Fix the name, line or area, add its M-number or SAP equipment number, or what it\u2019s also called on job sheets. If it was saved twice, use "Same asset as another one" at the bottom to join them.',['Also called: L1 spoiler conv, Seasoning spoiler','M-number: M4106']]
+};
 function helpBtn(key,sec){const b=document.createElement('button');b.type='button';b.className='ihelp no-print'+(sec?' secinfo':'');b.dataset.help=key;b.setAttribute('aria-label','What goes here?');b.textContent='i';return b;}
 function addHelp(root){if(!root)return;
 root.querySelectorAll('.f, .pcard-f').forEach(f=>{if(f.querySelector(':scope>label .ihelp, :scope>.lbl .ihelp'))return;
@@ -791,7 +825,7 @@ const inp=f.querySelector('input[name],select[name],textarea[name]');const key=i
 lab.appendChild(helpBtn(key));});
 root.querySelectorAll('section').forEach(s=>{const h=s.querySelector(':scope>h2');if(!h||s.querySelector(':scope>.secinfo'))return;
 const t=Object.keys(HELP_SEC).find(k=>h.textContent.trim().indexOf(k)===0);if(!t)return;s.classList.add('hashelp');s.insertBefore(helpBtn('s:'+t,true),h.nextSibling);});}
-function openHelp(key){const h=key.indexOf('s:')===0?HELP_SEC[key.slice(2)]:HELP[key];if(!h)return;
+function openHelp(key){const h=key.indexOf('s:')===0?HELP_SEC[key.slice(2)]:key.indexOf('d:')===0?HELP_DB[key.slice(2)]:HELP[key];if(!h)return;
 let sh=$('helpSheet');
 if(!sh){sh=document.createElement('div');sh.id='helpSheet';sh.className='helpsheet no-print';sh.innerHTML='<div class="hsin" role="dialog" aria-modal="true"><h3></h3><p class="hsb"></p><div class="hsex"></div><button type="button" class="hsok">Got it</button></div>';document.body.appendChild(sh);
 sh.addEventListener('click',e=>{if(e.target===sh||e.target.closest('.hsok'))sh.classList.remove('show');});}
@@ -1052,7 +1086,7 @@ el.innerHTML=`<span>📱 ${n} ${n===1?'entry':'entries'} waiting to send${bad?` 
 function dbGo(scr){dbStack.push(scr);dbRender();window.scrollTo(0,0);}
 function dbBack(){dbStack.pop();if(!dbStack.length)dbStack=[['home']];dbRender();window.scrollTo(0,0);}
 function dbRender(){const top=dbStack[dbStack.length-1]||['home'];
-if(top[0]==='home')dbPaintHome();else if(top[0]==='machine')dbPaintMachine();else if(top[0]==='add')dbPaintAdd();else if(top[0]==='edit')dbPaintEdit();else if(top[0]==='newm')dbPaintNewM();else if(top[0]==='merge')dbPaintMerge();dbPaintQueue();}
+if(top[0]==='home')dbPaintHome();else if(top[0]==='machine')dbPaintMachine();else if(top[0]==='add')dbPaintAdd();else if(top[0]==='edit')dbPaintEdit();else if(top[0]==='newm')dbPaintNewM();else if(top[0]==='merge')dbPaintMerge();else if(top[0]==='problems')dbPaintProblems();dbPaintQueue();}
 async function kbRenderPeek(){
 if(!dbStack.length)dbStack=[['home']];
 await dbLoadQueue();
@@ -1086,6 +1120,27 @@ function dbResChip(m){const r=String(m.lastResult||'');if(!r)return'';const cls=
 return`<span class="dbchip ${cls}">${esc(r.length>28?r.slice(0,26)+'…':r)}${m.lastResultDate?' · '+esc(dbDate(m.lastResultDate)):''}</span>`;}
 function dbStatus(m){if(m.openProblem)return m.openProblem.severity==='urgent'?'bad':'warn';const r=String(m.lastResult||'');
 if(!r)return'none';return/no access|not done|further|issue found|temporary/i.test(r)?'warn':'ok';}
+function dbIsOpen(m){return!!m.openProblem||dbStatus(m)==='warn';}
+function dbAge(d){const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return'';const days=Math.floor((Date.now()-new Date(+m[1],+m[2]-1,+m[3]).getTime())/864e5);
+return days<=0?'today':days===1?'yesterday':days<14?days+' days':days<60?Math.floor(days/7)+' weeks':Math.floor(days/30)+' months';}
+function dbProblems(){const d0=dbData||{machines:[]};
+return(d0.machines||[]).filter(m=>dbInF(m.site,m.line)&&dbIsOpen(m)).map(m=>{const p=m.openProblem;
+return{m:m,what:p?p.title:(m.lastResult||'Needs more work'),date:p?p.date:(m.lastResultDate||''),urgent:!!(p&&p.severity==='urgent'),kind:p?'Problem logged':'Last report'};})
+.sort((a,b)=>(b.urgent-a.urgent)||String(b.date).localeCompare(String(a.date)));}
+function dbProblemsText(list){const fl=dbFLabel()||'All sites';const by={};list.forEach(x=>{const k=(x.m.site||'No site')+(x.m.line?' · '+x.m.line:'');(by[k]=by[k]||[]).push(x);});
+return'Open problems – '+fl+' ('+dbDate(new Date().toISOString().slice(0,10))+')\n'+Object.keys(by).sort().map(k=>'\n'+k+'\n'+by[k].map(x=>'• '+dbMName(x.m)+' – '+x.what+(x.urgent?' (URGENT)':'')+(x.date?' – '+dbAge(x.date):'')).join('\n')).join('\n');}
+function dbPaintProblems(){const el=dbRoot();el.dataset.scr='problems';const list=dbProblems();
+const wk=x=>{const m=String(x.date||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m&&(Date.now()-new Date(+m[1],+m[2]-1,+m[3]).getTime())<7*864e5;};
+const by={};list.forEach(x=>{const k=x.m.site||'No site';(by[k]=by[k]||[]).push(x);});const sites=Object.keys(by).sort();
+const nNew=list.filter(wk).length;
+el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="back">‹ ${esc(dbFLabel()||'All assets')}</button><b>Open problems</b><button type="button" class="ihelp" data-help="d:problems" aria-label="What is this?">i</button></div>
+      <div class="dbhead"><h1>${list.length} open</h1><div class="dbsubh">${esc(dbFLabel()||'Every site')}${nNew?' · '+nNew+' new this week':''}</div></div>
+      ${list.length?`<button type="button" class="dbbtn primary" data-db="pshare">📤 Share this list</button>`:''}
+      ${list.length?sites.map(s=>`<div class="dbline"><h3>${esc(s)} <span>${by[s].length}</span></h3>${by[s].map(x=>`<button type="button" class="dbprob ${x.urgent?'urgent':''}" data-db="open" data-id="${esc(x.m.id)}">
+        <span class="dbpt"><b>${esc(dbMName(x.m))}</b><small>${esc([x.m.line,x.m.area].filter(Boolean).join(' · '))}</small></span>
+        <span class="dbpw">${x.urgent?'<span class="dbpill bad">Urgent</span> ':''}${wk(x)?'<span class="dbpill new">New this week</span> ':''}${esc(x.what)}</span>
+        <span class="dbpa">${esc(x.kind)}${x.date?' · '+esc(dbDate(x.date))+' ('+esc(dbAge(x.date))+')':''}</span></button>`).join('')}</div>`).join('')
+      :`<p class="dbempty">Nothing open${dbFLabel()?' for '+esc(dbFLabel()):''}. 👍</p>`}`;}
 function dbMachCard(m){const pend=dbQueue.filter(x=>x.machineId===m.id).length;const st=dbStatus(m);
 const tag=m.tags&&m.name&&m.name.indexOf(String(m.tags).split(',')[0])<0?String(m.tags).split(',')[0].trim():'';
 const logN=(m.nLog||0)-(m.nJobs||0);
@@ -1101,8 +1156,8 @@ const el=dbRoot();const d0=dbData||{machines:[],parts:[],tips:[]};
 const d={machines:(d0.machines||[]).filter(m=>dbInF(m.site,m.line)),parts:(d0.parts||[]).filter(p=>dbInF(p.site,'')),tips:(d0.tips||[]).filter(t=>{const m=t.machineId&&(d0.machines||[]).find(x=>x.id===t.machineId);const s=t.site||(m&&m.site)||'';return s?dbInF(s,''):!dbF.site&&!dbF.client;})};
 if(dbF.line){const ids={};d.machines.forEach(m=>ids[m.id]=1);d.tips=d.tips.filter(t=>!t.machineId||ids[t.machineId]);}
 const q=dbQ.trim();
-const mach=(d.machines||[]).filter(m=>dbMatch(m,q)&&(!dbOnlyOpen||m.openProblem));
-const openN=(d.machines||[]).filter(m=>m.openProblem).length;
+const mach=(d.machines||[]).filter(m=>dbMatch(m,q)&&(!dbOnlyOpen||dbIsOpen(m)));
+const openN=(d.machines||[]).filter(dbIsOpen).length;
 const byLine={};mach.forEach(m=>{const k=(dbF.site?'':(m.site||'No site')+' · ')+(m.line||'No line given');(byLine[k]=byLine[k]||[]).push(m);});
 const lines=Object.keys(byLine).sort((a,b)=>/No line given$/.test(a)&&!/No line given$/.test(b)?1:/No line given$/.test(b)&&!/No line given$/.test(a)?-1:a.localeCompare(b,undefined,{numeric:true}));
 lines.forEach(l=>byLine[l].sort((a,b)=>String(a.area||'~').localeCompare(String(b.area||'~'))||dbMName(a).localeCompare(dbMName(b),undefined,{numeric:true})));
@@ -1115,9 +1170,9 @@ const fl=dbFLabel();
 if(!dbRoot().querySelector('#dbSearch')||dbRoot().dataset.scr!=='home'||!dbPaintHome.typing){
 dbRoot().dataset.scr='home';
 dbRoot().innerHTML=`
-      <div class="dbhead"><div class="co">Mayday Maintenance · Asset database</div><h1>${esc(dbF.site||dbF.client||'All assets')}</h1><div class="dbsubh">${esc(dbF.site?[dbClientOf(dbF.site),dbF.line].filter(Boolean).join(' · '):dbF.line?dbF.line:(dbF.client?'All '+dbF.client+' sites':'Every site'))}</div></div>
+      <div class="dbhead"><div class="co">Mayday Maintenance · Asset database <button type="button" class="ihelp" data-help="d:home" aria-label="What is this?">i</button></div><h1>${esc(dbF.site||dbF.client||'All assets')}</h1><div class="dbsubh">${esc(dbF.site?[dbClientOf(dbF.site),dbF.line].filter(Boolean).join(' · '):dbF.line?dbF.line:(dbF.client?'All '+dbF.client+' sites':'Every site'))}</div></div>
       <div id="dbQueueBar" class="dbqueue" hidden></div>
-      <div class="dbfrow"><button type="button" class="dbfbtn ${fl?'on':''}" data-db="fopen">⚙︎ ${fl?'Filter: '+esc(fl):'Set filter'}</button>${fl?'<button type="button" class="dbfx" data-db="fclear" aria-label="Clear filter">✕</button>':''}</div>
+      <div class="dbfrow"><button type="button" class="dbfbtn ${fl?'on':''}" data-db="fopen">⚙︎ ${fl?'Filter: '+esc(fl):'Set filter'}</button>${fl?'<button type="button" class="dbfx" data-db="fclear" aria-label="Clear filter">✕</button>':''}<button type="button" class="ihelp" data-help="d:filter" aria-label="What is this?">i</button></div>
       ${dbFOpen?dbFilterPanel(d0):''}
       <div class="dbsearch"><input type="search" id="dbSearch" placeholder="Search assets, M-numbers, part numbers…" value="${esc(dbQ)}" autocomplete="off" autocorrect="off" enterkeyhint="search"></div>
       <div id="dbHomeList"></div>
@@ -1143,7 +1198,7 @@ list=tips.length?`<div class="dbcard">${tips.map(t=>`<div class="dbrow"><b>${esc
 $('dbHomeList').innerHTML=`
       <div class="dbstats">
         <button type="button" data-db="list" data-k="machines" class="${dbList==='machines'&&!dbOnlyOpen?'on':''}"><b>${(d.machines||[]).length}</b><span>Assets</span></button>
-        <button type="button" data-db="openonly" class="${openN?'hot':''} ${dbOnlyOpen?'on':''}"><b>${openN}</b><span>Open problems</span></button>
+        <button type="button" data-db="problems" class="${openN?'hot':''}"><b>${openN}</b><span>Open problems</span></button>
         <button type="button" data-db="list" data-k="parts" class="${dbList==='parts'?'on':''}"><b>${(d.parts||[]).length}</b><span>Parts</span></button>
         <button type="button" data-db="list" data-k="tips" class="${dbList==='tips'?'on':''}"><b>${tips.length}</b><span>Tips</span></button></div>
       <div class="dbtabs" hidden>${[['machines','Assets',(d.machines||[]).length],['parts','Parts',(d.parts||[]).length],['tips','Tips',tips.length]].map(t=>`<button type="button" data-db="list" data-k="${t[0]}" class="${dbList===t[0]?'on':''}">${t[1]} <span>${t[2]}</span></button>`).join('')}</div>
@@ -1232,11 +1287,11 @@ el.innerHTML=`${back}
           <div class="dbfacts">${[['M-number',m.tags],['Equipment no.',m.equipNo],['Line',m.line],['Area',m.area],['Functional location',m.funcLoc],['Also called',m.aliases&&String(m.aliases).split(/\s*\|\s*/).slice(0,3).join(', ')]].filter(x=>x[1]).map(x=>`<div><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join('')}</div>
         </div></div>
       ${msg?`<p class="dbnote">${esc(msg)}</p>`:''}
-      <button type="button" class="dbbtn primary" data-db="add">＋ Add to log</button>
+      <div class="dbfrow"><button type="button" class="dbbtn primary" data-db="add">＋ Add to log</button><button type="button" class="ihelp" data-help="d:log" aria-label="What is this?">i</button></div>
       <div class="dbpair"><button type="button" class="dbbtn ghost" data-db="startrep">📝 New report</button><button type="button" class="dbbtn ghost" data-db="edit">✎ Edit details</button></div>
       ${open?`<div class="dbalert ${open.severity==='urgent'?'bad':''}"><b>⚠️ Open problem${open.severity&&DB_SEV[open.severity]?' · '+DB_SEV[open.severity][0]:''}</b><span>${esc(open.title||open.text)}</span><small>${esc([open.by,dbDate(open.date)].filter(Boolean).join(' · '))}</small></div>`:''}
       ${tips.length?`<div class="dbwarn"><b>💡 Watch-outs &amp; tips (${tips.length})</b>${tips.slice(0,6).map(t=>`<p>${esc(t.text)}<small>${esc([t.by,dbDate(t.date)].filter(Boolean).join(' · '))}</small></p>`).join('')}</div>`:''}
-      <div class="dbtabs">${[['log','Log'],['details','Details'],['jobs','Jobs'],['parts','Parts'],['files','Files']].map(t=>`<button type="button" data-db="tab" data-k="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div>
+      <div class="dbtabsrow"><div class="dbtabs">${[['log','Log'],['details','Details'],['jobs','Jobs'],['parts','Parts'],['files','Files']].map(t=>`<button type="button" data-db="tab" data-k="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div><button type="button" class="ihelp" data-help="d:tabs" aria-label="What is this?">i</button></div>
       ${body}`;
 dbPaintQueue();dbLoadImgs();}
 async function dbLoadImgs(){
@@ -1342,7 +1397,7 @@ const top=dbStack[dbStack.length-1];const m=dbMach(top[1])||{};const el=dbRoot()
 if(!dbForm){const det=Object.assign({},m.details||{});dbForm={ident:{},det:det,extra:[],photo:null,by:dbBy()};DB_IDENT.forEach(x=>dbForm.ident[x[0]]=String(m[x[0]]||''));}
 const F=dbForm;const keys=DB_DETAILS.concat(Object.keys(F.det).filter(k=>DB_DETAILS.indexOf(k)<0));
 el.dataset.scr='edit';
-el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="cancel">Cancel</button><b>Edit details</b></div>
+el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="cancel">Cancel</button><b>Edit details</b><button type="button" class="ihelp" data-help="d:edit" aria-label="What is this?">i</button></div>
       <div class="dbcard"><div class="dblbl">Main photo</div>
         <div class="dbshots">${F.photo?`<div class="dbshot"><img src="${F.photo}" alt=""><button type="button" class="dbx" data-db="rmmain" aria-label="Remove">×</button></div>`:''}
         <label class="dbshot add"><input type="file" accept="image/*" id="dbMainIn"><span>${F.photo?'↻':'＋'}<small>${F.photo?'Change':m.photo?'Replace':'Photo'}</small></span></label></div></div>
@@ -1431,6 +1486,11 @@ else if(a==='fdone'){dbFOpen=false;dbPaintHome();}
 else if(a==='nsite'){dbForm.site=b.dataset.v;dbForm.line='';dbPaintNewM();}
 else if(a==='list'){dbList=b.dataset.k;dbOnlyOpen=false;dbPaintHome();}
 else if(a==='openonly'){dbList='machines';dbOnlyOpen=!dbOnlyOpen;dbPaintHome();}
+else if(a==='problems'){dbGo(['problems']);}
+else if(a==='pshare'){const txt=dbProblemsText(dbProblems());
+if(navigator.share){navigator.share({title:'Open problems',text:txt}).catch(()=>{});}
+else if(navigator.clipboard){navigator.clipboard.writeText(txt).then(()=>toast('Copied – paste it into WhatsApp or an email'),()=>toast('Could not copy'));}
+else toast('Sharing is not available on this phone');}
 else if(a==='allassets'){dbOnlyOpen=false;dbPaintHome();}
 else if(a==='tidy'){b.disabled=true;b.textContent='Tidying the Google Sheet…';try{await gs('kbTidySheet');toast('Google Sheet tidied');}catch(x){toast(errMsg(x).replace(/^Error:\s*/,''));}finally{b.disabled=false;b.textContent='▦ Tidy the Google Sheet';}}
 else if(a==='open'){dbTab='log';dbFilter='all';dbOpenMachine(b.dataset.id);}
@@ -1753,6 +1813,7 @@ $('tabHome').hidden=home;renderOutbox();document.body.classList.toggle('offhome'
 document.body.classList.remove('hubmode');document.body.classList.toggle('editing',edit);
 if(m==='new'||edit)showStep(0,true);else document.body.classList.remove('athub');
 if(home)renderHome();if(peek)kbRenderPeek();renderHub();
+if((m==='new'||m==='edit')){dupAsked='';setTimeout(paintDup,50);}
 if((m==='new'||m==='edit')&&typeof hideHistNear==='function'){[form.asset].concat([...pform.querySelectorAll('.jasset,.jmotor')]).forEach(i=>{if(i&&!String(i.value||'').trim())hideHistNear(i);});}
 photoSlots();
 partsBody.querySelectorAll('tr').forEach(tr=>{tr.hidden=m==='view'&&![...tr.querySelectorAll('input')].some(i=>i.value.trim());});
@@ -1894,6 +1955,8 @@ if(!f.client&&!f.jobNo&&!f.workDone){showStep(1);toast('Fill in at least the cli
 if(!f.status){const sb=$('statusBox');reveal(sb);sb.classList.add('missing');sb.scrollIntoView({behavior:'smooth',block:'center'});
 toast('Pick a Job Status before submitting');return;}
 }
+{const dup=mode==='new'?sameDayDup():null;
+if(dup&&dupAsked!==dup.id){dupAsked=dup.id;if(!await ask(dup.reportNo+(dup.engineers?' ('+String(dup.engineers).split(',')[0]+')':'')+' is already a report on '+(f.machine||'this asset')+' today. Save this as another report anyway?','Save anyway','Go back'))return;}}
 if(!netOnline()){if(mode==='edit'){toast('This needs an internet connection to save changes to the server.');return;}
 const go=await ask('This needs an internet connection. Save to this phone and it will send automatically when you have signal?','Save to phone','Cancel');if(!go)return;}
 const editing=(mode==='edit'),idleLabel='Save to server';
@@ -2679,7 +2742,30 @@ applyAppConfig();
 const flush=()=>{if(mode==='edit'){if(editT||editDirty)editSave(true);return;}if(mode!=='new')return;if(kind==='ppm'){if(psaveT)psave(true);}else if(saveT)save(true);};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush();});
 window.addEventListener('pagehide',flush);
-function startData(){refresh();loadWorkers();loadOutbox().then(()=>{if(obItems.length)runOutbox();kbFlush();});checkAppVer();afterUnlocked();renderNetStatus();syncTimePh();}
+const HOWTO_KEY=sk('mayday-howto-v1');
+const HOWTO=[
+['📷','Scan the job ticket','The big red button at the top of a report reads the ticket and fills in the work order, asset, line and more. Quicker for you, and it builds the asset database.'],
+['✅','Follow the strip','Where · Work · Photos & parts · Safety · Finish. Each one ticks off as you fill it in. Tap one to jump straight there. Tap “Done” at the end of a section to fold it away.'],
+['ⓘ','Not sure what to put?','Tap the little ⓘ next to any box. It tells you what goes there, with real examples.'],
+['📶','No signal? No problem','Save anyway – it keeps the report on your phone and sends it by itself when you get signal. Nothing is lost.'],
+['🗂','The asset database','Every report adds to the history of that asset: jobs, parts, problems, tips. On a report, tap “View asset data” to see it, then “Back to report”.']
+];
+let howtoI=0;
+function showHowto(force){
+if(!force){try{if(localStorage.getItem(HOWTO_KEY))return;}catch(e){return;}if(window.__demo&&!/[?&]howto=1/.test(location.search))return;}
+let el=$('howto');
+if(!el){el=document.createElement('div');el.id='howto';el.className='howto no-print';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.appendChild(el);
+el.addEventListener('click',e=>{const b=e.target.closest('[data-ht]');if(!b)return;const a=b.dataset.ht;
+if(a==='skip'||(a==='next'&&howtoI>=HOWTO.length-1)){try{localStorage.setItem(HOWTO_KEY,'1');}catch(x){}el.classList.remove('show');return;}
+if(a==='next')howtoI++;else if(a==='prev')howtoI=Math.max(0,howtoI-1);else if(a==='dot')howtoI=+b.dataset.i;paintHowto();});}
+howtoI=0;paintHowto();el.classList.add('show');}
+function paintHowto(){const el=$('howto');const s=HOWTO[howtoI];const last=howtoI===HOWTO.length-1;
+el.innerHTML=`<div class="htcard"><div class="htcount">${howtoI+1} of ${HOWTO.length}</div><div class="hticon">${s[0]}</div><h2>${esc(s[1])}</h2><p>${esc(s[2])}</p>
+      <div class="htdots">${HOWTO.map((x,i)=>`<button type="button" data-ht="dot" data-i="${i}" class="${i===howtoI?'on':''}" aria-label="Page ${i+1}"></button>`).join('')}</div>
+      <div class="htbtns">${howtoI?'<button type="button" class="htprev" data-ht="prev">‹ Back</button>':'<button type="button" class="htprev" data-ht="skip">Skip</button>'}<button type="button" class="htnext" data-ht="next">${last?'Start using the app':'Next ›'}</button></div></div>`;}
+window.__maydayHowto=()=>showHowto(true);
+if($('showHowto'))$('showHowto').addEventListener('click',()=>showHowto(true));
+function startData(){setTimeout(()=>showHowto(false),600);refresh();loadWorkers();loadOutbox().then(()=>{if(obItems.length)runOutbox();kbFlush();});checkAppVer();afterUnlocked();renderNetStatus();syncTimePh();}
 function showVerBanner(){const b=$('verBanner');if(!b)return;b.hidden=false;b.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',window.MAYDAY_VER||Date.now());location.replace(u.href);};}
 window.__maydayShowVerBanner=showVerBanner;
 async function checkAppVer(){
