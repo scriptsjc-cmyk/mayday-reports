@@ -412,8 +412,8 @@ T(form.querySelector('section.photo-sec'),'pics');T($('videoSec'),'pics');T($('p
 T($('moreJobsWrap'),'xj');T(form.completedBy&&form.completedBy.closest('section'),'ov');
 T($('ppmVisit'),'site');T($('psafeSec'),'site');T($('ppmInsp'),'insp');T($('ppmNotes'),'insp');T(pform.querySelector('.scanhero'),'insp');T($('ppmFinish'),'ov');
 [[form,'job'],[pform,'ppm']].forEach(([fm,k])=>{const top=document.createElement('div');top.className='ttop no-print';top.id=k==='ppm'?'pTabTop':'tabTop';
-const fs0=fm.querySelector('fieldset');fs0.prepend(top);const hd=fs0.querySelector(':scope > header');if(hd)hd.dataset.tab='ov';
-const ov=document.createElement('div');ov.className='ovpanel no-print';ov.id=k==='ppm'?'pOvPanel':'ovPanel';ov.dataset.tab='ov';(hd||top).after(ov);});}
+const fs0=fm.querySelector('fieldset');fs0.before(top);const hd=fs0.querySelector(':scope > header');if(hd)hd.dataset.tab='ov';
+const ov=document.createElement('div');ov.className='ovpanel no-print';ov.id=k==='ppm'?'pOvPanel':'ovPanel';ov.dataset.tab='ov';top.after(ov);});}
 function tabFields(k){return k==='ppm'?collectP():collect();}
 function missWhere(k,id){const fm=k==='ppm'?pform:form;const m=String(id).match(/^j(\d)_(.+)$/);
 if(m){const el=fm.querySelector('[name="'+id+'"]');const p=el&&el.closest('[data-xpart]');return{j:+m[1],tab:p?p.dataset.xpart:'work'};}
@@ -433,14 +433,15 @@ function tabPics(j){const out=[];(state.photos||[]).forEach((p,i)=>{if(!isPic(p)
 function tabParts(f,j){let n=0;if(j===1){for(let i=0;f['pDesc'+i]!==undefined;i++)if(String(f['pDesc'+i]||f['pNo'+i]||'').trim())n++;}else{for(let i=0;f['j'+j+'_pd'+i]!==undefined;i++)if(String(f['j'+j+'_pd'+i]||f['j'+j+'_pn'+i]||'').trim())n++;}return n;}
 function tabRender(k){tabTag();const fm=k==='ppm'?pform:form;const top=$(k==='ppm'?'pTabTop':'tabTop'),ov=$(k==='ppm'?'pOvPanel':'ovPanel');
 const on=tabsOn()&&(mode==='new'||mode==='edit'||mode==='view');fm.classList.toggle('tabmode',on);
-if(!on){fm.querySelectorAll('.tabhide').forEach(el=>el.classList.remove('tabhide'));if(top)top.hidden=true;if(ov)ov.hidden=true;return false;}
+if(!on){document.body.classList.remove('tabsui');fm.querySelectorAll('.tabhide').forEach(el=>el.classList.remove('tabhide'));if(top)top.hidden=true;if(ov)ov.hidden=true;return false;}
 top.hidden=false;ov.hidden=false;const st=tabSt[k];const S=tabState(k);if(st.j>S.nJobs)st.j=1;
 const f=S.f,defs=TAB_DEF[k],idx=Math.max(0,defs.findIndex(d=>d[0]===st.tab));
 const tabMiss=t=>S.miss.some(x=>x.tab===t);const tabOk=t=>S.parts.filter(p=>p.tab===t).every(p=>p.ok);
 const C=2*Math.PI*21,off=C-C*S.done/Math.max(1,S.total),all=S.done===S.total;
 const title=k==='ppm'?([f.site,f.area].filter(Boolean).join(' · ')||'New PPM sheet'):([f.machine,f.site].filter(Boolean).join(' · ')||'New job report');
 const left=S.miss.length;
-top.innerHTML=`<div class="ttrow"><svg width="54" height="54" viewBox="0 0 48 48" role="img" aria-label="${S.done} of ${S.total} parts done"><circle cx="24" cy="24" r="21" fill="none" stroke="#2b3037" stroke-width="5"/><circle cx="24" cy="24" r="21" fill="none" stroke="${all?'#2fb35c':'#e23a52'}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 24 24)" class="ttring"/><text x="24" y="29" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">${S.done}/${S.total}</text></svg>
+document.body.classList.toggle('tabsui',true);
+top.innerHTML=`<div class="ttrow"><button type="button" class="tthome" data-tthome="1" aria-label="Home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg><span>Home</span></button><svg width="54" height="54" viewBox="0 0 48 48" role="img" aria-label="${S.done} of ${S.total} parts done"><circle cx="24" cy="24" r="21" fill="none" stroke="#2b3037" stroke-width="5"/><circle cx="24" cy="24" r="21" fill="none" stroke="${all?'#2fb35c':'#e23a52'}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 24 24)" class="ttring"/><text x="24" y="29" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">${S.done}/${S.total}</text></svg>
 <div class="tttxt"><span class="ttk">${mode==='view'?'Saved report':(mode==='edit'?'Editing':(k==='ppm'?'New PPM sheet':'New job report'))}</span><b>${esc(title)}</b><span>${mode==='view'?esc(f.reportNo||''):(left?left+' thing'+(left>1?'s':'')+' left':'Ready to save')}</span></div></div>
 <div class="ttabs" style="grid-template-columns:repeat(${defs.length},minmax(0,1fr))">${defs.map(([id,lab],i)=>{const sel=id===st.tab;const opt=id==='pics';const ok=id==='ov'||tabOk(id);const mis=tabMiss(id);
 const dot=id==='ov'?'':(mis?'<span class="tdot tmiss">!</span>':(opt?((tabPics(1).length||tabParts(f,1))?'<span class="tdot tok"></span>':'<span class="tdot topt"></span>'):(ok?'<span class="tdot tok"></span>':'')));
@@ -477,6 +478,7 @@ function tabGo(k,tab,j){const st=tabSt[k];st.tab=tab;if(j)st.j=j;if(typeof unfol
 const fm=k==='ppm'?pform:form;fm.querySelectorAll('[data-tab]:not(.tabhide),[data-xpart]:not(.tabhide)').forEach((el,i)=>{el.classList.remove('tabin');void el.offsetWidth;el.style.animationDelay=(i*50)+'ms';el.classList.add('tabin');});
 const top=$(k==='ppm'?'pTabTop':'tabTop');if(top){const y=top.getBoundingClientRect().top+window.scrollY-4;if(window.scrollY>y)window.scrollTo({top:y,behavior:reduceMotion()?'auto':'smooth'});}}
 document.addEventListener('click',e=>{if(!tabsOn())return;const fmx=e.target.closest('#form,#ppmForm');if(!fmx)return;const k=fmx===pform?'ppm':'job';
+if(e.target.closest('[data-tthome]')){e.preventDefault();$('tabHome').click();return;}
 const a=e.target.closest('[data-ovadd]');if(a){e.preventDefault();if($('addJobBtn'))$('addJobBtn').click();return;}
 const tj=e.target.closest('[data-tj]:not([data-tgo])');if(tj){e.preventDefault();tabGo(k,tabSt[k].tab,+tj.dataset.tj);return;}
 const g=e.target.closest('[data-tgo]');if(g){e.preventDefault();tabGo(k,g.dataset.tgo,g.dataset.tj?Math.max(1,+g.dataset.tj):tabSt[k].j);}});
@@ -2087,7 +2089,7 @@ if($('dbRetBtn'))$('dbRetBtn').hidden=!(peek&&dbFromReport);document.body.classL
 const admin=m==='admin',alock=m==='adminlock',adminish=admin||alock;
 if($('adminLock'))$('adminLock').hidden=!alock;if($('adminView'))$('adminView').hidden=!admin;if($('missBox')&&m!=='new'&&m!=='edit')hideMissing();
 $('listView').hidden=!list;$('homeView').hidden=!home;$('setView').hidden=!sett;if($('kbPeekView'))$('kbPeekView').hidden=!peek;form.hidden=list||home||sett||ppm||adminish||peek;pform.hidden=list||home||sett||adminish||!ppm||peek;document.querySelector('.bar').hidden=list||home||sett||adminish||peek;
-$('tabHome').hidden=home;renderOutbox();document.body.classList.toggle('offhome',!home);
+$('tabHome').hidden=home;renderOutbox();document.body.classList.toggle('offhome',!home);if(!(m==='new'||m==='edit'||m==='view'))document.body.classList.remove('tabsui');
 document.body.classList.remove('hubmode');document.body.classList.toggle('editing',edit);
 if(m==='new'||edit)showStep(0,true);else document.body.classList.remove('athub');
 if((m!==prevMode||kind!==prevKind)&&typeof tabSt!=='undefined'){tabSt[kind==='ppm'?'ppm':'job']={tab:'ov',j:1};}
