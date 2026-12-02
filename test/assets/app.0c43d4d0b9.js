@@ -1457,7 +1457,7 @@ dbRoot().innerHTML=`
       <div class="dbfrow"><button type="button" class="dbfbtn ${fl?'on':''}" data-db="fopen">⚙︎ ${fl?'Filter: '+esc(fl):'Set filter'}</button>${fl?'<button type="button" class="dbfx" data-db="fclear" aria-label="Clear filter">✕</button>':''}<button type="button" class="ihelp" data-help="d:filter" aria-label="What is this?">i</button></div>
       ${dbFOpen?dbFilterPanel(d0):''}
       <div class="dbsearch"><input type="search" id="dbSearch" placeholder="Search assets, M-numbers, part numbers…" value="${esc(dbQ)}" autocomplete="off" autocorrect="off" enterkeyhint="search"></div>
-      <div id="dbSugBar"></div>
+      ${adminTok()?'<div id="dbSugBar"></div>':''}
       <div id="dbHomeList"></div>
       <button type="button" class="dbbtn" data-db="newm">＋ Add an asset${dbF.site?' to '+esc(dbF.site):''}</button>
       <details class="dbmore"${dbMoreOpen?' open':''}><summary>More</summary>
@@ -1465,8 +1465,8 @@ dbRoot().innerHTML=`
         <p class="dbmuted" data-ai="aiDupes" style="--aid:block">The AI looks for the same asset saved under two names. You check each one and tap Join.</p>
         <button type="button" class="dbbtn ghost" data-db="problems">Open problems list${openN?' ('+openN+')':''}</button>
         <p class="dbmuted">Assets where the last report or a logged problem says something still needs doing.</p>
-        <button type="button" class="dbbtn ghost" data-db="nightnow">✨ Check new reports now</button>
-        <p class="dbmuted" id="dbNightTxt">Every night the app checks new job reports and PPM sheets and makes sure the database has every job and inspection. The AI's ideas wait under AI suggestions for you to accept.</p>
+        ${adminTok()?`<button type="button" class="dbbtn ghost" data-db="nightnow">✨ Check new reports now</button>
+        <p class="dbmuted" id="dbNightTxt">Every night the app checks new job reports and PPM sheets and makes sure the database has every job and inspection. The AI's ideas wait under AI review for you (admin only).</p>`:''}
         <button type="button" class="dbbtn ghost" data-db="fill">↻ Fill from existing reports</button>
         <p class="dbmuted">Reads every saved report again and adds anything missing. Safe to run more than once.</p>
         <button type="button" class="dbbtn ghost" data-db="tidy">▦ Tidy the Google Sheet</button>
@@ -1787,6 +1787,10 @@ else if(a==='aodesc'){const v=b.dataset.v||'';const mm=dbM&&dbM.machine;if(!mm)r
 b.disabled=true;try{await gs('kbSaveMachine',mm.id,{details:{Description:v}},dbBy()||'');mm.details=Object.assign({},mm.details||{},{Description:v});const lm=dbData&&(dbData.machines||[]).find(x=>x.id===mm.id);if(lm)lm.details=mm.details;toast('Description saved');dbPaintMachine();}catch(x){b.disabled=false;toast(errMsg(x).replace(/^Error:\s*/,''));}}
 else if(a==='aisug'){dbSug=null;dbGo(['aisug']);dbLoadSug();}
 else if(a==='sugyes'||a==='sugno'){dbSugAct(b.dataset.id,a==='sugyes');}
+else if(a==='sugdiff'){dbSugDiff(b.dataset.id);}
+else if(a==='sugtalk'){sugTalk[b.dataset.id]=1;dbPaintSug();const ta=document.querySelector('[data-talk="'+b.dataset.id+'"]');if(ta)ta.focus();}
+else if(a==='sugsend'){dbSugSend(b.dataset.id);}
+else if(a==='sugdo'){dbSugDo(b.dataset.id);}
 else if(a==='nightnow'){dbNightNow(b);}
 else if(a==='dupjoin'){const p=(dbDupes||[])[+b.dataset.i];if(p){dbStack=[['home'],['machine',p.a.id],['merge',p.a.id]];dbMergeTo=p.b.id;dbMergeQ='';dbForm={by:dbBy()};dbRender();window.scrollTo(0,0);}}
 else if(a==='dupnot'){const p=(dbDupes||[])[+b.dataset.i];if(p){dbDupNot(p);dbDupes.splice(+b.dataset.i,1);dbPaintDupes();}}
@@ -2802,32 +2806,52 @@ if(bar)bar.innerHTML=n?`<button type="button" class="dbsugbar" data-db="aisug"><
 const tx=$('dbNightTxt');const L=dbNight&&dbNight.last;
 if(tx&&L){const a=L.added||{};const bits=[a.Log?a.Log+' history':'',a.Machines?a.Machines+' asset'+(a.Machines>1?'s':''):'',a.PartsUsed?a.PartsUsed+' part'+(a.PartsUsed>1?'s':'')+' used':''].filter(Boolean);
 tx.textContent='Last check '+new Date(L.at).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'})+': '+L.checked+' report'+(L.checked===1?'':'s')+' checked'+(bits.length?', added '+bits.join(', '):', nothing missing')+(L.suggestions?', '+L.suggestions+' suggestion'+(L.suggestions>1?'s':''):'')+(L.left?' – '+L.left+' more tomorrow':'')+'.'+(dbNight.setUp?'':' (Not set to run every night yet.)');}}
-async function dbNightLoad(force){if(!HAS_GS||!netOnline())return;if(!force&&dbNight&&Date.now()-dbNightAt<120000){dbNightPaint();return;}
-try{dbNight=await gs('nightlyStatus');dbNightAt=Date.now();}catch(e){return;}dbNightPaint();}
+async function dbNightLoad(force){if(!HAS_GS||!netOnline()||!adminTok())return;if(!force&&dbNight&&Date.now()-dbNightAt<120000){dbNightPaint();return;}
+try{dbNight=await gs('nightlyStatus',adminTok());dbNightAt=Date.now();}catch(e){return;}dbNightPaint();}
 async function dbNightNow(b){if(!(await needNet({msg:'Checking reports needs signal'})))return;b.disabled=true;const was=b.textContent;b.textContent='Checking new reports…';
-try{const r=await gs('nightlyRunNow');if(r&&r.busy)toast('A check is already running – try again in a few minutes');else if(r&&r.off)toast('The nightly check is switched off in Admin');
+try{const r=await gs('nightlyRunNow',adminTok());if(r&&r.busy)toast('A check is already running – try again in a few minutes');else if(r&&r.off)toast('The nightly check is switched off in Admin');
 else{const a=(r&&r.added)||{};const add=(a.Log||0)+(a.Machines||0)+(a.PartsUsed||0);toast(r.checked?('Checked '+r.checked+' report'+(r.checked>1?'s':'')+(add?' – added '+add+' missing item'+(add>1?'s':''):' – nothing missing')+(r.suggestions?', '+r.suggestions+' suggestion'+(r.suggestions>1?'s':''):'')):'No new reports to check');}
 await dbNightLoad(true);}
 catch(e){toast(errMsg(e).replace(/^Error:\s*/,'')||'Could not check – try again');}finally{b.disabled=false;b.textContent=was;}}
-async function dbLoadSug(){dbSugErr='';try{dbSug=await gs('aiSuggestions',dbF.site||'');}catch(e){dbSug=[];dbSugErr=isNet(errMsg(e))?'No signal – try again.':errMsg(e).replace(/^Error:\s*/,'');}if(dbRoot().dataset.scr==='aisug')dbPaintSug();}
+async function dbLoadSug(){dbSugErr='';try{dbSug=await gs('aiSuggestions',dbF.site||'',adminTok());}catch(e){dbSug=[];const m=errMsg(e);dbSugErr=isNet(m)?'No signal – try again.':/ADMIN_ONLY/.test(m)?'AI review is for the admin only – open Admin settings and unlock first.':m.replace(/^Error:\s*/,'');}if(dbRoot().dataset.scr==='aisug')dbPaintSug();}
 const SUG_ICON={join:'🔗',part:'🔩',tip:'💡',check:'❓'};
 const CHK_EDIT=['M-number','Name','Line','Area','Description'];
+var sugTalk={};
+function sugChat(s){const open=sugTalk[s.id]||(s.chat&&s.chat.length);const pend=s.pending;
+return`<div class="sugtalk">${open?`<div class="chatlog">${(s.chat||[]).map(c=>`<div class="cb ${c.who==='ai'?'ai':'me'}"><small>${c.who==='ai'?'🤖 AI':'You'}</small>${esc(c.text)}</div>`).join('')}${s.thinking?'<div class="cb ai"><small>🤖 AI</small><span class="rspinner" aria-hidden="true"></span> Thinking…</div>':''}</div>
+${pend?`<button type="button" class="dbbtn primary sugdo" data-db="sugdo" data-id="${esc(s.id)}">✔ ${esc(pend.label||'Do it')}</button>`:''}
+<div class="chatin"><textarea rows="2" data-talk="${esc(s.id)}" placeholder="Tell the AI (or tap 🎤 on the keyboard and speak)…"></textarea><button type="button" class="dbbtn small2" data-db="sugsend" data-id="${esc(s.id)}">Send</button></div>`:`<button type="button" class="suglink" data-db="sugtalk" data-id="${esc(s.id)}">💬 Talk to the AI about this</button>`}</div>`;}
 function sugCheckCard(s){const c=s.check||{};const ed=CHK_EDIT.indexOf(c.field)>=0&&s.machineId;
 return`<div class="dbcard sugcard sugchk"><div class="sughead"><span class="sugico">❓</span><b>Check this${c.field&&c.field!=='Other'?' · '+esc(c.field):''}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div>
 <p class="chknow">${esc(s.text)}</p>${c.why?`<div class="chkwhy"><b>Why the AI isn’t sure</b><span>${esc(c.why)}</span></div>`:''}${c.how?`<div class="chkhow"><b>How to fix it</b><span>${esc(c.how)}</span></div>`:''}
 ${ed?`<label class="chkfix"><span>${esc(c.field)}${c.suggest?' – AI’s best guess, change it if wrong':''}</span><input type="text" data-chk="${esc(s.id)}" value="${esc(c.suggest||c.now||'')}" autocomplete="off"></label>`:''}
-<div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">${ed?'Leave it':'Ignore'}</button><button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${ed?'Save':'Done – sorted'}</button></div></div>`;}
+<div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">${ed?'Leave it':'Ignore'}</button><button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${ed?'Save':'Done – sorted'}</button></div>${sugChat(s)}</div>`;}
 function dbPaintSug(){const el=dbRoot();el.dataset.scr='aisug';
-el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="back">‹ ${esc(dbFLabel()||'All assets')}</button><b>AI suggestions</b></div>
-      <p class="dbhint">Found by the nightly check of new job reports and PPM sheets. Nothing here has been changed yet. <b>🔗 Saved twice?</b> = the same asset is in the database more than once – <b>Join</b> puts all its history on one and nothing is deleted. <b>❓ Check this</b> = the AI wasn’t sure – it says why and how to fix it; change the box if needed and tap <b>Save</b>. Others: <b>Accept</b> adds it to the database, <b>Ignore</b> drops it.</p>
+el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="back">‹ ${esc(dbFLabel()||'All assets')}</button><b>AI review</b></div>
+      <p class="dbhint">Admin only – the team never sees this. Nothing has been changed yet. Unsure or want to explain? Tap <b>💬 Talk to the AI</b> – it answers, remembers what you tell it, and only acts when you tap ✔.</p>
       ${dbSug==null?'<p class="dbempty"><span class="rspinner" aria-hidden="true"></span> Loading…</p>':dbSug.length?dbSug.map(s=>s.type==='check'?sugCheckCard(s):`<div class="dbcard sugcard"><div class="sughead"><span class="sugico">${SUG_ICON[s.type]||'✨'}</span><b>${esc(s.title)}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div>
-          <p>${esc(s.text)}</p><div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">Ignore</button><button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${s.type==='join'?'Join…':'Accept'}</button></div></div>`).join(''):`<p class="dbempty">${esc(dbSugErr||'Nothing to look at. 👍')}</p>`}`;}
+          <p>${esc(s.text)}</p><div class="dbpair">${s.type==='join'?`<button type="button" class="dbbtn ghost" data-db="sugdiff" data-id="${esc(s.id)}">Different assets</button>`:`<button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">Ignore</button>`}<button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${s.type==='join'?'Same – join…':'Accept'}</button></div>${sugChat(s)}</div>`).join(''):`<p class="dbempty">${esc(dbSugErr||'Nothing to look at. 👍')}</p>`}`;}
+function sugDone(id,msg){dbSug=(dbSug||[]).filter(x=>x.id!==id);if(dbNight)dbNight.open=Math.max(0,(dbNight.open||1)-1);toast(msg);try{dbLoadSite(true);}catch(e){}dbPaintSug();}
+async function dbSugDiff(id){if(!(await needNet({msg:'This needs signal'})))return;
+try{await gs('aiSuggestAct',id,'different',dbBy()||'','',adminTok(),'');sugDone(id,'Kept separate – the AI won’t ask about these two again');}catch(e){toast(errMsg(e).replace(/^Error:\s*/,''));}}
+async function dbSugSend(id){const s=(dbSug||[]).find(x=>x.id===id);const ta=document.querySelector('[data-talk="'+id+'"]');const msg=ta?ta.value.trim():'';if(!s||!msg){if(ta)ta.focus();return;}
+if(!(await needNet({msg:'Talking to the AI needs signal'})))return;
+s.chat=(s.chat||[]).concat([{who:'admin',text:msg}]);s.thinking=1;s.pending=null;dbPaintSug();
+try{const r=await gs('aiSugReply',id,msg,dbBy()||'',adminTok());s.chat=r.chat||s.chat;s.pending=r.pending||null;}
+catch(e){const m=errMsg(e);s.chat=s.chat.slice(0,-1);toast(/AI_OFF/.test(m)?'The AI check is switched off in Admin':m.replace(/^Error:\s*/,''));const t2=document.querySelector('[data-talk="'+id+'"]');}
+finally{s.thinking=0;dbPaintSug();if(!s.chat.length||s.chat[s.chat.length-1].who!=='ai'){const t3=document.querySelector('[data-talk="'+id+'"]');if(t3)t3.value=msg;}}}
+async function dbSugDo(id){const s=(dbSug||[]).find(x=>x.id===id);const p=s&&s.pending;if(!p)return;
+if(p.action==='accept'&&s.type==='join'&&!await ask('Join these two assets? All the history moves onto the one you keep. Nothing is deleted.','Join','Cancel'))return;
+if(!(await needNet({msg:'This needs signal'})))return;
+try{await gs('aiSuggestAct',id,p.action,dbBy()||'',p.value||'',adminTok(),p.note||'');
+sugDone(id,p.action==='different'?'Kept separate – the AI will remember why':p.action==='ignore'?'Dropped':s.type==='join'?'Joined':'Done');}
+catch(e){toast(errMsg(e).replace(/^Error:\s*/,''));}}
 async function dbSugAct(id,yes){const s=(dbSug||[]).find(x=>x.id===id);if(!s)return;
 if(yes&&s.type==='join'&&!await ask('Join these two assets? All the history moves onto the existing one. Nothing is deleted.','Join','Cancel'))return;
 if(!(await needNet({msg:'This needs signal'})))return;
 const inp=document.querySelector('[data-chk="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');const val=inp?inp.value.trim():'';
 if(yes&&s.type==='check'&&inp&&!val){toast('Type the right '+((s.check&&s.check.field)||'value')+' first');inp.focus();return;}
-try{await gs('aiSuggestAct',id,yes?'accept':'ignore',dbBy()||(form.completedBy&&form.completedBy.value)||'',val);dbSug=dbSug.filter(x=>x.id!==id);if(dbNight)dbNight.open=Math.max(0,(dbNight.open||1)-1);
+try{await gs('aiSuggestAct',id,yes?'accept':'ignore',dbBy()||(form.completedBy&&form.completedBy.value)||'',val,adminTok());dbSug=dbSug.filter(x=>x.id!==id);if(dbNight)dbNight.open=Math.max(0,(dbNight.open||1)-1);
 toast(yes?(s.type==='join'?'Joined':s.type==='check'?(inp?'Saved':'Ticked off'):'Added to the database'):(s.type==='check'?'Left as it is':'Ignored'));if(yes){try{dbLoadSite(true);}catch(e){}}dbPaintSug();}
 catch(e){toast(errMsg(e).replace(/^Error:\s*/,''));}}
 function dbPaintDupes(){const el=dbRoot();el.dataset.scr='dupes';
@@ -3113,7 +3137,7 @@ const snips=(c.lists.faultSnippets||[]).join('\n');
 const tStart=(c.lists.timeChips&&c.lists.timeChips.tStart||[]).join(', ');
 const tFinish=(c.lists.timeChips&&c.lists.timeChips.tFinish||[]).join(', ');
 const pdf=c.pdf||{},st=c.style||{};
-$('adminBody').innerHTML=`
+$('adminBody').innerHTML=`<button type="button" class="admairev" id="admAiRev"><span>🤖</span><span><b>AI review</b><small id="admAiN">Saved twice, same numbers and things the AI isn’t sure about – only you see this. You can talk to the AI on each one.</small></span><span class="go">›</span></button>
       <div class="adminsec"><h2>Features <span class="chev">▾</span></h2><div class="abody">${feats}</div></div>
       <div class="adminsec shut"><h2>Job form fields <span class="chev">▾</span></h2><div class="abody"><p class="shint">Rename a field, hide it, or mark it required. Hiding a box does not delete values already saved.</p>${fld('job',JOB_FLABELS)}</div></div>
       <div class="adminsec shut"><h2>PPM form fields <span class="chev">▾</span></h2><div class="abody">${fld('ppm',PPM_FLABELS)}</div></div>
@@ -3173,9 +3197,12 @@ c.pdf=Object.assign({},c.pdf,{headerText:$('apHead').value.trim(),accent:$('apAc
 c.style=Object.assign({},c.style,{accent:$('asAccent').value.trim(),density:$('asDens').value,theme:$('asTheme').value,fontSize:$('asFont').value});
 adminDraft=c;return c;
 }
+function admAiRevGo(){dbStack=[['home']];dbForm=null;setMode('kbpeek');dbSug=null;dbGo(['aisug']);dbLoadSug();}
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#admAiRev'))admAiRevGo();});
+async function admAiCount(){if(!HAS_GS||!netOnline()||!adminTok())return;try{const s=await gs('nightlyStatus',adminTok());const el=$('admAiN');if(el&&s&&s.open)el.textContent=[s.joins?s.joins+' saved twice / same number':'',s.checks?s.checks+' to check':'',(s.open-(s.joins||0)-(s.checks||0))>0?(s.open-(s.joins||0)-(s.checks||0))+' other ideas':''].filter(Boolean).join(' · ')+' – only you see this.';}catch(e){}}
 async function openAdminSettings(){
 adminDraft=JSON.parse(JSON.stringify(APP_CFG||defaultCfgClient()));
-renderAdmin();setMode('admin');
+renderAdmin();setMode('admin');admAiCount();
 }
 async function tryAdminCode(){
 if(!netOnline()){$('adminLockMsg').textContent='This needs an internet connection';return;}
@@ -3196,6 +3223,7 @@ if(adminTok()){await refreshConfig();openAdminSettings();return;}
 setMode('adminlock');
 }
 async function afterUnlocked(){await refreshConfig();enterAdminIfUrl();aiPaint();aiRefresh(true);}
+window.__maydayAdmin=t=>{if(window.__demo)setAdminTok(t);};
 window.__maydayRefreshAll=async()=>{await refreshConfig();await aiRefresh(true);aiPaint();};
 window.addEventListener('hashchange',()=>{if(PIN&&isAdminUrl())enterAdminIfUrl();});
 window.addEventListener('popstate',()=>{if(PIN&&isAdminUrl())enterAdminIfUrl();});
