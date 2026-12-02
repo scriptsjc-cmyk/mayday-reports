@@ -312,7 +312,9 @@ return`<div class="xjob" data-xj="${n}"><div class="xjhead"><b>Job ${n}</b><butt
 <div class="f full"><label>Asset</label><input type="text" name="${nm('machine')}" placeholder="e.g. De-oiler outfeed belt"></div>
 ${ta('requested','Work Requested')}${ta('workDone','Work Carried Out','tall')}${ta('cause','Root Cause / Issues Found')}</div></div>`;}
 function xjCount(){return $('moreJobs')?$('moreJobs').children.length:0;}
-function xjSync(){const n=xjCount();if($('addJobBtn'))$('addJobBtn').hidden=n+1>=XJ_MAX;if($('job1Tag'))$('job1Tag').hidden=!n;}
+function xjSync(){const n=xjCount();if($('addJobBtn'))$('addJobBtn').hidden=n+1>=XJ_MAX;if($('job1Tag'))$('job1Tag').hidden=!n;
+const pn=String((form.permit&&form.permit.value)||'').trim();if($('xjNote'))$('xjNote').textContent=(pn?'All jobs on this report go under permit '+pn+'.':'All jobs on this report go under the same permit.')+' Different permit? Start a separate job report.';}
+form.addEventListener('input',e=>{if(e.target.name==='permit')xjSync();});
 function xjRender(list){const box=$('moreJobs');if(!box)return;box.innerHTML=list.map((_,i)=>xjCard(i+2)).join('');
 list.forEach((o,i)=>XJ_KEYS.forEach(k=>{const el=form.querySelector('[name="j'+(i+2)+'_'+k+'"]');if(el)el.value=o[k]||'';}));
 if(typeof addAiBars==='function')addAiBars(box);xjSync();}
@@ -320,7 +322,7 @@ function xjValues(){return[...$('moreJobs').children].map(c=>{const o={};XJ_KEYS
 function xjBuild(fields){let last=0;for(let n=2;n<=XJ_MAX;n++)if(XJ_KEYS.some(k=>fields&&String(fields['j'+n+'_'+k]||'').trim()))last=n;
 const list=[];for(let n=2;n<=last;n++){const o={};XJ_KEYS.forEach(k=>o[k]=fields['j'+n+'_'+k]||'');list.push(o);}xjRender(list);}
 if($('addJobBtn'))$('addJobBtn').addEventListener('click',()=>{const n=xjCount();if(n+1>=XJ_MAX)return;const v=xjValues();v.push({});xjRender(v);
-const c=$('moreJobs').lastElementChild;if(c){c.scrollIntoView({behavior:'smooth',block:'start'});}save();toast('Job '+(n+2)+' added – fill in its job no., asset and work');});
+const c=$('moreJobs').lastElementChild;if(c){c.scrollIntoView({behavior:'smooth',block:'start'});}save();const pn=String(form.permit.value||'').trim();toast('Job '+(n+2)+' added'+(pn?' – under permit '+pn:'')+'. Different permit? Start a separate report.');});
 if($('moreJobs'))$('moreJobs').addEventListener('click',async e=>{const b=e.target.closest('.xjdel');if(!b)return;e.preventDefault();const c=b.closest('.xjob');const i=[...$('moreJobs').children].indexOf(c);
 const v=xjValues();if(XJ_KEYS.some(k=>String(v[i][k]||'').trim())&&!await ask('Remove job '+(i+2)+' and everything typed in it?','Remove','Keep it'))return;
 v.splice(i,1);xjRender(v);save();});
@@ -705,7 +707,7 @@ function extractPermitLink(text){const m=String(text||'').match(PERMIT_RE);retur
 function walkersSites(){const row=clients.find(c=>String(c[0]||'').toLowerCase()==='walkers');return(row&&row[1]||['Bursom','Leycroft','Coventry']).map(s=>String(s).toLowerCase());}
 function isWalkersForm(fm){if(!fm||!fm.client)return false;const c=fm.client.value.trim().toLowerCase(),s=fm.site.value.trim().toLowerCase();if(!c)return true;if(c==='walkers'||c.indexOf('walkers')===0)return true;return!!s&&walkersSites().indexOf(s)>=0;}
 function tidyPermitFields(f){if(!f)return f;if(typeof f.permitExtra==='string'){const s=f.permitExtra.trim();if(!s)delete f.permitExtra;else{try{f.permitExtra=JSON.parse(s);}catch(e){delete f.permitExtra;}}}if(f.permitExtra&&typeof f.permitExtra==='object'&&!Object.keys(f.permitExtra).length)delete f.permitExtra;if(!String(f.permitUrl||'').trim())delete f.permitUrl;else f.permitUrl=String(f.permitUrl).trim();return f;}
-function writePermitFields(fm,f){if(!fm||!fm.permitExtra)return;const ex=f&&f.permitExtra;fm.permitExtra.value=ex?(typeof ex==='string'?ex:JSON.stringify(ex)):'';if(fm.permitUrl)fm.permitUrl.value=(f&&f.permitUrl)||'';renderPermitDetails(fm);syncPermitScan(fm);}
+function writePermitFields(fm,f){if(!fm||!fm.permitExtra)return;setTimeout(()=>{if(typeof xjSync==='function')xjSync();if(typeof startPaint==='function'&&startOn)startPaint();},0);const ex=f&&f.permitExtra;fm.permitExtra.value=ex?(typeof ex==='string'?ex:JSON.stringify(ex)):'';if(fm.permitUrl)fm.permitUrl.value=(f&&f.permitUrl)||'';renderPermitDetails(fm);syncPermitScan(fm);}
 function syncPermitScan(fm){if(!fm)return;fm.classList.toggle('nowalkers',!isWalkersForm(fm));}
 function renderPermitDetails(fm){const box=fm.querySelector('.pdetails');if(!box)return;let ex=null;try{ex=fm.permitExtra&&fm.permitExtra.value?JSON.parse(fm.permitExtra.value):null;}catch(e){ex=null;}const url=(fm.permitUrl&&fm.permitUrl.value)||(ex&&ex.url)||'';if(!ex&&!url){box.hidden=true;box.querySelector('.pdetbody').innerHTML='';return;}
 const rows=[['Type',ex&&ex.permitType],['Valid from',ex&&ex.startsOn],['Valid to',ex&&ex.expiresOn],['Supervisor',ex&&ex.supervisor],['Job',ex&&ex.jobDetails],['Workers',ex&&ex.workers&&ex.workers.length&&ex.workers.join(', ')],['Isolations',ex&&ex.isolations&&ex.isolations.length&&ex.isolations.join(', ')],['Certificates',ex&&ex.hazards&&ex.hazards.length&&ex.hazards.join(', ')]]
@@ -718,7 +720,7 @@ const b=e.target.closest('[data-permit-scan]');if(!b)return;const fm=b.closest('
 let permitForm=null,permitStream=null,permitTimer=null,decodedPermitUrl='';
 const permitModal=$('permitModal');
 function stopPermitCam(){if(permitTimer){clearTimeout(permitTimer);permitTimer=null;}const v=$('permitCam');if(permitStream){permitStream.getTracks().forEach(tr=>tr.stop());permitStream=null;}if(v){v.srcObject=null;v.hidden=true;}$('permitStartCam').textContent='Use camera';}
-function closePermitModal(){stopPermitCam();permitModal.classList.remove('show');}
+function closePermitModal(){stopPermitCam();permitModal.classList.remove('show');if(typeof startOn!=='undefined'&&startOn&&mode==='new'&&kind==='job')setTimeout(showStart,60);}
 function showPermitPane(which){$('permitScanPane').hidden=which!=='scan';$('permitConfirmPane').hidden=which!=='confirm';$('permitTitle').textContent=which==='confirm'?'Confirm permit details':'Scan permit QR';$('permitMsg').textContent=which==='confirm'?'Check these details, then add them to the sheet.':'Point the camera at the Walkers e-PTW QR plaque, or paste the link.';}
 function openPermitScan(fm){if(fm&&fm.querySelector('fieldset')&&fm.querySelector('fieldset').disabled)return;permitForm=fm;decodedPermitUrl=(fm&&fm.permitUrl&&fm.permitUrl.value)||'';$('permitLink').value=decodedPermitUrl;$('permitMsg').textContent='Point the camera at the Walkers e-PTW QR plaque, or paste the link.';$('permitCamErr').hidden=true;$('permitCamErr').textContent='';showPermitPane('scan');permitModal.classList.add('show');}
 async function loadJsQR(){if(window.jsQR)return;await loadScript(OCR_BASE+'/jsQR.min.js');if(!window.jsQR)throw new Error('Could not load the QR scanner');}
@@ -962,7 +964,7 @@ fm.client.classList.toggle('chipfilled',!cType);fm.site.classList.toggle('chipfi
 if(sBox&&!cl&&!cType&&!sv)sBox.innerHTML='<span class="shint">Pick the client first</span>';
 if(typeof syncPermitScan==='function')syncPermitScan(fm);}
 document.addEventListener('click',e=>{const b=e.target.closest('.chips button');if(!b)return;const box=b.parentElement,fm=b.closest('form');
-if(fm.querySelector('fieldset').disabled)return;const inp=fm[box.dataset.for],v=b.dataset.v;
+if(!fm||fm.querySelector('fieldset').disabled)return;const inp=fm[box.dataset.for],v=b.dataset.v;
 if(b.dataset.other){inp.dataset.typing='1';inp.value='';if(box.dataset.for==='client'){fm.site.value='';fm.site.dataset.typing='1';}inp.dispatchEvent(new Event('input',{bubbles:true}));renderChips(fm);inp.classList.remove('chipfilled');scrollToEl(inp);return;}
 delete inp.dataset.typing;
 inp.value=(inp.value===v)?'':v;
@@ -1841,6 +1843,9 @@ const PDF_SECS_JOB=[['Job Information','Job information'],['Client','Client & lo
 const PDF_SECS_PPM=[['Needs Attention','Needs attention list']];
 const PDF_EDIT=[['requested','Work requested'],['workDone','Work carried out'],['cause','Root cause / issues found'],['further','Further work / recommendations']];
 let pdfO=null;
+function collectForPdf(){return mode==='view'&&viewData?(viewData.fields||{}):collect();}
+function pdfJobList(f){f=f||{};const out=[{n:1,label:[f.machine,f.jobNo].filter(Boolean).join(' · ')||'(first job)'}];
+for(let n=2;n<=4;n++){const has=['jobNo','line','area','asset','machine','requested','workDone','cause'].some(k=>String(f['j'+n+'_'+k]||'').trim());if(has)out.push({n:out.length+1,label:[f['j'+n+'_machine'],f['j'+n+'_jobNo']].filter(Boolean).join(' · ')||'(no asset yet)'});}return out;}
 function closePdfModal(){$('pdfModal').classList.remove('show');pdfO=null;}
 function pdfPhotoList(){if(kind==='ppm'){const out=[];pjobs.filter(jobHas).forEach((j,ji)=>(j.issues||[]).slice(0,MAXISS).forEach((iss,q)=>[0,1].forEach(p=>{const src=iss.photos&&iss.photos[p];if(isPic(src))out.push({i:ji*PER+q*2+p,src});})));return out;}
 return(state.photos||[]).map((p,i)=>isPic(p)?{i,src:p}:null).filter(Boolean);}
@@ -1851,28 +1856,31 @@ $('pdfBody').innerHTML=`<p class="pdfhint">The client gets the standard PDF unle
       <button type="button" class="pdfbig" data-pdf="custom">✎ Change before downloading<small>Leave bits out, pick photos, change the layout, add a note</small></button>`;
 $('pdfModal').classList.add('show');}
 function paintPdfOpts(){const f=kind==='ppm'?collectP():collect();
-if(!pdfO){pdfO={hide:[],photos:pdfPhotoList().map(p=>p.i),photoCols:'',photoSize:'',density:'',noteTitle:'Additional Information',note:'',fields:{}};PDF_EDIT.forEach(x=>pdfO.fields[x[0]]=f[x[0]]||'');}
-const secs=kind==='ppm'?PDF_SECS_PPM:PDF_SECS_JOB;const pics=pdfPhotoList();
+if(!pdfO){pdfO={hide:[],drop:[],photos:pdfPhotoList().map(p=>p.i),photoCols:'',photoSize:'',density:'',noteTitle:'Additional Information',note:'',fields:{}};PDF_EDIT.forEach(x=>pdfO.fields[x[0]]=f[x[0]]||'');}
+const pjl=kind==='ppm'?[]:pdfJobList(f);const multi=pjl.length>1;
+const secs=(kind==='ppm'?PDF_SECS_PPM:PDF_SECS_JOB).filter(s=>!(multi&&s[0]==='Job Details'));const pics=pdfPhotoList();
 $('pdfBody').innerHTML=`<button type="button" class="pdfback" data-pdf="back">‹ Back</button>
+      ${multi?`<div class="pdfsec"><b>Jobs on this PDF <small>untick a job to leave it out</small></b>${pjl.map(j=>`<label class="pdfchk pdfjob"><input type="checkbox" data-dropjob="${j.n}" ${pdfO.drop.indexOf(j.n)<0?'checked':''}><span><b>Job ${j.n}</b> ${esc(j.label)}</span></label>`).join('')}</div>`:''}
       <div class="pdfsec"><b>What goes in</b>${secs.map(s=>`<label class="pdfchk"><input type="checkbox" data-hide="${esc(s[0])}" ${pdfO.hide.indexOf(s[0])<0?'checked':''}><span>${esc(s[1])}</span></label>`).join('')}</div>
       ${pics.length?`<div class="pdfsec"><b>Photos <small>tap to leave one out</small></b><div class="pdfpics">${pics.map(p=>`<button type="button" class="pdfpic ${pdfO.photos.indexOf(p.i)>=0?'on':''}" data-pic="${p.i}"><img src="${p.src}" alt=""><span>${pdfO.photos.indexOf(p.i)>=0?'✓':'✕'}</span></button>`).join('')}</div></div>`:''}
       <div class="pdfsec"><b>Layout</b>
         <div class="pdfrow"><span>Photos per row</span><div class="pdfseg">${[['','Normal'],['1','1'],['2','2'],['3','3']].map(o=>`<button type="button" data-k="photoCols" data-v="${o[0]}" class="${pdfO.photoCols===o[0]?'on':''}">${o[1]}</button>`).join('')}</div></div>
         <div class="pdfrow"><span>Photo size</span><div class="pdfseg">${[['','Normal'],['small','Small'],['large','Large']].map(o=>`<button type="button" data-k="photoSize" data-v="${o[0]}" class="${pdfO.photoSize===o[0]?'on':''}">${o[1]}</button>`).join('')}</div></div>
         <div class="pdfrow"><span>Text</span><div class="pdfseg">${[['','Normal'],['compact','Compact']].map(o=>`<button type="button" data-k="density" data-v="${o[0]}" class="${pdfO.density===o[0]?'on':''}">${o[1]}</button>`).join('')}</div></div></div>
-      ${kind!=='ppm'?`<div class="pdfsec"><b>Change the wording <small>this PDF only</small></b>${PDF_EDIT.map(x=>`<label class="pdff"><span>${esc(x[1])}</span><textarea data-fld="${x[0]}" rows="3">${esc(pdfO.fields[x[0]]||'')}</textarea></label>`).join('')}</div>`:''}
+      ${kind!=='ppm'?`<div class="pdfsec"><b>Change the wording <small>this PDF only</small></b>${PDF_EDIT.map(x=>`<label class="pdff"><span>${multi&&x[0]!=='further'?'Job 1 – ':''}${esc(x[1])}</span><textarea data-fld="${x[0]}" rows="3">${esc(pdfO.fields[x[0]]||'')}</textarea></label>`).join('')}</div>`:''}
       <div class="pdfsec"><b>Add a note</b><label class="pdff"><span>Heading</span><input type="text" data-note="title" value="${esc(pdfO.noteTitle)}"></label><label class="pdff"><span>Note</span><textarea data-note="text" rows="3" placeholder="e.g. Quote for the new bearing to follow">${esc(pdfO.note)}</textarea></label></div>
       <button type="button" class="pdfbig primary" data-pdf="go">⬇️ Download with these changes</button>`;}
 async function pdfCustomGo(){if(!await needNet({msg:'Making a PDF needs an internet connection'}))return;const b=$('pdfBody').querySelector('[data-pdf="go"]');if(b){b.disabled=true;b.textContent='Making the PDF…';}
 const all=pdfPhotoList().map(p=>p.i);
-const opts={hide:pdfO.hide.slice(),photos:pdfO.photos.length===all.length?null:pdfO.photos.slice(),photoCols:pdfO.photoCols,photoSize:pdfO.photoSize,density:pdfO.density,note:{title:pdfO.noteTitle,text:pdfO.note},fields:kind==='ppm'?{}:pdfO.fields};
+if(pdfO.drop&&pdfO.drop.length){const n=pdfJobList(collectForPdf()).length;if(pdfO.drop.length>=n){toast('Keep at least one job on the PDF');if(b){b.disabled=false;b.textContent='⬇️ Download with these changes';}return;}}
+const opts={dropJobs:(pdfO.drop||[]).slice(),hide:pdfO.hide.slice(),photos:pdfO.photos.length===all.length?null:pdfO.photos.slice(),photoCols:pdfO.photoCols,photoSize:pdfO.photoSize,density:pdfO.density,note:{title:pdfO.noteTitle,text:pdfO.note},fields:kind==='ppm'?{}:pdfO.fields};
 if(!opts.photos)delete opts.photos;
 try{const res=mode==='view'?await gs('customPdf',viewing,null,opts):await gs('customPdf',null,pdfPayload(),opts);saveFile(res);closePdfModal();}
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');toast(/customPdf|Unknown request/.test(m)?'The Google side needs the new code for this – deploy the latest Code.gs':(isNet(m)?'No signal – try again when you have signal':m));if(b){b.disabled=false;b.textContent='⬇️ Download with these changes';}}}
 $('pdfBtn').addEventListener('click',()=>{if(mode==='view'&&!viewing)return;openPdfModal();});
 $('pdfClose').addEventListener('click',closePdfModal);
 $('pdfModal').addEventListener('click',e=>{if(e.target===$('pdfModal')){closePdfModal();return;}const b=e.target.closest('button');
-if(!b){const c=e.target.closest('input[data-hide]');if(c){const k=c.dataset.hide;pdfO.hide=pdfO.hide.filter(x=>x!==k);if(!c.checked)pdfO.hide.push(k);}return;}
+if(!b){const dj=e.target.closest('input[data-dropjob]');if(dj){const n=+dj.dataset.dropjob;pdfO.drop=pdfO.drop.filter(x=>x!==n);if(!dj.checked)pdfO.drop.push(n);return;}const c=e.target.closest('input[data-hide]');if(c){const k=c.dataset.hide;pdfO.hide=pdfO.hide.filter(x=>x!==k);if(!c.checked)pdfO.hide.push(k);}return;}
 if(b.dataset.pdf==='std')pdfStandard();else if(b.dataset.pdf==='custom')paintPdfOpts();else if(b.dataset.pdf==='back')openPdfModal();else if(b.dataset.pdf==='go')pdfCustomGo();
 else if(b.dataset.pic!==undefined){const i=+b.dataset.pic;pdfO.photos=pdfO.photos.indexOf(i)>=0?pdfO.photos.filter(x=>x!==i):pdfO.photos.concat(i);paintPdfOpts();}
 else if(b.dataset.k){pdfO[b.dataset.k]=b.dataset.v;paintPdfOpts();}});
@@ -1953,7 +1961,39 @@ viewData=r;
 $('viewText').textContent=((r.fields&&r.fields.reportNo)||'Report')+(r.emailedTo?' · emailed':'');
 showOpenSkel(false);learnSuggest(r.fields||{});if(pending)await loadReportPhotos(id);
 }catch(e){$('viewText').textContent='Could not load report';showOpenSkel(false);}}
-$('tabNew').addEventListener('click',async()=>{if(!(mode==='new'&&kind==='job')&&jobDraftHas())await parkStored('job');openWorking('job');});
+$('tabNew').addEventListener('click',async()=>{if(!(mode==='new'&&kind==='job')&&jobDraftHas())await parkStored('job');openWorking('job');maybeStart();});
+let startOn=false;
+function maybeStart(){if(window.__demo&&!/[?&]start=1/.test(location.search))return;
+if(mode!=='new'||kind!=='job')return;const v=n=>String((form[n]&&form[n].value)||'').trim();if(v('client')||v('site')||v('permit'))return;showStart();}
+function startPaint(){const cv=form.client.value.trim(),sv=form.site.value.trim();const cl=clients.find(c=>c[0].toLowerCase()===cv.toLowerCase());
+const cOther=!!cv&&!cl||$('stClientOther').dataset.open==='1';
+$('stClient').innerHTML=clients.map(c=>`<button type="button" data-stc="${esc(c[0])}" class="${cl&&c[0]===cl[0]?'on':''}">${esc(c[0])}</button>`).join('')+`<button type="button" class="other${cOther?' on':''}" data-stc="">Other…</button>`;
+$('stClientOther').hidden=!cOther;if(cOther&&document.activeElement!==$('stClientOther'))$('stClientOther').value=cl?'':cv;
+const sites=cl?cl[1]:[];const sm=sites.find(x=>x.toLowerCase()===sv.toLowerCase());const sOther=(!!sv&&!sm)||$('stSiteOther').dataset.open==='1'||(cOther&&!!cv);
+$('stSite').innerHTML=!cv?'<span class="shint">Pick the client first</span>':sites.map(x=>`<button type="button" data-sts="${esc(x)}" class="${sm===x?'on':''}">${esc(x)}</button>`).join('')+`<button type="button" class="other${sOther?' on':''}" data-sts="">Other…</button>`;
+$('stSiteOther').hidden=!sOther;if(sOther&&document.activeElement!==$('stSiteOther'))$('stSiteOther').value=sm?'':sv;
+$('stScan').hidden=!isWalkersForm(form);
+if(document.activeElement!==$('stPermit'))$('stPermit').value=form.permit.value;if(document.activeElement!==$('stWriter'))$('stWriter').value=form.permitWriter.value;
+let ex=null;try{ex=form.permitExtra.value?JSON.parse(form.permitExtra.value):null;}catch(e){}
+const certs=((ex&&ex.hazards)||[]).filter(h=>!/authority to work|permit to work/i.test(h));
+const rows=[['Type',ex&&ex.permitType],['Valid',ex&&(ex.startsOn||ex.expiresOn)&&((ex.startsOn||'?')+' – '+(ex.expiresOn||'?'))],['Job',ex&&ex.jobDetails],['Certificates',certs.join(', ')]].filter(r=>r[1]);
+$('stInfo').hidden=!rows.length;$('stInfo').innerHTML=rows.map(r=>`<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')+(certs.length?'<small>Ticked in Safety for you</small>':'');
+$('stGo').textContent=cv&&sv?'Start report':'Start report';}
+function showStart(){startOn=true;startPaint();$('startModal').classList.add('show');}
+function endStart(){startOn=false;$('startModal').classList.remove('show');renderChips(form);syncPermitScan(form);xjSync();save(true);}
+function stSet(n,v){form[n].value=v;if(n==='client'||n==='site')delete form[n].dataset.typing;form[n].dispatchEvent(new Event('input',{bubbles:true}));}
+$('startModal').addEventListener('click',e=>{if(e.target===$('startModal'))return;const b=e.target.closest('button');if(!b)return;
+if(b.dataset.stc!==undefined){const v=b.dataset.stc;$('stSiteOther').dataset.open='';if(!v){$('stClientOther').dataset.open='1';stSet('client','');stSet('site','');startPaint();$('stClientOther').focus();return;}
+$('stClientOther').dataset.open='';const same=form.client.value===v;stSet('client',same?'':v);const cl=clients.find(c=>c[0]===v);if(!same&&form.site.value&&!(cl&&cl[1].includes(form.site.value)))stSet('site','');
+if(!same&&cl&&cl[1].length===1)stSet('site',cl[1][0]);startPaint();return;}
+if(b.dataset.sts!==undefined){const v=b.dataset.sts;if(!v){$('stSiteOther').dataset.open='1';stSet('site','');startPaint();$('stSiteOther').focus();return;}$('stSiteOther').dataset.open='';stSet('site',form.site.value===v?'':v);startPaint();return;}
+if(b.id==='stScan'){$('startModal').classList.remove('show');openPermitScan(form);return;}
+if(b.id==='stGo'||b.id==='stSkip')endStart();});
+$('stClientOther').addEventListener('input',e=>{form.client.dataset.typing='1';form.client.value=e.target.value;startPaint();});
+$('stSiteOther').addEventListener('input',e=>{form.site.dataset.typing='1';form.site.value=e.target.value;});
+$('stPermit').addEventListener('input',e=>{form.permit.value=e.target.value;});
+$('stWriter').addEventListener('input',e=>{form.permitWriter.value=e.target.value;});
+if(window.__demo)window.__maydayShowStart=showStart;
 $('tabPpm').addEventListener('click',async()=>{if(!(mode==='new'&&kind==='ppm')&&ppmDraftHas())await parkStored('ppm');openWorking('ppm');});
 $('tabList').addEventListener('click',()=>{setMode('list');refresh();});
 $('vBack').addEventListener('click',async()=>{if(mode==='edit'){if(editSnap&&editSnap.id===viewing&&!await ask('Throw away your changes to '+editSnap.no+'?','Throw away','Keep editing'))return;editDrop();openReport(viewing);return;}viewing=null;setMode('list');renderList();});
