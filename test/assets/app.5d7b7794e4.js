@@ -101,6 +101,7 @@ function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;',
 const reduceMotion=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function scrollToEl(el,block){if(!el||!el.scrollIntoView)return;const fs=el.closest&&el.closest('section.folded');if(fs)unfoldSec(fs);el.scrollIntoView({behavior:reduceMotion()?'auto':'smooth',block:block||'center'});}
 const isPic=p=>!!p&&!String(p).startsWith('pending:');
+const safeSrc=u=>{u=String(u||'');return/^(data:image\/|blob:|https:\/\/|\.?\/|[\w-]+\.(png|jpe?g|webp|svg)$)/i.test(u)?esc(u):'';};
 const isPend=p=>String(p||'').startsWith('pending:');
 function showOpenSkel(on,msg){const s=$('openSkel');if(!s)return;if(msg){const m=s.querySelector('.sk-msg');if(m)m.textContent=msg;}s.hidden=!on;}
 function addPartRow(){const i=partsBody.children.length;const tr=document.createElement('tr');
@@ -373,7 +374,7 @@ const list=[];for(let n=2;n<=last;n++){const o={};Object.keys(fields).forEach(k=
 function pjOf(i){const el=form['pj'+i];const v=el?+el.value||1:1;return v;}
 function xjThumbs(){const multi=xjCount()>0;
 document.querySelectorAll('.xjphotos').forEach(box=>{const n=+box.dataset.xjph;const items=[];(state.photos||[]).forEach((src,i)=>{if(isPic(src)&&pjOf(i)===n)items.push(i);});
-box.innerHTML=items.map(i=>`<div class="xjph"><img src="${state.photos[i]}" alt=""><button type="button" class="xjphrm" data-xjrm="${i}" aria-label="Remove photo">×</button><input type="text" data-capfor="${i}" value="${esc((form['cap'+i]||{}).value||'')}" placeholder="Describe photo…"></div>`).join('')||'<p class="xjnone">No photos for this job yet.</p>';});
+box.innerHTML=items.map(i=>`<div class="xjph"><img src="${safeSrc(state.photos[i])}" alt=""><button type="button" class="xjphrm" data-xjrm="${i}" aria-label="Remove photo">×</button><input type="text" data-capfor="${i}" value="${esc((form['cap'+i]||{}).value||'')}" placeholder="Describe photo…"></div>`).join('')||'<p class="xjnone">No photos for this job yet.</p>';});
 const used=(state.photos||[]).filter(isPic).length;document.querySelectorAll('.xjaddph').forEach(b=>{b.disabled=used>=N;b.textContent=used>=N?'All '+N+' photo spaces are used':'📷 Add a photo for Job '+b.dataset.xjaddph;});
 document.body.classList.toggle('pjmulti',multi);}
 function xjAddPhoto(n){let i=-1;for(let k=0;k<N;k++){if(!state.photos[k]&&!xjPendPhoto[k]){i=k;break;}}
@@ -462,10 +463,10 @@ h+=card('site',0,'Site &amp; permit',`<span class="ovchips">${[f.client,f.site].
 if(k==='job'){for(let j=1;j<=S.nJobs;j++){const g=key=>String((j===1?f[key]:f['j'+j+'_'+key])||'').trim();
 if(S.nJobs>1)h+=`<div class="ovjob">Job ${j}${g('machine')?' · '+esc(g('machine')):''}</div>`;
 const ts=g('tStart'),tf=g('tFinish');const mins=s=>Number(s.slice(0,2))*60+Number(s.slice(3,5));const pct=(ts&&tf)?Math.max(8,Math.min(100,((mins(tf)-mins(ts)+1440)%1440)/600*100)):0;
-h+=card('job',j,'The job',`<b class="ovbig">${esc(g('machine')||'Asset?')}</b><span class="ovsoft">${esc([g('line'),g('jobNo')].filter(Boolean).join(' · ')||'Line · WO')}</span><span class="ovtime"><span><i style="width:${pct}%"></i></span>${ts||tf?esc((ts||'?')+'–'+(tf||'?')):'times?'}</span>`,i++);
+h+=card('job',j,'The job',`<b class="ovbig">${esc(g('machine')||'No asset yet')}</b><span class="ovsoft">${esc([g('line'),g('jobNo')].filter(Boolean).join(' · ')||'Line and job no. not set')}</span><span class="ovtime"><span><i style="width:${pct}%"></i></span>${ts||tf?esc((ts||'?')+'–'+(tf||'?')):'No times'}</span>`,i++);
 const s=g('status');const SL={complete:['Complete','#1b7a3a','#fff'],temp:['Temporary fix','#b45309','#fff'],further:['More work needed','#c8102e','#fff']}[s]||['Status needed','#fff3dc','#7a4a00'];
 const wd=g('workDone');h+=card('work',j,'What you did',`<span class="ovtext">${esc(wd?(wd.length>70?wd.slice(0,68)+'…':wd):'Nothing written yet')}</span><span class="ovbadge" style="background:${SL[1]};color:${SL[2]}">${SL[0]}</span>`,i++);
-const pics=tabPics(j),np=tabParts(f,j);h+=card('pics',j,'Photos &amp; parts',`<span class="ovthumbs">${pics.slice(0,3).map(p=>`<img src="${p}" alt="">`).join('')}${pics.length<3?'<span class="ovadd">+</span>':''}</span><span class="ovsoft">${pics.length} photo${pics.length===1?'':'s'} · ${np} part${np===1?'':'s'}</span>`,i++,'ovopt');}}
+const pics=tabPics(j),np=tabParts(f,j);h+=card('pics',j,'Photos &amp; parts',`<span class="ovthumbs">${pics.slice(0,3).map(p=>`<img src="${safeSrc(p)}" alt="">`).join('')}${pics.length<3?'<span class="ovadd">+</span>':''}</span><span class="ovsoft">${pics.length} photo${pics.length===1?'':'s'} · ${np} part${np===1?'':'s'}</span>`,i++,'ovopt');}}
 else{const list=(pjobs||[]).filter(jobHas);const iss=list.filter(isIssue).length;
 h+=card('insp',1,'Inspections',`<b class="ovbig">${list.length} inspection${list.length===1?'':'s'}</b><span class="ovsoft">${list.length?(iss?iss+' with issues':'All OK so far'):'Scan a ticket or add one'}</span><span class="ovlist">${list.slice(0,4).map(j=>`<span><i class="${isIssue(j)?'bad':''}"></i>${esc(String(j.asset||j.line||j.wo||'Inspection'))}</span>`).join('')}${list.length>4?`<span class="ovsoft">+${list.length-4} more</span>`:''}</span>`,i++,'ovwide');}
 h+='</div>';return h;}
@@ -533,13 +534,13 @@ const jobResult=j=>{if(j.result==='notdone')return'notdone';const iss=j.issues.f
 const nPh=j=>j.issues.reduce((t,x)=>t+(x.photos[0]?1:0)+(x.photos[1]?1:0),0);
 const idText=j=>[j.wo?(/^wo/i.test(j.wo)?j.wo:'WO '+j.wo):'',j.asset,j.motor].filter(Boolean).join(' · ')||'(no work order / asset)';
 function miniHtml(j,i){const iss=j.issues.filter(issHas),n=iss.length;
-const thumbs=mode==='view'?iss.map(x=>x.photos.map(p=>isPic(p)?`<img class="mthumb" src="${p}" alt="">`:isPend(p)?`<span class="mthumb ph-pending">…</span>`:'').join('')).join(''):'';
+const thumbs=mode==='view'?iss.map(x=>x.photos.map(p=>isPic(p)?`<img class="mthumb" src="${safeSrc(p)}" alt="">`:isPend(p)?`<span class="mthumb ph-pending">…</span>`:'').join('')).join(''):'';
 const res=jobResult(j),badge=res==='notdone'?'Not done':res==='issue'?(n>1?n+' issues':'Issue'):res==='fixed'?'Fixed':'OK';
 return`<div class="job mini ${res==='notdone'?'r-notdone':res==='issue'?'r-issue':'r-ok'}" data-k="${j.k}"><button type="button" class="jopen">
       <span class="jn">${i+1}</span><span class="jtxt"><b>${esc(idText(j))}</b>${j.task?`<small>${esc(j.task)}</small>`:''}${j.itype==='visual'?`<small class="jvis">👁 Visual only${j.ireason?' – '+esc(j.ireason):''}</small>`:''}${j.note?`<small>${res==='notdone'?'Not done – ':''}${esc(j.note)}</small>`:''}${iss.map((x,q)=>`<small class="jprob">${n>1?(q+1)+'. ':''}${esc(x.text||'(photo only)')}${x.status==='fixed'?' (fixed)':x.status==='temp'?' (temporary fix)':n?' (not fixed)':''}</small>`).join('')}</span>
-      <span class="jside"><span class="jbadge ${res==='notdone'?'notdone':res==='issue'?'issue':res==='fixed'?'ok':'ok'}">${badge}</span>${nPh(j)&&mode!=='view'?`<small>📷 ${nPh(j)}</small>`:''}${j.ticketPhoto?`<small>🎫 Ticket</small>`:''}${(j.parts||[]).filter(partHas).length?`<small>🔧 ${(j.parts||[]).filter(partHas).length} part${(j.parts||[]).filter(partHas).length>1?'s':''}</small>`:''}</span></button>${thumbs?`<div class="mthumbs">${thumbs}</div>`:''}${j.ticketPhoto&&mode==='view'?(isPic(j.ticketPhoto)?`<div class="mthumbs"><img class="mthumb" src="${j.ticketPhoto}" alt="Job ticket"></div>`:isPend(j.ticketPhoto)?`<div class="mthumbs"><span class="mthumb ph-pending">…</span></div>`:''):''}${mode==='view'&&(j.parts||[]).some(partHas)?`<table class="mparts"><thead><tr><th>Part</th><th>Part No.</th><th>Qty</th></tr></thead><tbody>${(j.parts||[]).filter(partHas).map(pr=>`<tr><td>${esc(pr.name)}</td><td>${esc(pr.partNo)}</td><td>${esc(pr.qty)}</td></tr>`).join('')}</tbody></table>`:''}</div>`;}
+      <span class="jside"><span class="jbadge ${res==='notdone'?'notdone':res==='issue'?'issue':res==='fixed'?'ok':'ok'}">${badge}</span>${nPh(j)&&mode!=='view'?`<small>📷 ${nPh(j)}</small>`:''}${j.ticketPhoto?`<small>🎫 Ticket</small>`:''}${(j.parts||[]).filter(partHas).length?`<small>🔧 ${(j.parts||[]).filter(partHas).length} part${(j.parts||[]).filter(partHas).length>1?'s':''}</small>`:''}</span></button>${thumbs?`<div class="mthumbs">${thumbs}</div>`:''}${j.ticketPhoto&&mode==='view'?(isPic(j.ticketPhoto)?`<div class="mthumbs"><img class="mthumb" src="${safeSrc(j.ticketPhoto)}" alt="Job ticket"></div>`:isPend(j.ticketPhoto)?`<div class="mthumbs"><span class="mthumb ph-pending">…</span></div>`:''):''}${mode==='view'&&(j.parts||[]).some(partHas)?`<table class="mparts"><thead><tr><th>Part</th><th>Part No.</th><th>Qty</th></tr></thead><tbody>${(j.parts||[]).filter(partHas).map(pr=>`<tr><td>${esc(pr.name)}</td><td>${esc(pr.partNo)}</td><td>${esc(pr.qty)}</td></tr>`).join('')}</tbody></table>`:''}</div>`;}
 function cardHtml(j,i){
-const ph=x=>[0,1].map(p=>`<div class="box${isPic(x.photos[p])?' has':''}${isPend(x.photos[p])?' pending':''}" data-p="${p}"${p===1&&!x.photos[0]&&!x.photos[1]?' hidden':''}><span class="hint"${isPic(x.photos[p])||isPend(x.photos[p])?' hidden':''}>${isPend(x.photos[p])?'Loading…':'+ Photo'}</span><img alt=""${isPic(x.photos[p])?` src="${x.photos[p]}"`:' hidden'}>
+const ph=x=>[0,1].map(p=>`<div class="box${isPic(x.photos[p])?' has':''}${isPend(x.photos[p])?' pending':''}" data-p="${p}"${p===1&&!x.photos[0]&&!x.photos[1]?' hidden':''}><span class="hint"${isPic(x.photos[p])||isPend(x.photos[p])?' hidden':''}>${isPend(x.photos[p])?'Loading…':'+ Photo'}</span><img alt=""${isPic(x.photos[p])?` src="${safeSrc(x.photos[p])}"`:' hidden'}>
       <input type="file" accept="image/*"><button type="button" class="rm" aria-label="Remove photo">×</button><button type="button" class="mkbtn no-print" data-kind="ppm">Mark up</button></div>`).join('');
 const many=j.issues.length>1;
 const res=jobResult(j);
@@ -554,7 +555,7 @@ const issuesHtml=res==='notdone'?'':j.issues.map((x,q)=>`<div class="jprobbox" d
         <div class="jph">${ph(x)}</div></div>`).join('');
 return`<div class="job open ${pick==='notdone'?'r-notdone':pick==='issue'?'r-issue':'r-ok'}" data-k="${j.k}"><div class="jhead"><b>Inspection ${i+1}</b>
       <button type="button" class="jcopy">Copy</button><button type="button" class="jdel">Remove</button></div>
-      ${j.ticketPhoto?`<div class="jticket">${isPic(j.ticketPhoto)?`<img src="${j.ticketPhoto}" alt="Job ticket">`:`<span class="ph-pending">Loading ticket…</span>`}<span>Scanned job ticket</span><button type="button" class="rmtix">Remove</button></div>`:''}
+      ${j.ticketPhoto?`<div class="jticket">${isPic(j.ticketPhoto)?`<img src="${safeSrc(j.ticketPhoto)}" alt="Job ticket">`:`<span class="ph-pending">Loading ticket…</span>`}<span>Scanned job ticket</span><button type="button" class="rmtix">Remove</button></div>`:''}
       <div class="jgrid"><input type="text" class="jwo" placeholder="Work order" value="${esc(j.wo)}" enterkeyhint="next" autocapitalize="characters"><input type="text" class="jasset" placeholder="Asset" value="${esc(j.asset)}" enterkeyhint="next" autocapitalize="characters"></div>
       ${showMotor?`<div class="assetrow"><input type="text" class="jmotor" placeholder="Motor / ID number" value="${esc(j.motor)}" enterkeyhint="next" autocapitalize="characters"><button type="button" class="ascan jscanasset no-print" title="Scan asset tag">📷</button></div>`:''}
       ${showTask?`<input type="text" class="jtask" placeholder="Task / Description" value="${esc(j.task)}" enterkeyhint="next">`:''}
@@ -857,7 +858,7 @@ files.slice(0,Math.max(0,room)).forEach(f=>scanPages.push({file:f,url:URL.create
 function scanPaint(){const s=scanTray();const n=scanPages.length;
 s.querySelector('.hsin').innerHTML=`<h3>📄 Job ticket – ${n} page${n===1?'':'s'}</h3>
       <p class="hsb">Most tickets are more than one page. Photograph <b>every page</b> (up to ${SCAN_MAX}) – the parts list, steps and notes on the later pages all go into the report and the asset database.</p>
-      <div class="scanpages">${scanPages.map((p,i)=>`<div class="scanpg"><img src="${p.url}" alt=""><span>${i+1}</span><button type="button" data-st="rm" data-i="${i}" aria-label="Remove page ${i+1}">×</button></div>`).join('')}</div>
+      <div class="scanpages">${scanPages.map((p,i)=>`<div class="scanpg"><img src="${safeSrc(p.url)}" alt=""><span>${i+1}</span><button type="button" data-st="rm" data-i="${i}" aria-label="Remove page ${i+1}">×</button></div>`).join('')}</div>
       <div class="aibtns"><button type="button" class="hsok ghost" data-st="cam" ${n>=SCAN_MAX?'disabled':''}>📷 Next page</button><button type="button" class="hsok ghost" data-st="lib" ${n>=SCAN_MAX?'disabled':''}>🖼 From photos</button></div>
       <div class="aibtns"><button type="button" class="hsok ghost" data-st="cancel">Cancel</button><button type="button" class="hsok" data-st="read">Read ${n} page${n===1?'':'s'}</button></div>`;}
 $('ticketFile').addEventListener('change',e=>{const fl=[...(e.target.files||[])];e.target.value='';if(fl.length)scanAdd(fl);});
@@ -1226,14 +1227,14 @@ else if(b.dataset.addsite!=null){addSite(+b.dataset.addsite,b.previousElementSib
 $('setSave').addEventListener('click',async()=>{if(!sDirty)return;
 if($('newName').value.trim())addName();if($('newClient').value.trim())addClient();
 if(!sWork.length){toast('Keep at least one name on the list');return;}
-const b=$('setSave');b.disabled=true;b.textContent='Saving…';const ap=$('setAdminPin').value.trim();
+const b=$('setSave');b.disabled=true;b.textContent='Saving…';const ap=$('setAdminPin').value.trim()||adminTok();
 try{const w=await gs('saveWorkers',sWork,ap);const cl=await gs('saveClients',sCli,ap);
 workers=w;clients=cl;try{localStorage.setItem(WKEY,JSON.stringify(w));localStorage.setItem(sk('mayday-clients'),JSON.stringify(cl));}catch(e){}
 applyExtras(collect());ppmExtras(collectP());renderChips(form);renderChips(pform);
 sWork=w.slice();sCli=cl.map(c=>[c[0],c[1].slice()]);renderSettings();setDirty(false);$('setAdminRow').hidden=true;
 toast('Saved – everyone gets the new lists next time they open the app');}
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');b.disabled=false;b.textContent='Save changes';
-if(/ADMIN_PIN_REQUIRED/.test(m)){$('setAdminRow').hidden=false;scrollToEl($('setAdminPin'));toast('Enter the manager PIN, then press Save');}
+if(/ADMIN_PIN_REQUIRED/.test(m)){$('setAdminRow').hidden=false;scrollToEl($('setAdminPin'));toast('Enter the admin password, then press Save');}
 else toast(isNet(m)?'No signal – could not save the lists. Try again when you have signal.':m);}});
 $('tabSet').addEventListener('click',openSettings);
 if($('tabKb')){
@@ -1307,7 +1308,9 @@ el.hidden=!n;if(!n)return;
 el.innerHTML=`<span>📱 ${n} ${n===1?'entry':'entries'} waiting to send${bad?` · <b>${bad} need${bad===1?'s':''} a look</b>`:''}</span><button type="button" data-db="flush">Send now</button>`;}
 function dbGo(scr){dbStack.push(scr);dbRender();window.scrollTo(0,0);}
 function dbBack(){dbStack.pop();if(!dbStack.length)dbStack=[['home']];dbRender();window.scrollTo(0,0);}
+var dbAnimKey='';
 function dbRender(){const top=dbStack[dbStack.length-1]||['home'];
+{const k=top.join('|');const r=dbRoot();if(r&&k!==dbAnimKey){dbAnimKey=k;r.classList.add('anim');clearTimeout(dbRender.t);dbRender.t=setTimeout(()=>r.classList.remove('anim'),700);}}
 if(top[0]==='home')dbPaintHome();else if(top[0]==='machine')dbPaintMachine();else if(top[0]==='add')dbPaintAdd();else if(top[0]==='edit')dbPaintEdit();else if(top[0]==='newm')dbPaintNewM();else if(top[0]==='merge')dbPaintMerge();else if(top[0]==='problems')dbPaintProblems();else if(top[0]==='dupes')dbPaintDupes();else if(top[0]==='aisug')dbPaintSug();dbPaintQueue();}
 async function kbRenderPeek(){
 if(!dbStack.length)dbStack=[['home']];
@@ -1383,7 +1386,7 @@ function aoTag(m){return String(m.tags||'').split(/[,|]/).map(x=>x.trim()).filte
 function dbMachCard(m){const pend=dbQueue.filter(x=>x.machineId===m.id).length;const tag=aoTag(m);const desc=aoDesc(m);
 return`<button type="button" class="dbm aocard" data-db="open" data-id="${esc(m.id)}">
       <span class="aothumb${m.photo?' has':''}">${m.photo?`<img alt="" data-fid="${esc(m.photo)}">`:AO_ICON[aoKind(m)]}</span>
-      <span class="aotxt"><b>${esc(dbMName(m))}</b>${tag&&dbMName(m).indexOf(tag)<0?`<span class="aotag">${esc(tag)}</span>`:''}<span class="aodesc">${esc(desc||(pend?'':'Tap to see everything on this asset'))}${pend?' <b>· '+pend+' waiting to send</b>':''}</span></span>
+      <span class="aotxt"><b>${esc(dbMName(m))}</b>${tag&&dbMName(m).indexOf(tag)<0?`<span class="aotag">${esc(tag)}</span>`:''}<span class="aodesc">${esc(desc||m.area||'')}${pend?' <b>· '+pend+' waiting to send</b>':''}</span></span>
       <span class="dbgo">›</span></button>`;}
 function aoDate(d){const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):null;}
 function aoDue(p){const f=Number(p.freqDays)||0;const last=aoDate(p.lastDone);if(!f||!last)return null;const next=new Date(last.getTime()+f*864e5);const t=new Date();t.setHours(0,0,0,0);
@@ -1461,8 +1464,8 @@ dbRoot().innerHTML=`
       <div id="dbHomeList"></div>
       <button type="button" class="dbbtn" data-db="newm">＋ Add an asset${dbF.site?' to '+esc(dbF.site):''}</button>
       <details class="dbmore"${dbMoreOpen?' open':''}><summary>More</summary>
-        <button type="button" class="dbbtn ghost" data-ai="aiDupes" style="--aid:flex" data-db="aidupes">✨ Find assets saved twice</button>
-        <p class="dbmuted" data-ai="aiDupes" style="--aid:block">The AI looks for the same asset saved under two names. You check each one and tap Join.</p>
+        ${adminTok()?`<button type="button" class="dbbtn ghost" data-ai="aiDupes" style="--aid:flex" data-db="aidupes">✨ Find assets saved twice</button>
+        <p class="dbmuted" data-ai="aiDupes" style="--aid:block">The AI looks for the same asset saved under two names. You check each one and tap Join.</p>`:''}
         <button type="button" class="dbbtn ghost" data-db="problems">Open problems list${openN?' ('+openN+')':''}</button>
         <p class="dbmuted">Assets where the last report or a logged problem says something still needs doing.</p>
         ${adminTok()?`<button type="button" class="dbbtn ghost" data-db="nightnow">✨ Check new reports now</button>
@@ -1538,7 +1541,7 @@ const det=m.details||{};
 const filt={all:()=>true,problem:e=>e.type==='problem'||(e.type==='report'&&/issue|further|no access|not done/i.test(e.severity||'')),reading:e=>e.type==='reading',part:e=>e.type==='part'||(e.parts||[]).length,photo:e=>(e.files||[]).length||e.nPhotos,report:e=>e.type==='report',note:e=>['note','tip','setting','detail'].indexOf(e.type)>=0};
 const shown=pend.concat(log).filter(filt[dbFilter]||filt.all);
 const files=[];log.forEach(e=>(e.files||[]).forEach(f=>files.push(Object.assign({},f,{date:e.date,title:e.title}))));
-const where=[dbClientOf(m.site),m.site,m.line,m.area].filter(Boolean).join(' · ');
+const where=[dbClientOf(m.site),m.site,m.line,m.area].filter(Boolean).filter((x,i,a)=>!a.some((y,j)=>j!==i&&String(y).toLowerCase().includes(String(x).toLowerCase())&&String(y).length>String(x).length)).join(' · ');
 const nums=[m.equipNo&&('Equip. '+m.equipNo),m.funcLoc&&('FL '+m.funcLoc)].filter(Boolean).join(' · ');
 const tab=dbTab;
 let body='';
@@ -1635,7 +1638,7 @@ el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="c
         <p class="dbhint">🎤 Tap the mic on your keyboard to talk instead of typing.</p>`:''}
       </div>
       <div class="dbcard"><div class="dblbl">Photos${F.type==='file'?' and files':''}</div>
-        <div class="dbshots">${F.photos.map((p,i)=>`<div class="dbshot"><img src="${p}" alt=""><button type="button" class="dbx" data-db="rmphoto" data-i="${i}" aria-label="Remove photo">×</button></div>`).join('')}
+        <div class="dbshots">${F.photos.map((p,i)=>`<div class="dbshot"><img src="${safeSrc(p)}" alt=""><button type="button" class="dbx" data-db="rmphoto" data-i="${i}" aria-label="Remove photo">×</button></div>`).join('')}
           ${F.photos.length<8?`<label class="dbshot add"><input type="file" accept="image/*" multiple id="dbPhotoIn"><span>＋<small>Photo</small></span></label>`:''}</div>
         ${F.files.map((f,i)=>`<div class="dbfilerow">📄 ${esc(f.name)} <small>${Math.round(f.size/1024)} KB</small><button type="button" class="dbx" data-db="rmfile" data-i="${i}" aria-label="Remove file">×</button></div>`).join('')}
         ${F.files.length<4?`<label class="dbbtn ghost small dbfilebtn"><input type="file" id="dbFileIn" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,application/pdf">📄 Add a PDF or document</label>`:''}
@@ -1684,7 +1687,7 @@ const F=dbForm;const keys=DB_DETAILS.concat(Object.keys(F.det).filter(k=>DB_DETA
 el.dataset.scr='edit';
 el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="cancel">Cancel</button><b>Edit details</b><button type="button" class="ihelp" data-help="d:edit" aria-label="What is this?">i</button></div>
       <div class="dbcard"><div class="dblbl">Main photo</div>
-        <div class="dbshots">${F.photo?`<div class="dbshot"><img src="${F.photo}" alt=""><button type="button" class="dbx" data-db="rmmain" aria-label="Remove">×</button></div>`:''}
+        <div class="dbshots">${F.photo?`<div class="dbshot"><img src="${safeSrc(F.photo)}" alt=""><button type="button" class="dbx" data-db="rmmain" aria-label="Remove">×</button></div>`:''}
         <label class="dbshot add"><input type="file" accept="image/*" id="dbMainIn"><span>${F.photo?'↻':'＋'}<small>${F.photo?'Change':m.photo?'Replace':'Photo'}</small></span></label></div></div>
       <div class="dbcard">${DB_IDENT.map(x=>`<label class="dbf"><span>${esc(x[1])}</span><input type="text" data-i="${x[0]}" value="${esc(F.ident[x[0]])}" ${x[0]==='equipNo'?'inputmode="numeric"':''}></label>`).join('')}
         <p class="dbhint">Changing the name keeps the old one under “Also called”, so reports still find it.</p></div>
@@ -1695,8 +1698,8 @@ el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="c
       <div class="dbcard"><div class="dblbl">Your name</div>${dbByChips(F.by)}</div>
       <button type="button" class="dbbtn save" data-db="saveedit">Save details</button>
       <p class="dbmuted center">No signal? It's kept on this phone and sent later.</p>
-      <div class="dbcard dbmergebox"><div class="dblbl">Saved twice?</div><p class="dbhint">If this is the same asset as another one on the list (e.g. saved once by its name and once by its code), join them so all its history is in one place.</p>
-        <button type="button" class="dbbtn ghost" data-db="merge">⇄ Same asset as another one…</button></div>`;
+      ${adminTok()?`<div class="dbcard dbmergebox"><div class="dblbl">Saved twice?</div><p class="dbhint">If this is the same asset as another one on the list (e.g. saved once by its name and once by its code), join them so all its history is in one place.</p>
+        <button type="button" class="dbbtn ghost" data-db="merge">⇄ Same asset as another one…</button></div>`:''}`;
 const mi=$('dbMainIn');if(mi)mi.addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{F.photo=await dbFit(await readFile(f),1600,.8);dbPaintEdit();}catch(x){toast('Could not read that photo');}});}
 let dbMergeTo='',dbMergeQ='';
 function dbPaintMerge(){const top=dbStack[dbStack.length-1];const m=dbMach(top[1])||{};const el=dbRoot();el.dataset.scr='merge';
@@ -1717,7 +1720,7 @@ async function dbDoMerge(b){const top=dbStack[dbStack.length-1];const from=top[1
 if(!by){toast('Tap your name first');return;}if(!dbMergeTo)return;
 if(!netOnline()){toast('Needs signal – try again when you have it');return;}
 b.disabled=true;b.textContent='Joining…';
-try{const r=await gs('kbMergeMachine',from,dbMergeTo,by);dbSetBy(by);
+try{const r=await gs('kbMergeMachine',from,dbMergeTo,by,adminTok());dbSetBy(by);
 const into=r&&r.id||dbMergeTo;dbMergeTo='';dbMergeQ='';dbForm=null;
 if(dbData&&dbData.machines)dbData.machines=dbData.machines.filter(x=>x.id!==from);
 dbStack=[['home']];toast('Joined – all its history is on one asset now');dbTab='log';dbOpenMachine(into);dbLoadSite(true);}
@@ -2117,7 +2120,7 @@ const secs=kind==='ppm'?PDF_SECS_PPM:(multi?PDF_SECS_MULTI:PDF_SECS_JOB);const p
 $('pdfBody').innerHTML=`<button type="button" class="pdfback" data-pdf="back">‹ Back</button>
       ${multi?`<div class="pdfsec"><b>Jobs on this PDF <small>untick a job to leave it out</small></b>${pjl.map(j=>`<label class="pdfchk pdfjob"><input type="checkbox" data-dropjob="${j.n}" ${pdfO.drop.indexOf(j.n)<0?'checked':''}><span><b>Job ${j.n}</b> ${esc(j.label)}</span></label>`).join('')}</div>`:''}
       <div class="pdfsec"><b>What goes in</b>${secs.map(s=>`<label class="pdfchk"><input type="checkbox" data-hide="${esc(s[0])}" ${pdfO.hide.indexOf(s[0])<0?'checked':''}><span>${esc(s[1])}</span></label>`).join('')}</div>
-      ${pics.length?`<div class="pdfsec"><b>Photos <small>tap to leave one out</small></b><div class="pdfpics">${pics.map(p=>`<button type="button" class="pdfpic ${pdfO.photos.indexOf(p.i)>=0?'on':''}" data-pic="${p.i}"><img src="${p.src}" alt=""><span>${pdfO.photos.indexOf(p.i)>=0?'✓':'✕'}</span></button>`).join('')}</div></div>`:''}
+      ${pics.length?`<div class="pdfsec"><b>Photos <small>tap to leave one out</small></b><div class="pdfpics">${pics.map(p=>`<button type="button" class="pdfpic ${pdfO.photos.indexOf(p.i)>=0?'on':''}" data-pic="${p.i}"><img src="${safeSrc(p.src)}" alt=""><span>${pdfO.photos.indexOf(p.i)>=0?'✓':'✕'}</span></button>`).join('')}</div></div>`:''}
       <div class="pdfsec"><b>Layout</b>
         <div class="pdfrow"><span>Photos per row</span><div class="pdfseg">${[['','Normal'],['1','1'],['2','2'],['3','3']].map(o=>`<button type="button" data-k="photoCols" data-v="${o[0]}" class="${pdfO.photoCols===o[0]?'on':''}">${o[1]}</button>`).join('')}</div></div>
         <div class="pdfrow"><span>Photo size</span><div class="pdfseg">${[['','Normal'],['small','Small'],['large','Large']].map(o=>`<button type="button" data-k="photoSize" data-v="${o[0]}" class="${pdfO.photoSize===o[0]?'on':''}">${o[1]}</button>`).join('')}</div></div>
@@ -2234,7 +2237,7 @@ let ex=null;try{ex=form.permitExtra.value?JSON.parse(form.permitExtra.value):nul
 const certs=((ex&&ex.hazards)||[]).filter(h=>!/authority to work|permit to work/i.test(h));
 const rows=[['Type',ex&&ex.permitType],['Valid',ex&&(ex.startsOn||ex.expiresOn)&&((ex.startsOn||'?')+' – '+(ex.expiresOn||'?'))],['Job',ex&&ex.jobDetails],['Certificates',certs.join(', ')]].filter(r=>r[1]);
 $('stInfo').hidden=!rows.length;$('stInfo').innerHTML=rows.map(r=>`<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')+(certs.length?'<small>Ticked in Safety for you</small>':'');
-$('stGo').textContent=cv&&sv?'Start report':'Start report';}
+$('stGo').textContent='Start report';}
 function showStart(){startOn=true;startPaint();$('startModal').classList.add('show');}
 function endStart(){startOn=false;$('startModal').classList.remove('show');renderChips(form);syncPermitScan(form);xjSync();save(true);}
 function stSet(n,v){form[n].value=v;if(n==='client'||n==='site')delete form[n].dataset.typing;form[n].dispatchEvent(new Event('input',{bubbles:true}));}
@@ -2445,10 +2448,10 @@ $('mCancel').addEventListener('click',()=>modal.classList.remove('show'));
 $('mOk').addEventListener('click',async()=>{
 if(!delMode){modal.classList.remove('show');if(kind==='ppm'){clearPpmDraft();loadPpmDraft();toast('New blank PPM sheet');return;}clearDraft();videos=[];renderVideos();loadDraft();sizePads();toast('New blank report');return;}
 const b=$('mOk');b.disabled=true;b.textContent='Deleting…';
-try{const r=await gs('deleteReport',viewing,$('adminPin').value.trim());modal.classList.remove('show');
+try{const r=await gs('deleteReport',viewing,$('adminPin').value.trim()||adminTok());modal.classList.remove('show');
 toast('Report '+r.deleted+' deleted');viewing=null;viewData=null;setMode('list');await refresh();}
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');
-if(/ADMIN_PIN_REQUIRED/.test(m)){$('adminRow').hidden=false;$('mErr').textContent='Enter the manager PIN to delete.';scrollToEl($('adminPin'));}
+if(/ADMIN_PIN_REQUIRED/.test(m)){$('adminRow').hidden=false;$('mErr').textContent='Enter the admin password to delete.';scrollToEl($('adminPin'));}
 else $('mErr').textContent=m||'Could not delete';}
 finally{b.disabled=false;b.textContent='Delete';}});
 $('addPart').addEventListener('click',()=>{if(kind==='ppm'){if(step!==2)showStep(2,true);addJob();return;}
@@ -2795,7 +2798,7 @@ let dbDupes=null;const DUPNOT_KEY=sk('mayday-dup-not');
 function dbDupNotList(){try{return JSON.parse(localStorage.getItem(DUPNOT_KEY)||'[]')||[];}catch(e){return[];}}
 function dbDupNot(p){const l=dbDupNotList();l.push([p.a.id,p.b.id].sort().join('|'));try{localStorage.setItem(DUPNOT_KEY,JSON.stringify(l.slice(-300)));}catch(e){}}
 async function dbLoadDupes(){if(!(await aiOk('aiDupes'))){dbDupes=[];dbDupErr='AI is off or there’s no signal.';dbPaintDupes();return;}
-dbDupErr='';try{const r=await gs('aiDupes',dbF.site||'');const not=dbDupNotList();dbDupes=((r&&r.pairs)||[]).filter(p=>not.indexOf([p.a.id,p.b.id].sort().join('|'))<0);}
+dbDupErr='';try{const r=await gs('aiDupes',dbF.site||'',adminTok());const not=dbDupNotList();dbDupes=((r&&r.pairs)||[]).filter(p=>not.indexOf([p.a.id,p.b.id].sort().join('|'))<0);}
 catch(e){dbDupes=[];dbDupErr='No reply from the AI – try again.';}
 if(dbRoot().dataset.scr==='dupes')dbPaintDupes();}
 let dbDupErr='';
@@ -2831,7 +2834,8 @@ el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="b
       <p class="dbhint">Admin only – the team never sees this. Nothing has been changed yet. Unsure or want to explain? Tap <b>💬 Talk to the AI</b> – it answers, remembers what you tell it, and only acts when you tap ✔.</p>
       ${dbSug==null?'<p class="dbempty"><span class="rspinner" aria-hidden="true"></span> Loading…</p>':dbSug.length?dbSug.map(s=>s.type==='check'?sugCheckCard(s):`<div class="dbcard sugcard"><div class="sughead"><span class="sugico">${SUG_ICON[s.type]||'✨'}</span><b>${esc(s.title)}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div>
           <p>${esc(s.text)}</p><div class="dbpair">${s.type==='join'?`<button type="button" class="dbbtn ghost" data-db="sugdiff" data-id="${esc(s.id)}">Different assets</button>`:`<button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">Ignore</button>`}<button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${s.type==='join'?'Same – join…':'Accept'}</button></div>${sugChat(s)}</div>`).join(''):`<p class="dbempty">${esc(dbSugErr||'Nothing to look at. 👍')}</p>`}`;}
-function sugDone(id,msg){dbSug=(dbSug||[]).filter(x=>x.id!==id);if(dbNight)dbNight.open=Math.max(0,(dbNight.open||1)-1);toast(msg);try{dbLoadSite(true);}catch(e){}dbPaintSug();}
+function sugDone(id,msg){toast(msg);if(dbNight)dbNight.open=Math.max(0,(dbNight.open||1)-1);const fin=()=>{dbSug=(dbSug||[]).filter(x=>x.id!==id);try{dbLoadSite(true);}catch(e){}dbPaintSug();};
+const c=document.querySelector('[data-db="sugyes"][data-id="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');const card=c&&c.closest('.sugcard');if(card&&!matchMedia('(prefers-reduced-motion: reduce)').matches){card.classList.add('gone');setTimeout(fin,280);}else fin();}
 async function dbSugDiff(id){if(!(await needNet({msg:'This needs signal'})))return;
 try{await gs('aiSuggestAct',id,'different',dbBy()||'','',adminTok(),'');sugDone(id,'Kept separate – the AI won’t ask about these two again');}catch(e){toast(errMsg(e).replace(/^Error:\s*/,''));}}
 async function dbSugSend(id){const s=(dbSug||[]).find(x=>x.id===id);const ta=document.querySelector('[data-talk="'+id+'"]');const msg=ta?ta.value.trim():'';if(!s||!msg){if(ta)ta.focus();return;}
