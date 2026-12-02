@@ -115,7 +115,7 @@ d.innerHTML=`<span class="num">Photo ${i+1}</span>
       <div class="box" data-i="${i}"><span class="hint">+ Add photo</span><img alt="" hidden>
         <input type="file" accept="image/*"><button type="button" class="rm" aria-label="Remove photo">×</button></div>
       <div class="capchips no-print">${PHOTO_TAGS.map(x=>`<button type="button" data-cap="${x}">${x}</button>`).join('')}</div>
-      <textarea name="cap${i}" placeholder="Describe photo…"></textarea>`;
+      <textarea name="cap${i}" placeholder="Describe photo…"></textarea><input type="hidden" name="pj${i}">`;
 photosEl.appendChild(d);
 }
 function showPhoto(i){const box=photosEl.querySelector(`.box[data-i="${i}"]`);const img=box.querySelector('img');const src=state.photos[i];const hint=box.querySelector('.hint');
@@ -123,10 +123,12 @@ if(isPic(src)){img.src=src;img.hidden=false;box.classList.add('has');box.classLi
 else if(isPend(src)){img.removeAttribute('src');img.hidden=true;box.classList.remove('has');box.classList.add('pending');hint.hidden=false;hint.textContent='Loading…';}
 else{img.removeAttribute('src');img.hidden=true;box.classList.remove('has','pending');hint.hidden=false;hint.textContent='+ Add photo';}if(isPic(src)){let mk=box.querySelector('.mkbtn');if(!mk){mk=document.createElement('button');mk.type='button';mk.className='mkbtn no-print';mk.textContent='Mark up';box.appendChild(mk);}mk.dataset.i=String(i);}else{const mk=box.querySelector('.mkbtn');if(mk)mk.remove();}photoSlots();}
 function showPhotos(){for(let i=0;i<N;i++)showPhoto(i);}
-function photoSlots(){let spare=mode!=='view';const nPic=state.photos.filter(isPic).length;photosEl.querySelectorAll('.ph').forEach((ph,i)=>{const has=!!state.photos[i];
+function photoSlots(){let spare=mode!=='view';const nPic=state.photos.filter(isPic).length;const multi=typeof xjCount==='function'&&xjCount()>0;photosEl.querySelectorAll('.ph').forEach((ph,i)=>{const has=!!state.photos[i];
+const tag=form['pj'+i];if(tag&&!has&&!(typeof xjPendPhoto!=='undefined'&&xjPendPhoto[i]))tag.value='';const other=multi&&tag&&+tag.value>1;
+if(other){ph.hidden=true;return;}if(!multi&&tag&&+tag.value>1&&has)tag.value='';
 const show=has||spare;if(!has&&spare){spare=false;const h=ph.querySelector('.hint');if(h&&!ph.querySelector('.box.pending'))h.textContent=nPic===0?'+ Add a “before” photo':nPic===1?'+ Add an “after” photo':'+ Add photo';}ph.hidden=!show;
 const cap=form['cap'+i];const cur=cap?String(cap.value):'';ph.querySelectorAll('.capchips button').forEach(b=>b.classList.toggle('on',cur.indexOf(b.dataset.cap)===0));});
-const n=state.photos.filter(isPic).length;const h=photosEl.closest('section').querySelector('h2');if(h)h.textContent='Photos'+(n?' ('+n+')':'');}
+const multi2=typeof xjCount==='function'&&xjCount()>0;const n=state.photos.filter((p,i)=>isPic(p)&&(!multi2||!(form['pj'+i]&&+form['pj'+i].value>1))).length;const h=photosEl.closest('section').querySelector('h2');if(h)h.textContent='Photos'+(n?' ('+n+')':'');if(typeof xjThumbs==='function')xjThumbs();}
 function shrinkURL(src,max,q){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{
 let w=im.width,h=im.height;const s=Math.min(1,max/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);
 const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);res(c.toDataURL('image/jpeg',q));};
@@ -142,8 +144,8 @@ if(was===tag)v=v.slice(tag.length).replace(/^\s*[–:-]\s*/,'');
 else{if(was)v=v.slice(was.length).replace(/^\s*[–:-]\s*/,'');v=tag+(v.trim()?' – '+v.trim():'');}
 cap.value=v;cap.dispatchEvent(new Event('input',{bubbles:true}));photoSlots();});
 photosEl.addEventListener('change',async e=>{if(e.target.type!=='file')return;const box=e.target.closest('.box');const i=+box.dataset.i;const f=e.target.files[0];if(!f)return;
-try{state.photos[i]=await squareURL(await readFile(f),1000,.8);if(state.photoIds)state.photoIds[i]=null;if(state.photoOrig)state.photoOrig[i]=null;showPhoto(i);save();}catch(err){toast('Could not load that image');}e.target.value='';});
-photosEl.addEventListener('click',e=>{if(e.target.classList.contains('rm')){e.preventDefault();const i=+e.target.closest('.box').dataset.i;state.photos[i]=null;if(state.photoIds)state.photoIds[i]=null;if(state.photoOrig)state.photoOrig[i]=null;showPhoto(i);save();}});
+try{state.photos[i]=await squareURL(await readFile(f),1000,.8);if(state.photoIds)state.photoIds[i]=null;if(state.photoOrig)state.photoOrig[i]=null;if(typeof xjPendPhoto!=='undefined'&&xjPendPhoto[i]){form['pj'+i].value=String(xjPendPhoto[i]);delete xjPendPhoto[i];}showPhoto(i);photoSlots();save();}catch(err){toast('Could not load that image');}e.target.value='';});
+photosEl.addEventListener('click',e=>{const bx=e.target.closest('.box');if(bx&&!e.target.classList.contains('rm')&&typeof xjPendPhoto!=='undefined'&&!xjOwnClick){const i=+bx.dataset.i;if(!state.photos[i]){delete xjPendPhoto[i];if(form['pj'+i])form['pj'+i].value='';}}if(e.target.classList.contains('rm')){e.preventDefault();const i=+e.target.closest('.box').dataset.i;state.photos[i]=null;if(state.photoIds)state.photoIds[i]=null;if(state.photoOrig)state.photoOrig[i]=null;showPhoto(i);save();}});
 function sizePads(){}
 const WKEY=sk('mayday-workers');
 const DEFAULT_WORKERS=['Joshua C','Joshua P','David D','Clive P','Drew G','Paul S','Mark D','Andy H','Brad W','Kalon P','Cory S.H','Chance B','Lee P','Eugene B','Chris H','Tim T','Kish K'];
@@ -304,28 +306,88 @@ function clearHidden(fm){fm.querySelectorAll('input[type=hidden][name]').forEach
 function fill(fields){form.reset();clearHidden(form);xjBuild(fields);if(form.asset&&form.asset.dataset)delete form.asset.dataset.hist;histLast='';form.querySelectorAll('input,select,textarea').forEach(el=>{if(!el.name||el.type==='file')return;const v=fields&&fields[el.name];if(v===undefined)return;
 if(el.type==='checkbox')el.checked=!!v;else if(el.type==='radio')el.checked=(el.value===v);else el.value=(v==null?'':(typeof v==='object'?JSON.stringify(v):v));});
 writePermitFields(form,fields||{});applyExtras(fields||{});unpackFieldExtras(form,fields||{});syncJobTypePick();syncPartsSum();syncContactVis();syncTimePh();if(typeof scheduleAssetHist==='function'&&form.asset)scheduleAssetHist(form.asset);if(typeof dbxPaint==='function')dbxPaint();}
-const XJ_MAX=4,XJ_KEYS=['jobNo','line','area','asset','machine','requested','workDone','cause'];
-function xjCard(n){const nm=k=>'j'+n+'_'+k;const ta=(k,lab,cls)=>`<div class="f full"><label>${lab}</label><div class="micwrap"><textarea name="${nm(k)}"${cls?' class="'+cls+'"':''}></textarea><button type="button" class="micbtn no-print" data-mic="${nm(k)}" aria-label="Dictate">🎤</button></div></div>`;
-return`<div class="xjob" data-xj="${n}"><div class="xjhead"><b>Job ${n}</b><button type="button" class="xjdel no-print">Remove job ${n}</button></div><div class="grid">
-<div class="f"><label>Job / WO no.</label><input type="text" name="${nm('jobNo')}"></div><div class="f"><label>Line</label><input type="text" name="${nm('line')}" placeholder="e.g. Line 3"></div>
-<div class="f"><label>Area</label><input type="text" name="${nm('area')}"></div><div class="f"><label>Asset No. / Motor</label><input type="text" name="${nm('asset')}"></div>
+var XJ_MAX=4,XJ_TEXT=['jobNo','line','area','asset','machine','requested','workDone','cause','further','team'];
+var xjPendPhoto={},xjOwnClick=false;
+function xjTypes(){return[...document.querySelectorAll('#jobTypeChecks input[type=checkbox]')].map(c=>[c.name,(c.closest('label')||{}).textContent||c.name]);}
+function xjCard(n){const nm=k=>'j'+n+'_'+k;
+const ta=(k,lab,cls,ph)=>`<div class="f full"><label>${lab}</label><div class="micwrap"><textarea name="${nm(k)}"${cls?' class="'+cls+'"':''}${ph?' placeholder="'+ph+'"':''}></textarea><button type="button" class="micbtn no-print" data-mic="${nm(k)}" aria-label="Dictate">🎤</button></div></div>`;
+const types=xjTypes().map(([id,lab])=>`<label><input type="checkbox" name="${nm(id)}">${esc(lab.trim())}</label>`).join('');
+const st=[['complete','Complete'],['temp','Temporary fix'],['further','Further work needed']].map(([v,l])=>`<label><input type="radio" name="${nm('status')}" value="${v}">${l}</label>`).join('');
+return`<div class="xjob" data-xj="${n}"><button type="button" class="xjhead"><span class="xjnum">Job ${n}</span><span class="xjsum"></span><span class="xjchev">▾</span></button>
+<div class="xjbody">
+<div class="xjsub">Job details</div>
+<button type="button" class="xjscan no-print" data-scan="job" data-scanjob="${n}">📷 Scan this job's ticket <small>fills the boxes below</small></button>
+<div class="grid">
+<div class="f"><label>Job / WO no.</label><input type="text" name="${nm('jobNo')}"></div><div class="f"><label>Date</label><input type="date" name="${nm('date')}"></div>
+<div class="f"><label>Area</label><input type="text" name="${nm('area')}"></div><div class="f"><label>Line</label><input type="text" name="${nm('line')}" placeholder="e.g. Line 3"></div>
 <div class="f full"><label>Asset</label><input type="text" name="${nm('machine')}" placeholder="e.g. De-oiler outfeed belt"></div>
-${ta('requested','Work Requested')}${ta('workDone','Work Carried Out','tall')}${ta('cause','Root Cause / Issues Found')}</div></div>`;}
+<div class="f full"><label>Asset No. / Motor</label><input type="text" name="${nm('asset')}"></div>
+<div class="f full"><label>Team on Job</label><div class="checks"><label><input type="checkbox" name="${nm('sameTeam')}" checked>Same team as Job 1</label></div><input type="text" name="${nm('team')}" class="xjteam" placeholder="Who worked on this job" hidden></div>
+<div class="f"><label>Time Start</label><input type="time" name="${nm('tStart')}"></div><div class="f"><label>Time Finish</label><input type="time" name="${nm('tFinish')}"></div>
+<div class="f full"><label>Job Type</label><div class="checks">${types}</div></div>
+</div>
+<div class="xjsub">Work done</div>
+<div class="grid">${ta('requested','Work Requested')}${ta('workDone','Work Carried Out','tall')}${ta('cause','Root Cause / Issues Found')}</div>
+<div class="xjsub">Photos <small>for this job</small></div>
+<div class="xjphotos" data-xjph="${n}"></div><button type="button" class="xjaddph no-print" data-xjaddph="${n}">📷 Add a photo for Job ${n}</button>
+<div class="xjsub">Parts &amp; materials</div>
+<div class="xjparts" data-xjparts="${n}"></div><button type="button" class="xjaddpart no-print" data-xjaddpart="${n}">+ Add a part</button>
+<div class="xjsub">Job status <span class="req">* required</span></div>
+<div class="grid"><div class="f full"><div class="checks">${st}</div></div>
+<div class="f full"><label>Handover</label><div class="checks"><label><input type="checkbox" name="${nm('handback')}">Asset handed back</label><label><input type="radio" name="${nm('tested')}" value="yes">Asset tested</label><label><input type="radio" name="${nm('tested')}" value="no">Asset unable to test</label></div></div>
+${ta('further','Further Work / Recommendations')}</div>
+<button type="button" class="xjdel no-print">Remove Job ${n}</button>
+</div></div>`;}
+function xjPartRow(n,k){return`<div class="xjprow"><input type="text" name="j${n}_pd${k}" placeholder="Description"><input type="text" name="j${n}_pn${k}" placeholder="Part no."><input type="text" name="j${n}_pq${k}" inputmode="decimal" placeholder="Qty"></div>`;}
 function xjCount(){return $('moreJobs')?$('moreJobs').children.length:0;}
-function xjSync(){const n=xjCount();if($('addJobBtn'))$('addJobBtn').hidden=n+1>=XJ_MAX;if($('job1Tag'))$('job1Tag').hidden=!n;
-const pn=String((form.permit&&form.permit.value)||'').trim();if($('xjNote'))$('xjNote').textContent=(pn?'All jobs on this report go under permit '+pn+'.':'All jobs on this report go under the same permit.')+' Different permit? Start a separate job report.';}
-form.addEventListener('input',e=>{if(e.target.name==='permit')xjSync();});
-function xjRender(list){const box=$('moreJobs');if(!box)return;box.innerHTML=list.map((_,i)=>xjCard(i+2)).join('');
-list.forEach((o,i)=>XJ_KEYS.forEach(k=>{const el=form.querySelector('[name="j'+(i+2)+'_'+k+'"]');if(el)el.value=o[k]||'';}));
+function xjCardOf(n){return $('moreJobs')&&$('moreJobs').querySelector('.xjob[data-xj="'+n+'"]');}
+function xjData(card){const o={};card.querySelectorAll('[name]').forEach(el=>{const k=el.name.replace(/^j\d_/,'');if(el.type==='checkbox')o[k]=el.checked;else if(el.type==='radio'){if(el.checked)o[k]=el.value;else if(!(k in o))o[k]='';}else o[k]=el.value;});return o;}
+function xjHas(o){return!!o&&(XJ_TEXT.some(k=>String(o[k]||'').trim())||Object.keys(o).some(k=>/^p[dnq]\d+$/.test(k)&&String(o[k]||'').trim())||!!o.status);}
+function xjApply(card,n,o){o=o||{};const parts=Object.keys(o).filter(k=>/^pd\d+$/.test(k)).map(k=>+k.slice(2));const rows=Math.max(1,parts.length?Math.max(...parts)+1:1);
+card.querySelector('.xjparts').innerHTML=Array.from({length:rows},(_,k)=>xjPartRow(n,k)).join('');
+card.querySelectorAll('[name]').forEach(el=>{const k=el.name.replace(/^j\d_/,'');if(!(k in o))return;const v=o[k];
+if(el.type==='checkbox')el.checked=!!v;else if(el.type==='radio')el.checked=(el.value===v);else el.value=v==null?'':v;});
+const tm=card.querySelector('.xjteam');if(tm)tm.hidden=card.querySelector('[name$="_sameTeam"]').checked;}
+function xjSum(card){const o=xjData(card);const bits=[o.machine,o.jobNo,o.status?STATUS[o.status]:''].filter(Boolean);card.querySelector('.xjsum').textContent=bits.join(' · ')||'Not filled in yet';
+card.classList.toggle('xjneed',!o.status&&xjHas(o));}
+function xjSync(){const n=xjCount();if($('addJobBtn'))$('addJobBtn').hidden=n+1>=XJ_MAX;
+document.body.classList.toggle('multijob',n>0);if($('job1Band'))$('job1Band').hidden=!n;
+if($('job1Sum'))$('job1Sum').textContent=[form.machine&&form.machine.value,form.jobNo&&form.jobNo.value].filter(Boolean).join(' · ');
+const pn=String((form.permit&&form.permit.value)||'').trim();if($('xjNote'))$('xjNote').textContent=(pn?'Every job on this report is under permit '+pn+'.':'Every job on this report is under the same permit.')+' Different permit? Start a separate job report.';
+if($('moreJobs'))[...$('moreJobs').children].forEach(xjSum);
+if(typeof photoSlots==='function'&&photosEl)xjThumbs();}
+form.addEventListener('input',e=>{if(/^(permit|machine|jobNo)$/.test(e.target.name||'')||/^j\d_/.test(e.target.name||''))xjSync();});
+form.addEventListener('change',e=>{const nm=e.target.name||'';if(/^j\d_sameTeam$/.test(nm)){const c=e.target.closest('.xjob');const tm=c.querySelector('.xjteam');tm.hidden=e.target.checked;if(!e.target.checked)tm.focus();}if(/^j\d_/.test(nm))xjSync();});
+function xjRender(list){const box=$('moreJobs');if(!box)return;const open=[...box.children].map(c=>!c.classList.contains('xjshut'));
+box.innerHTML=list.map((_,i)=>xjCard(i+2)).join('');[...box.children].forEach((c,i)=>{xjApply(c,i+2,list[i]);if(list[i]&&list[i]._shut)c.classList.add('xjshut');});
 if(typeof addAiBars==='function')addAiBars(box);xjSync();}
-function xjValues(){return[...$('moreJobs').children].map(c=>{const o={};XJ_KEYS.forEach(k=>{const el=c.querySelector('[name$="_'+k+'"]');o[k]=el?el.value:'';});return o;});}
-function xjBuild(fields){let last=0;for(let n=2;n<=XJ_MAX;n++)if(XJ_KEYS.some(k=>fields&&String(fields['j'+n+'_'+k]||'').trim()))last=n;
-const list=[];for(let n=2;n<=last;n++){const o={};XJ_KEYS.forEach(k=>o[k]=fields['j'+n+'_'+k]||'');list.push(o);}xjRender(list);}
-if($('addJobBtn'))$('addJobBtn').addEventListener('click',()=>{const n=xjCount();if(n+1>=XJ_MAX)return;const v=xjValues();v.push({});xjRender(v);
-const c=$('moreJobs').lastElementChild;if(c){c.scrollIntoView({behavior:'smooth',block:'start'});}save();const pn=String(form.permit.value||'').trim();toast('Job '+(n+2)+' added'+(pn?' – under permit '+pn:'')+'. Different permit? Start a separate report.');});
-if($('moreJobs'))$('moreJobs').addEventListener('click',async e=>{const b=e.target.closest('.xjdel');if(!b)return;e.preventDefault();const c=b.closest('.xjob');const i=[...$('moreJobs').children].indexOf(c);
-const v=xjValues();if(XJ_KEYS.some(k=>String(v[i][k]||'').trim())&&!await ask('Remove job '+(i+2)+' and everything typed in it?','Remove','Keep it'))return;
+function xjValues(){return[...$('moreJobs').children].map(c=>Object.assign(xjData(c),{_shut:c.classList.contains('xjshut')}));}
+function xjBuild(fields){fields=fields||{};let last=0;for(let n=2;n<=XJ_MAX;n++)if(Object.keys(fields).some(k=>k.indexOf('j'+n+'_')===0))last=n;
+const list=[];for(let n=2;n<=last;n++){const o={};Object.keys(fields).forEach(k=>{if(k.indexOf('j'+n+'_')===0)o[k.slice(3)]=fields[k];});o._shut=n<last;list.push(o);}xjRender(list);}
+function pjOf(i){const el=form['pj'+i];const v=el?+el.value||1:1;return v;}
+function xjThumbs(){const multi=xjCount()>0;
+document.querySelectorAll('.xjphotos').forEach(box=>{const n=+box.dataset.xjph;const items=[];(state.photos||[]).forEach((src,i)=>{if(isPic(src)&&pjOf(i)===n)items.push(i);});
+box.innerHTML=items.map(i=>`<div class="xjph"><img src="${state.photos[i]}" alt=""><button type="button" class="xjphrm" data-xjrm="${i}" aria-label="Remove photo">×</button><input type="text" data-capfor="${i}" value="${esc((form['cap'+i]||{}).value||'')}" placeholder="Describe photo…"></div>`).join('')||'<p class="xjnone">No photos for this job yet.</p>';});
+const used=(state.photos||[]).filter(isPic).length;document.querySelectorAll('.xjaddph').forEach(b=>{b.disabled=used>=N;b.textContent=used>=N?'All '+N+' photo spaces are used':'📷 Add a photo for Job '+b.dataset.xjaddph;});
+document.body.classList.toggle('pjmulti',multi);}
+function xjAddPhoto(n){let i=-1;for(let k=0;k<N;k++){if(!state.photos[k]&&!xjPendPhoto[k]){i=k;break;}}
+if(i<0){toast('All '+N+' photo spaces on this report are used');return;}
+xjPendPhoto={};xjPendPhoto[i]=n;form['pj'+i].value=String(n);const inp=photosEl.querySelector('.box[data-i="'+i+'"] input[type=file]');if(inp){xjOwnClick=true;try{inp.click();}finally{xjOwnClick=false;}}}
+if($('addJobBtn'))$('addJobBtn').addEventListener('click',()=>{const n=xjCount();if(n+1>=XJ_MAX)return;const v=xjValues().map(o=>Object.assign(o,{_shut:true}));
+const prev=n?v[n-1]:{tFinish:form.tFinish.value};const o={date:form.date.value,sameTeam:true,tStart:(prev&&prev.tFinish)||''};
+xjTypes().forEach(([id])=>{o[id]=!!(form[id]&&form[id].checked);});v.push(o);xjRender(v);
+const c=$('moreJobs').lastElementChild;if(c){c.scrollIntoView({behavior:reduceMotion()?'auto':'smooth',block:'start'});}save();const pn=String(form.permit.value||'').trim();toast('Job '+(n+2)+' added'+(pn?' – under permit '+pn:'')+'. Different permit? Start a separate report.');});
+if($('moreJobs')){
+$('moreJobs').addEventListener('click',async e=>{const h=e.target.closest('.xjhead');if(h){e.preventDefault();h.closest('.xjob').classList.toggle('xjshut');return;}
+const ap=e.target.closest('[data-xjaddph]');if(ap){e.preventDefault();xjAddPhoto(+ap.dataset.xjaddph);return;}
+const rm=e.target.closest('[data-xjrm]');if(rm){e.preventDefault();const i=+rm.dataset.xjrm;const x=photosEl.querySelector('.box[data-i="'+i+'"] .rm');if(x)x.click();form['pj'+i].value='';xjThumbs();return;}
+const pa=e.target.closest('[data-xjaddpart]');if(pa){e.preventDefault();const n=+pa.dataset.xjaddpart;const box=pa.previousElementSibling;const k=box.children.length;if(k>=12){toast('12 parts is the most for one job');return;}box.insertAdjacentHTML('beforeend',xjPartRow(n,k));box.lastElementChild.querySelector('input').focus();return;}
+const b=e.target.closest('.xjdel');if(!b)return;e.preventDefault();const c=b.closest('.xjob');const i=[...$('moreJobs').children].indexOf(c);const n=i+2;
+const v=xjValues();const tagged=[];for(let k=0;k<N;k++)if(isPic(state.photos[k])&&pjOf(k)===n)tagged.push(k);
+if((xjHas(v[i])||tagged.length)&&!await ask('Remove Job '+n+' and everything in it'+(tagged.length?' (its '+tagged.length+' photo'+(tagged.length>1?'s move':' moves')+' to Job 1)':'')+'?','Remove','Keep it'))return;
+for(let k=0;k<N;k++){const t=pjOf(k);if(t===n)form['pj'+k].value='';else if(t>n)form['pj'+k].value=String(t-1);}
 v.splice(i,1);xjRender(v);save();});
+$('moreJobs').addEventListener('input',e=>{const c=e.target.dataset&&e.target.dataset.capfor;if(c!==undefined&&form['cap'+c]){form['cap'+c].value=e.target.value;save();}});}
 function grow(){document.querySelectorAll('form textarea').forEach(t=>{t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px';});}
 form.addEventListener('input',e=>{if(e.target.tagName==='TEXTAREA'){e.target.style.height='auto';e.target.style.height=(e.target.scrollHeight+2)+'px';}});
 let saveT;
@@ -630,7 +692,7 @@ if(t.length<4){const bits=String(desc||'').split(/[;,]/).map(x=>x.trim()).filter
 t=sapWords(bits.slice(1).filter(x=>!/^(L\d|PC\d|M\d)/i.test(x)).join(' ')+' '+kind).replace(/\s+/g,' ').trim();}
 return t.toLowerCase().replace(/(^|[\s-])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(/Deoiler/g,'De-oiler');}
 function fillJobFromTicket(d,parsed){const a=Object.assign({},(parsed.assets||[])[0]||{},d.assets[0]||{});const mo=parsed.more||{};if(!d.task&&mo.shortText)d.task=mo.shortText;const tk=ticketDbData(d,a,mo,parsed);
-const set=(name,v)=>{const el=form[name];if(!el||!v)return;if(String(el.value||'').trim())return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));};
+const pre=(typeof scanJob!=='undefined'&&scanJob>1)?'j'+scanJob+'_':'';const set=(name,v)=>{const el=form[pre+name];if(!el||!v)return;if(String(el.value||'').trim())return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));};
 set('jobNo',d.wo);
 if(a.line)set('line',a.line);const lm=String(a.equipDesc||'').match(/\bL0?(\d{1,2})\b/);if(lm)set('line','Line '+(+lm[1]));
 set('area',a.flocName?a.flocName.charAt(0)+a.flocName.slice(1).toLowerCase():'');
@@ -639,11 +701,11 @@ set('asset',a.tag||tk.tags[0]||a.motor||'');
 set('workedOn',d.task);
 set('requested',d.requested);
 if(!form.client.value.trim()&&/PEPSICO|WALKERS|GB-5052|PM-GB-/i.test(String(parsed._text||'')+' '+(a.floc||''))){const w=(clients||[]).find(c=>/walkers/i.test(c[0]));if(w){form.client.value=w[0];form.client.dispatchEvent(new Event('input',{bubbles:true}));}}
-form.ticketx.value=JSON.stringify(tk);form.ticketx.dispatchEvent(new Event('input',{bubbles:true}));
-renderChips(form);if(typeof save==='function')save(true);
+if(!pre){form.ticketx.value=JSON.stringify(tk);form.ticketx.dispatchEvent(new Event('input',{bubbles:true}));}
+renderChips(form);if(pre&&typeof xjSync==='function')xjSync();if(typeof save==='function')save(true);
 if(typeof dbxPaint==='function')dbxPaint();
-toast('Filled in from the ticket – check it, then carry on');
-if(typeof dbxAutoMatch==='function')setTimeout(dbxAutoMatch,400);}
+toast((pre?'Job '+scanJob+' filled in':'Filled in')+' from the ticket – check it, then carry on');scanJob=1;
+if(!pre&&typeof dbxAutoMatch==='function')setTimeout(dbxAutoMatch,400);}
 const AIKEY=sk('mayday-ai-on');
 const AI_KEYS=['aiTicket','aiVoice','aiTidy','aiPlate','aiPart','aiSummary','aiAsk','aiDupes','aiParts'];
 function aiCached(){let c=null;try{c=JSON.parse(localStorage.getItem(AIKEY)||'null');}catch(e){}return c;}
@@ -678,7 +740,8 @@ all.ok=all.ok||parsed.ok;all._text=text;try{all.more=ticketExtras(text);}catch(e
 showTicketModal(parsed,photo);}
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');toast(/load|scanner|ocr|tesseract|failed to fetch|network/i.test(m)?'Could not load the ticket scanner. Try again when you have signal (it is saved on the phone after the first time).':(m||'Could not read that photo'));}}
 $('scanTicket').addEventListener('click',()=>{scanFor='ppm';$('ticketFile').click();});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-scan]');if(!b)return;scanFor=b.dataset.scan==='job'?'job':'ppm';$('ticketFile').click();});
+let scanJob=1;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-scan]');if(!b)return;scanFor=b.dataset.scan==='job'?'job':'ppm';scanJob=+(b.dataset.scanjob||1);$('ticketFile').click();});
 const SCAN_MAX=10;let scanPages=[];
 function scanTray(){let s=$('scanTray');if(!s){s=document.createElement('div');s.id='scanTray';s.className='helpsheet no-print';s.innerHTML='<div class="hsin" role="dialog" aria-modal="true"></div>';document.body.appendChild(s);
 const cam=document.createElement('input');cam.type='file';cam.accept='image/*';cam.setAttribute('capture','environment');cam.id='ticketCam';cam.hidden=true;document.body.appendChild(cam);
@@ -898,8 +961,9 @@ const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 function jobInfo(){const f=collect();const ph=state.photos.filter(Boolean).length,vd=videos.length;
 const pt=[...partsBody.querySelectorAll('tr')].filter(r=>[...r.querySelectorAll('input')].some(i=>i.value.trim())).length;
 const sf=['loto','confined','hotwork','height','roof','guards','safeHandover'].filter(k=>f[k]).length;
-return[{sum:[f.client,f.site,f.line,f.machine].filter(Boolean).join(' · ')||'Client, site, line, asset, team',done:!!(f.client||f.jobNo)},
-{sum:(f.workDone||f.requested||'').replace(/\s+/g,' ').slice(0,70)||'What was wrong and what you did',done:!!(f.workDone||f.requested)},
+const xn=typeof xjCount==='function'?xjCount():0;
+return[{sum:[f.client,f.site,f.permit?'permit '+f.permit:''].filter(Boolean).join(' · ')||'Client, site, permit, safety',done:!!(f.client||f.site)},
+{sum:(xn?(xn+1)+' jobs · ':'')+([f.machine,(f.workDone||f.requested||'').replace(/\s+/g,' ').slice(0,60)].filter(Boolean).join(' – ')||'Asset, team, times, what you did'),done:!!(f.workDone||f.requested)},
 {sum:[ph?plural(ph,'photo'):'',vd?plural(vd,'video'):'',pt?plural(pt,'part'):''].filter(Boolean).join(' · ')||'Optional',done:!!(ph||vd||pt)},
 {sum:f.status?STATUS[f.status]+(sf?' · '+sf+' safety ticked':''):'Job status needed',done:!!f.status,need:!f.status},
 {sum:[f.completedBy,f.emailNow&&f.clientEmail?'email to '+f.clientEmail:''].filter(Boolean).join(' · ')||'Your name and who gets the PDF',done:!!f.completedBy}];}
@@ -907,7 +971,7 @@ function ppmInfo(){const f=collectP();const list=pjobs.filter(jobHas),iss=list.f
 return[{sum:[f.client,f.site,f.permit?'permit '+f.permit:''].filter(Boolean).join(' · ')||'Client, site, permit, team',done:!!(f.client||f.site)},
 {sum:list.length?plural(list.length,'inspection')+(iss?' · '+plural(iss,'issue'):' · all OK'):'Add your inspections',done:list.length>0,need:!list.length},
 {sum:[f.completedBy,f.emailNow&&f.clientEmail?'email to '+f.clientEmail:''].filter(Boolean).join(' · ')||'Your name and who gets the PDF',done:!!f.completedBy}];}
-const HUB_NAMES={job:['Where','Work','Photos & parts','Safety','Finish'],ppm:['Visit','Inspections','Finish']};
+const HUB_NAMES={job:['Site & permit','Job','Photos & parts','Status','Finish'],ppm:['Visit','Inspections','Finish']};
 function renderHub(){
 const ppm=kind==='ppm';const el=$(ppm?'phub':'hub');if(!el)return;
 if(!(mode==='new'||mode==='edit')){el.classList.remove('gon');return;}
@@ -1758,7 +1822,7 @@ function openWorking(k){if(selecting)endSelect();viewing=null;
 if(k==='ppm'){kind='ppm';loadPpmDraft();setMode('new');}
 else{if(mode==='view')videos=newVideos;kind='job';videos=[];loadDraft();setMode('new');renderVideos();}}
 async function copyToNew(src,k,extra){
-const f=Object.assign({},src);(k==='ppm'?PPMINFO:JOBINFO).forEach(x=>delete f[x]);Object.keys(f).forEach(x=>{if(/^j[2-4]_/.test(x))delete f[x];});delete f.jobs;delete f.issuesV;delete f.kind;['permit','permitWriter','permitUrl','permitExtra'].forEach(x=>delete f[x]);
+const f=Object.assign({},src);(k==='ppm'?PPMINFO:JOBINFO).forEach(x=>delete f[x]);Object.keys(f).forEach(x=>{if(/^j[2-4]_/.test(x)||/^pj\d+$/.test(x))delete f[x];});delete f.jobs;delete f.issuesV;delete f.kind;['permit','permitWriter','permitUrl','permitExtra'].forEach(x=>delete f[x]);
 const today=todayISO();
 if(workingHas(k))await parkStored(k);
 viewing=null;
@@ -1841,11 +1905,12 @@ try{const res=mode==='view'?await gs('getPdf',viewing):await gs('previewPdf',pdf
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');toast(isNet(m)?'No signal – can\'t make the PDF. Use Print → Save as PDF instead.':m);}}
 const PDF_SECS_JOB=[['Job Information','Job information'],['Client','Client & location'],['Job Details','Job details'],['Parts','Parts used'],['Safety','Safety & status'],['Videos','Videos'],['Photos','Photos'],['Report Completed By','Completed by']];
 const PDF_SECS_PPM=[['Needs Attention','Needs attention list']];
+const PDF_SECS_MULTI=[['Report Details','Report details'],['Permit','Permit & safety'],['Parts','Parts (in each job)'],['Photos','Photos (in each job)'],['Videos','Videos'],['Report Completed By','Completed by']];
 const PDF_EDIT=[['requested','Work requested'],['workDone','Work carried out'],['cause','Root cause / issues found'],['further','Further work / recommendations']];
 let pdfO=null;
 function collectForPdf(){return mode==='view'&&viewData?(viewData.fields||{}):collect();}
 function pdfJobList(f){f=f||{};const out=[{n:1,label:[f.machine,f.jobNo].filter(Boolean).join(' · ')||'(first job)'}];
-for(let n=2;n<=4;n++){const has=['jobNo','line','area','asset','machine','requested','workDone','cause'].some(k=>String(f['j'+n+'_'+k]||'').trim());if(has)out.push({n:out.length+1,label:[f['j'+n+'_machine'],f['j'+n+'_jobNo']].filter(Boolean).join(' · ')||'(no asset yet)'});}return out;}
+for(let n=2;n<=4;n++){const o={};Object.keys(f).forEach(k=>{if(k.indexOf('j'+n+'_')===0)o[k.slice(3)]=f[k];});if(xjHas(o))out.push({n:n,label:[o.machine,o.jobNo].filter(Boolean).join(' · ')||'(no asset yet)'});}return out;}
 function closePdfModal(){$('pdfModal').classList.remove('show');pdfO=null;}
 function pdfPhotoList(){if(kind==='ppm'){const out=[];pjobs.filter(jobHas).forEach((j,ji)=>(j.issues||[]).slice(0,MAXISS).forEach((iss,q)=>[0,1].forEach(p=>{const src=iss.photos&&iss.photos[p];if(isPic(src))out.push({i:ji*PER+q*2+p,src});})));return out;}
 return(state.photos||[]).map((p,i)=>isPic(p)?{i,src:p}:null).filter(Boolean);}
@@ -1858,7 +1923,7 @@ $('pdfModal').classList.add('show');}
 function paintPdfOpts(){const f=kind==='ppm'?collectP():collect();
 if(!pdfO){pdfO={hide:[],drop:[],photos:pdfPhotoList().map(p=>p.i),photoCols:'',photoSize:'',density:'',noteTitle:'Additional Information',note:'',fields:{}};PDF_EDIT.forEach(x=>pdfO.fields[x[0]]=f[x[0]]||'');}
 const pjl=kind==='ppm'?[]:pdfJobList(f);const multi=pjl.length>1;
-const secs=(kind==='ppm'?PDF_SECS_PPM:PDF_SECS_JOB).filter(s=>!(multi&&s[0]==='Job Details'));const pics=pdfPhotoList();
+const secs=kind==='ppm'?PDF_SECS_PPM:(multi?PDF_SECS_MULTI:PDF_SECS_JOB);const pics=pdfPhotoList();
 $('pdfBody').innerHTML=`<button type="button" class="pdfback" data-pdf="back">‹ Back</button>
       ${multi?`<div class="pdfsec"><b>Jobs on this PDF <small>untick a job to leave it out</small></b>${pjl.map(j=>`<label class="pdfchk pdfjob"><input type="checkbox" data-dropjob="${j.n}" ${pdfO.drop.indexOf(j.n)<0?'checked':''}><span><b>Job ${j.n}</b> ${esc(j.label)}</span></label>`).join('')}</div>`:''}
       <div class="pdfsec"><b>What goes in</b>${secs.map(s=>`<label class="pdfchk"><input type="checkbox" data-hide="${esc(s[0])}" ${pdfO.hide.indexOf(s[0])<0?'checked':''}><span>${esc(s[1])}</span></label>`).join('')}</div>
@@ -2416,11 +2481,15 @@ return!String(v==null?'':v).trim();
 }
 function missingIds(kind,f){
 if(!featOn('requiredChecks'))return[];
-return requiredIds(kind).filter(id=>valueMissing(f,id));
+const req=requiredIds(kind);const out=req.filter(id=>valueMissing(f,id));
+if(kind==='job'&&typeof xjCount==='function')for(let n=2;n<=xjCount()+1;n++)['tStart','tFinish','workDone','status'].forEach(id=>{if(req.indexOf(id)<0)return;const v=f['j'+n+'_'+id];if(!String(v==null?'':v).trim())out.push('j'+n+'_'+id);});
+return out;
 }
-function missingFor(kind,f){return missingIds(kind,f).map(id=>fieldLabel(kind,id.replace(/^custom__/,''))||id);}
+function missLabel(kind,id){const m=String(id).match(/^j(\d)_(.+)$/);if(m)return'Job '+m[1]+' – '+(fieldLabel(kind,m[2])||m[2]);return fieldLabel(kind,id.replace(/^custom__/,''))||id;}
+function missingFor(kind,f){return missingIds(kind,f).map(id=>missLabel(kind,id));}
 function fieldEl(kind,id){
 const root=kind==='ppm'?pform:form;
+const xm=String(id).match(/^j(\d)_(.+)$/);if(xm){const c=typeof xjCardOf==='function'&&xjCardOf(+xm[1]);if(c){c.classList.remove('xjshut');const el=c.querySelector('[name="'+id+'"]');return el&&(el.closest('.f')||el.closest('.grid')||el);}}
 if(id==='status')return $('statusBox')||root.querySelector('[data-field="status"]');
 if(id==='jobType')return $('jobTypePick')||root.querySelector('[data-field="jobType"]');
 if(id==='safeToStart')return(kind==='ppm'?$('psafeSec'):$('safeSec'))||root.querySelector('[data-field="safeToStart"]');
@@ -2430,7 +2499,7 @@ if(wrap)return wrap;
 return root.querySelector('[name="'+id+'"]');
 }
 function showMissing(kind,f){
-const ids=missingIds(kind,f),list=ids.map(id=>fieldLabel(kind,id.replace(/^custom__/,''))||id);
+const ids=missingIds(kind,f),list=ids.map(id=>missLabel(kind,id));
 const box=$('missBox'),ul=$('missList');
 (kind==='ppm'?pform:form).querySelectorAll('.need').forEach(el=>el.classList.remove('need'));
 let first=null;
