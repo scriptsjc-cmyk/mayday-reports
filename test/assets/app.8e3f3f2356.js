@@ -26,7 +26,7 @@ const txt=await resp.text().catch(()=>'');let j=null;try{j=JSON.parse(txt);}catc
 if(/doPost|Script function not found/i.test(txt))throw new Error('The Google side needs updating – in Apps Script deploy a new version with the latest Code.gs');
 throw new Error('NetworkError: unavailable ('+resp.status+')');}
 if(!j||!j.ok)throw new Error((j&&j.error)||'Something went wrong');return j.r;})();
-let lastApiMs=0,submitWaiting=false,slowChoice=null;
+let lastApiMs=0,submitWaiting=false,slowChoice=null,slowNow=0,reportsSlow=false;
 function netOnline(){try{if(localStorage.getItem('mayday-demo-nosignal')==='1')return false;}catch(e){}return navigator.onLine!==false;}
 function netLooksSlow(){
 try{const c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
@@ -37,13 +37,13 @@ return lastApiMs>=6000;}
 function renderNetStatus(){
 const el=$('netStatus');if(!el)return;
 if(!netOnline()){el.hidden=false;el.className='netstat off';el.textContent='No internet connection';return;}
-if(lastApiMs>=6000){el.hidden=false;el.className='netstat slow';el.textContent='Slow connection';return;}
+if(slowNow>0){el.hidden=false;el.className='netstat slow';el.textContent='Taking longer than usual…';return;}
 el.hidden=true;el.textContent='';}
 function hideSlowModal(){const m=$('slowModal');if(m)m.classList.remove('show');}
 function showSlowModal(canPhone){
 const m=$('slowModal');if(!m)return;
 if($('slowPhone'))$('slowPhone').hidden=!canPhone;
-if($('slowText'))$('slowText').textContent='Slow connection – still trying…';
+if($('slowText'))$('slowText').textContent='Taking longer than usual – still sending…';
 m.classList.add('show');}
 async function needNet(opts){
 opts=opts||{};
@@ -62,11 +62,13 @@ let delay=0;try{const x=localStorage.getItem('mayday-demo-slow');if(x)delay=Math
 try{if(fn==='listReports'){const x=localStorage.getItem('mayday-demo-slowlist');if(x)delay=Math.max(delay,Number(x)||0);}}catch(e){}
 const run=async()=>{if(delay)await new Promise(r=>setTimeout(r,delay));return gsRawInner(fn,...a);};
 let announced=false;
-const t=setTimeout(()=>{announced=true;if(submitWaiting)showSlowModal(true);else toast('Slow connection – still trying…');renderNetStatus();},6000);
+const quiet=/^(kbSite2|kbMachine|assetHistory|aiStatus|kbTidySheet|getApp|getClients|getWorkers|listReports)$/.test(fn);
+const t=setTimeout(()=>{announced=true;slowNow++;if(submitWaiting)showSlowModal(true);else if(!quiet)toast('Taking longer than usual – still trying…');renderNetStatus();},6000);
+const done=()=>{clearTimeout(t);lastApiMs=Date.now()-t0;if(announced){slowNow=Math.max(0,slowNow-1);hideSlowModal();}};
 return Promise.resolve().then(run).then(r=>{
-clearTimeout(t);lastApiMs=Date.now()-t0;if(announced)hideSlowModal();renderNetStatus();return r;
+done();renderNetStatus();return r;
 },e=>{
-clearTimeout(t);lastApiMs=Date.now()-t0;if(announced)hideSlowModal();
+done();
 const m=String((e&&e.message)||e||'');
 if(/NetworkError|failed|timed out|unavailable/i.test(m)&&lastApiMs>=6000)toast('The connection is too slow or has dropped. Try again, or save to this phone.');
 renderNetStatus();
@@ -1743,12 +1745,12 @@ $('vBack').addEventListener('click',async()=>{if(mode==='edit'){if(editSnap&&edi
 $('refresh').addEventListener('click',refresh);
 function readCachedReports(){try{const d=JSON.parse(localStorage.getItem(LISTKEY)||'null');if(d&&Array.isArray(d.reports)){reports=d.reports;reportsCached=true;}}catch(e){}}
 function writeCachedReports(){try{localStorage.setItem(LISTKEY,JSON.stringify({at:Date.now(),reports}));}catch(e){}}
-function reportsLoadHtml(){return'<p class="rload empty"><span class="rspinner" aria-hidden="true"></span> Loading reports…</p>';}
+function reportsLoadHtml(){return'<p class="rload empty"><span class="rspinner" aria-hidden="true"></span> '+(reportsSlow?'Still loading – taking longer than usual…':'Loading reports…')+'</p>';}
 function reportsFailHtml(){return'<div class="rfail"><p>No connection, can\'t load reports right now</p><button type="button" class="rretry" data-retry-reports>Retry</button></div>';}
 function reportsCacheHtml(){return'<p class="rcache">Showing last saved list</p>';}
 function reportsHeadHtml(){
 if(reportsStatus==='loading'&&!reportsCached)return reportsLoadHtml();
-if(reportsStatus==='loading'&&reportsCached)return'<p class="rload hnone"><span class="rspinner" aria-hidden="true"></span> Loading reports…</p>'+reportsCacheHtml();
+if(reportsStatus==='loading'&&reportsCached)return'<p class="rload hnone"><span class="rspinner" aria-hidden="true"></span> '+(reportsSlow?'Still loading…':'Loading reports…')+'</p>'+reportsCacheHtml();
 if(reportsStatus==='offline')return reportsFailHtml()+(reportsCached?reportsCacheHtml():'');
 return'';}
 function updateCntLine(){const el=$('cntLine');if(!el)return;
@@ -1762,18 +1764,18 @@ if(!netOnline()){reportsStatus='offline';showReportsUi();return;}
 const gen=++reportsGen;
 if(reportsStatus!=='ok'){reportsStatus='loading';showReportsUi();}
 if(reportsTimer)clearTimeout(reportsTimer);
-reportsTimer=setTimeout(()=>{if(gen===reportsGen&&reportsStatus==='loading'){reportsStatus='offline';showReportsUi();}},8000);
+reportsTimer=setTimeout(()=>{if(gen===reportsGen&&reportsStatus==='loading'){reportsSlow=true;showReportsUi();}},8000);
 try{
 const list=await gs('listReports')||[];
 if(gen!==reportsGen)return;
 if(reportsTimer)clearTimeout(reportsTimer);
-reports=list;reportsCached=false;reportsStatus='ok';
+reports=list;reportsCached=false;reportsStatus='ok';reportsSlow=false;
 writeCachedReports();updateClients();learnFromList();showReportsUi();showSameDayBtns();
 }catch(e){
 if(gen!==reportsGen)return;
 if(reportsTimer)clearTimeout(reportsTimer);
 if(reports.length)reportsCached=true;
-reportsStatus='offline';showReportsUi();
+reportsSlow=false;reportsStatus='offline';showReportsUi();
 }}
 function renderList(){const el=$('list');
 if(!HAS_GS){el.innerHTML='<p class="empty">Shared reports aren\'t available here.</p>';return;}
