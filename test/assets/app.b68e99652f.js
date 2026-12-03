@@ -440,11 +440,11 @@ top.hidden=false;ov.hidden=false;const st=tabSt[k];const S=tabState(k);if(st.j>S
 const f=S.f,defs=TAB_DEF[k],idx=Math.max(0,defs.findIndex(d=>d[0]===st.tab));
 const tabMiss=t=>S.miss.some(x=>x.tab===t);const tabOk=t=>S.parts.filter(p=>p.tab===t).every(p=>p.ok);
 const C=2*Math.PI*21,off=C-C*S.done/Math.max(1,S.total),all=S.done===S.total;
-const title=k==='ppm'?([f.site,f.area].filter(Boolean).join(' · ')||'New PPM sheet'):([f.machine,f.site].filter(Boolean).join(' · ')||'New job report');
+const title=k==='ppm'?([f.site,f.area].filter(Boolean).join(' · ')||'Inspections'):([f.machine,f.site].filter(Boolean).join(' · ')||'Jobs');
 const left=S.miss.length;
 document.body.classList.toggle('tabsui',true);
 top.innerHTML=`<div class="ttrow"><button type="button" class="tthome" data-tthome="1" aria-label="Home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg><span>Home</span></button><svg width="54" height="54" viewBox="0 0 48 48" role="img" aria-label="${S.done} of ${S.total} parts done"><circle cx="24" cy="24" r="21" fill="none" stroke="#2b3037" stroke-width="5"/><circle cx="24" cy="24" r="21" fill="none" stroke="${all?'#2fb35c':'#e23a52'}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 24 24)" class="ttring"/><text x="24" y="29" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">${S.done}/${S.total}</text></svg>
-<div class="tttxt"><span class="ttk">${mode==='view'?'Saved report':(mode==='edit'?'Editing':(k==='ppm'?'New PPM sheet':'New job report'))}</span><b>${esc(title)}</b><span>${mode==='view'?esc(f.reportNo||''):(left?left+' thing'+(left>1?'s':'')+' left':'Ready to save')}</span></div></div>
+<div class="tttxt"><span class="ttk">${mode==='view'?'Saved report':(mode==='edit'?'Editing':(k==='ppm'?'New report · Inspections':'New report · Jobs'))}</span><b>${esc(title)}</b><span>${mode==='view'?esc(f.reportNo||''):(left?left+' thing'+(left>1?'s':'')+' left':'Ready to save')}</span></div></div>
 <div class="ttabs" style="grid-template-columns:repeat(${defs.length},minmax(0,1fr))">${defs.map(([id,lab],i)=>{const sel=id===st.tab;const opt=id==='pics';const ok=id==='ov'||tabOk(id);const mis=tabMiss(id);
 const dot=id==='ov'?'':(mis?'<span class="tdot tmiss">!</span>':(opt?((tabPics(1).length||tabParts(f,1))?'<span class="tdot tok"></span>':'<span class="tdot topt"></span>'):(ok?'<span class="tdot tok"></span>':'')));
 return`<button type="button" class="ttab${sel?' on':''}" data-tgo="${id}" aria-label="${esc(lab)}"${sel?' aria-current="page"':''}><span class="tico">${TAB_ICON[id]}${dot}</span><span class="tlab">${esc(lab)}</span></button>`;}).join('')}
@@ -475,7 +475,7 @@ function ovRender(k,S){const ov=$(k==='ppm'?'pOvPanel':'ovPanel');if(!ov)return;
 const left=S.miss;const ban=left.length?`<div class="ovban ovban-miss"><span><b>${left.length} thing${left.length>1?'s':''} left</b><small>${esc(left.slice(0,3).map(x=>x.label).join(' · '))}${left.length>3?' …':''}</small></span><button type="button" data-tgo="${left[0].tab}" data-tj="${left[0].j}">Fix it</button></div>`
 :`<div class="ovban ovban-ok"><span><b>${mode==='view'?'Saved report':'All done – ready to save'}</b><small>${mode==='view'?'Tap any card to see it':'Check it over, then Save'}</small></span></div>`;
 const add=(k==='job'&&mode!=='view'&&S.nJobs<XJ_MAX)?`<button type="button" class="ovaddjob" data-ovadd="1">${'<svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="6" width="20" height="20" rx="5" fill="#dfe3e9"/><rect x="10" y="2" width="20" height="20" rx="5" fill="#fff" stroke="#b9c0ca" stroke-width="1.5"/><path d="M20 7v10M15 12h10" stroke="#c8102e" stroke-width="2.4" stroke-linecap="round"/></svg>'}<span><b>Another job, same permit</b><small>Up to ${XJ_MAX} · different permit = a new report</small></span></button>`:'';
-ov.innerHTML=(k==='job'?tqBanner()+bfAll():'')+(mode==='view'?'':ban)+ovMini(k,S)+add;if(k==='job')bfPastLoad();}
+ov.innerHTML=(mode==='new'||mode==='view'?`<div class="partbar">${partBarHtml(k)}</div>`:'')+(k==='job'?tqBanner()+bfAll():'')+(mode==='view'?'':ban)+ovMini(k,S)+add;if(k==='job')bfPastLoad();}
 function tabGo(k,tab,j){const st=tabSt[k];st.tab=tab;if(j)st.j=j;if(typeof unfoldAll==='function')unfoldAll();tabRender(k);
 const fm=k==='ppm'?pform:form;fm.querySelectorAll('[data-tab]:not(.tabhide),[data-xpart]:not(.tabhide)').forEach((el,i)=>{el.classList.remove('tabin');void el.offsetWidth;el.style.animationDelay=(i*50)+'ms';el.classList.add('tabin');});
 const top=$(k==='ppm'?'pTabTop':'tabTop');if(top){const y=top.getBoundingClientRect().top+window.scrollY-4;if(window.scrollY>y)window.scrollTo({top:y,behavior:reduceMotion()?'auto':'smooth'});}}
@@ -858,7 +858,13 @@ $('tAccept').textContent='Use for this report';$('tAddAsset').hidden=true;}else 
 {const br=parsed.brief||parsed.requested||'';const kp=parsed.keyPoints||[];const sf=((parsed.more||{}).safety||[]).slice(0,4);
 $('tBrief').hidden=!(br||kp.length);$('tBrief').innerHTML=(br||kp.length)?`<b>🧭 What this job wants you to do</b>${br?`<p>${esc(br)}</p>`:''}${kp.length?`<ol>${kp.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${sf.length?`<div class="tbsafe">⚠️ ${sf.map(esc).join(' · ')}</div>`:''}`:'';
 const cs=parsed.checkSheet;$('tChk').hidden=!cs;$('tChk').innerHTML=cs?`<b>📋 This job has a check sheet – ${cs.items.length} checks</b><span>${esc(cs.title||'')}</span><ul>${cs.items.slice(0,5).map(x=>`<li>${esc(x.t)}${x.kind==='reading'?` <small>(${esc(chkExp(x)||'reading')})</small>`:''}</li>`).join('')}${cs.items.length>5?`<li class="more">…and ${cs.items.length-5} more</li>`:''}</ul><small>It opens as soon as you tap <i>${scanFor==='job'?'Use for this report':'Add inspection'}</i> – tick each one off as you go.</small>`:'';}
+{const want=parsed.ticketType==='inspection'?'ppm':parsed.ticketType==='job'?'job':scanFor;if(ticketDraft)ticketDraft.route=want;tRoutePaint();}
 $('ticketModal').classList.add('show');}
+function tRoutePaint(){let el=$('tRoute');if(!el){el=document.createElement('div');el.id='tRoute';el.className='troute';$('tBrief').before(el);}
+const r=ticketDraft&&ticketDraft.route||scanFor;const insp=r==='ppm';
+el.innerHTML=`<span>${insp?'📋':'🔧'}</span><span><b>${insp?'This is an inspection':'This is a job'}</b><small>${insp?'It goes in Inspections on this report':'It goes in Jobs on this report'}</small></span><button type="button" data-troute="${insp?'job':'ppm'}">${insp?'Make it a job':'Make it an inspection'}</button>`;
+const n=((ticketDraft&&ticketDraft.parsed&&ticketDraft.parsed.assets)||[]).length;const acc=$('tAccept');if(acc)acc.textContent=insp?(n>1?'Add '+n+' inspections':'Add inspection'):'Use for this report';$('tAddAsset').hidden=!insp;}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-troute]');if(!b||!ticketDraft)return;ticketDraft.route=b.dataset.troute;tRoutePaint();});
 function jobTicketApply(d,parsed,show){const pre=(typeof scanJob!=='undefined'&&scanJob>1)?'j'+scanJob+'_':'';const cs=chkFromParsed(parsed);
 fillJobFromTicket(d,parsed);
 if(cs){const el=form.elements[pre+'checks'];if(el){el.value=JSON.stringify(cs);el.dispatchEvent(new Event('input',{bubbles:true}));if(typeof save==='function')save(true);}chkPaint();
@@ -873,32 +879,38 @@ function jobFree(){const filled=[];const has=pre=>!!String((form.elements[pre+'m
 if(!has(''))filled.push(1);document.querySelectorAll('#moreJobs .xjob').forEach(x=>{if(!has('j'+x.dataset.xj+'_'))filled.push(+x.dataset.xj);});
 const n=1+document.querySelectorAll('#moreJobs .xjob').length;return{empty:filled,room:filled.length+Math.max(0,XJ_MAX-n)};}
 function sortShow(jobs,skipped,fromQueue){sortCur={jobs:jobs.map(j=>Object.assign({on:true},j)),skipped:skipped||[],fromQueue:!!fromQueue};chkModalEl();sortRender();$('chkModal').classList.add('show');document.body.classList.add('chkopen');}
-function sortRender(){const m=$('chkModal');const S=sortCur;const on=S.jobs.filter(j=>j.on);const ppm=scanFor==='ppm';const room=ppm?99:jobFree().room;
-const use=Math.min(on.length,room),wait=on.length-use;
+function sortType(j){return j.type||(j.parsed&&j.parsed.ticketType==='inspection'?'ppm':j.parsed&&j.parsed.ticketType==='job'?'job':(scanFor==='ppm'?'ppm':'job'));}
+function sortRender(){const m=$('chkModal');const S=sortCur;const on=S.jobs.filter(j=>j.on);const jo=on.filter(j=>sortType(j)==='job'),io=on.filter(j=>sortType(j)==='ppm');
+const room=kind==='job'?jobFree().room:(()=>{const b=partBundle();return Math.max(0,XJ_MAX-partCount('job',b));})();
+const use=Math.min(jo.length,room),wait=jo.length-use;
 let box=m.querySelector('.chkbox');if(box)m.classList.add('still');else{m.classList.remove('still');box=document.createElement('div');box.className='chkbox';m.innerHTML='';m.appendChild(box);}const top=(box.querySelector('.chkscroll')||{}).scrollTop||0;
-box.innerHTML=`<div class="chkhd"><div class="chktop"><b>📚 ${S.fromQueue?'Tickets waiting':'Sorted into '+S.jobs.length+' job'+(S.jobs.length>1?'s':'')}</b><button type="button" class="chkx" data-sortx>Cancel</button></div>
-<small class="chkcnt">${S.fromQueue?'From the pile you scanned earlier':'The AI put each ticket’s pages together and in order'}</small></div>
+const pl=(n,w)=>n+' '+w+(n===1?'':'s');
+box.innerHTML=`<div class="chkhd"><div class="chktop"><b>📚 ${S.fromQueue?'Tickets waiting':'Sorted into '+pl(S.jobs.length,'ticket')}</b><button type="button" class="chkx" data-sortx>Cancel</button></div>
+<small class="chkcnt">${S.fromQueue?'From the pile you scanned earlier':pl(S.jobs.filter(j=>sortType(j)==='job').length,'job')+' · '+pl(S.jobs.filter(j=>sortType(j)==='ppm').length,'inspection')+' – tap 🔧/📋 to change'}</small></div>
 <div class="chkscroll">${S.skipped.length?`<div class="sortskip">🗑 Left out: ${S.skipped.map(s=>'page '+s.page+(s.why?' ('+esc(s.why)+')':'')).join(' · ')}</div>`:''}
-${S.jobs.map((j,i)=>{const p=j.parsed,a=(p.assets||[])[0]||{};const cs=p.checkSheet;return`<div role="button" tabindex="0" class="sortjob${j.on?' on':''}" data-sortj="${i}">
+${S.jobs.map((j,i)=>{const p=j.parsed,a=(p.assets||[])[0]||{};const cs=p.checkSheet;const ty=sortType(j);return`<div role="button" tabindex="0" class="sortjob${j.on?' on':''}" data-sortj="${i}">
 <span class="sorttick">${j.on?'✓':''}</span>${j.thumb?`<img src="${safeSrc(j.thumb)}" alt="">`:'<span class="sortnoimg">📄</span>'}
-<span class="sortinfo"><b>${esc(a.machineName||p.task||'Job '+(i+1))}</b><small>${esc([p.wo&&'WO '+p.wo,(a.motor||a.tag)&&(a.tag||a.motor),a.line].filter(Boolean).join(' · '))}</small>
+<span class="sortinfo"><b>${esc(a.machineName||p.task||'Ticket '+(i+1))}</b><small>${esc([p.wo&&'WO '+p.wo,(a.motor||a.tag)&&(a.tag||a.motor),a.line].filter(Boolean).join(' · '))}</small>
 <small class="sortbr">${esc(p.brief||p.requested||p.task||'')}</small>
-<span class="sorttags">${j.pages&&j.pages.length?`<em>${j.pages.length} page${j.pages.length>1?'s':''}</em>`:''}${cs?`<em class="g">📋 check sheet</em>`:''}${(p.more&&p.more.parts||[]).length?`<em>🔩 ${p.more.parts.length} part${p.more.parts.length>1?'s':''}</em>`:''}</span></span></div>`;}).join('')}
-${!ppm&&wait>0?`<div class="sortnote">📋 <b>${use}</b> fit on this report (up to ${XJ_MAX} jobs, same permit). The other <b>${wait}</b> will wait – you’ll see them when you start your next report.</div>`:''}
-${!ppm&&!use&&on.length?`<div class="sortnote">This report is full. Save it, then start a new report – the tickets will be waiting.</div>`:''}
-<button type="button" class="dbbtn primary" data-sortgo ${on.length?'':'disabled'}>${ppm?`Add ${on.length} as inspection${on.length===1?'':'s'}`:use?`Put ${use} on this report${wait?' · keep '+wait+' for later':''}`:`Keep ${on.length} for later`}</button></div>`;
+<span class="sorttags"><em class="ty ${ty}" data-sortt="${i}">${ty==='ppm'?'📋 Inspection':'🔧 Job'}</em>${j.pages&&j.pages.length?`<em>${pl(j.pages.length,'page')}</em>`:''}${cs?`<em class="g">📋 check sheet</em>`:''}${(p.more&&p.more.parts||[]).length?`<em>🔩 ${pl(p.more.parts.length,'part')}</em>`:''}</span></span></div>`;}).join('')}
+${wait>0?`<div class="sortnote">🔧 <b>${use}</b> job${use===1?'':'s'} fit on this report (up to ${XJ_MAX}, same permit). The other <b>${wait}</b> will wait – you’ll see them when you start your next report.${io.length?' All '+pl(io.length,'inspection')+' go on this report.':''}</div>`:''}
+<button type="button" class="dbbtn primary" data-sortgo ${on.length?'':'disabled'}>${[use&&('Add '+pl(use,'job')),io.length&&('Add '+pl(io.length,'inspection')),wait&&('keep '+wait+' for later')].filter(Boolean).join(' · ')||'Nothing ticked'}</button></div>`;
 const sc=box.querySelector('.chkscroll');if(sc&&top)sc.scrollTop=top;}
-function sortGo(){const S=sortCur;if(!S)return;const on=S.jobs.filter(j=>j.on);closeSort();
-if(scanFor==='ppm'){let n=0;on.forEach(j=>{n+=ppmTicketApply(ticketD(j.parsed,j.photo||j.thumb||null),j.parsed);});toast('Added '+n+' inspection'+(n===1?'':'s')+' from '+on.length+' ticket'+(on.length===1?'':'s'));return;}
-let free=jobFree();const use=on.slice(0,free.room),rest=on.slice(free.room);
+async function sortGo(){const S=sortCur;if(!S)return;const on=S.jobs.filter(j=>j.on);closeSort();
+const jo=on.filter(j=>sortType(j)==='job'),io=on.filter(j=>sortType(j)==='ppm');let ni=0,nu=0,nw=0;
+const doIns=async()=>{if(!io.length)return;if(kind!=='ppm')await partSwitch('ppm',{quiet:true});io.forEach(j=>{ni+=ppmTicketApply(ticketD(j.parsed,j.photo||j.thumb||null),j.parsed)||0;});};
+const doJobs=async()=>{if(!jo.length&&!S.fromQueue)return;if(kind!=='job')await partSwitch('job',{quiet:true});
+let free=jobFree();const use=jo.slice(0,free.room),rest=jo.slice(free.room);nu=use.length;nw=rest.length;
 const q=tqGet().filter(x=>!S.fromQueue||!S.jobs.some(j=>j.qid&&j.qid===x.qid));
 rest.forEach(j=>q.push({qid:j.qid||('q'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),parsed:j.parsed,thumb:j.thumb||null,pages:j.pages||[]}));tqSet(q);
-use.forEach((j,i)=>{free=jobFree();let slot=free.empty[0];if(!slot){$('addJobBtn')&&$('addJobBtn').click();slot=1+document.querySelectorAll('#moreJobs .xjob').length;}
-scanJob=slot;jobTicketApply(ticketD(j.parsed,null),j.parsed,false);});scanJob=1;
-chkPaint();if(tabsOn())setTimeout(()=>tabGo('job','ov',1),250);
-toast(use.length?('Filled in '+use.length+' job'+(use.length===1?'':'s')+' from the tickets'+(rest.length?' · '+rest.length+' waiting for your next report':'')):(rest.length+' tickets kept for your next report'));}
+use.forEach(j=>{free=jobFree();let slot=free.empty[0];if(!slot){$('addJobBtn')&&$('addJobBtn').click();slot=1+document.querySelectorAll('#moreJobs .xjob').length;}
+scanJob=slot;jobTicketApply(ticketD(j.parsed,null),j.parsed,false);});scanJob=1;chkPaint();};
+if(kind==='ppm'){await doIns();await doJobs();}else{await doJobs();await doIns();}
+partPaint();if(tabsOn())setTimeout(()=>tabGo(kind,'ov',1),250);
+const bits=[nu&&(nu+' job'+(nu===1?'':'s')),ni&&(ni+' inspection'+(ni===1?'':'s'))].filter(Boolean);
+toast((bits.length?'Added '+bits.join(' and ')+' from the tickets':'Nothing added')+(nw?' · '+nw+' waiting for your next report':''));}
 function closeSort(){$('chkModal').classList.remove('show','still');document.body.classList.remove('chkopen');$('chkModal').innerHTML='';sortCur=null;}
-document.addEventListener('click',e=>{if(!sortCur)return;const j=e.target.closest('[data-sortj]');if(j){sortCur.jobs[+j.dataset.sortj].on=!sortCur.jobs[+j.dataset.sortj].on;sortRender();return;}
+document.addEventListener('click',e=>{if(!sortCur)return;const ty=e.target.closest('[data-sortt]');if(ty){e.stopPropagation();const j=sortCur.jobs[+ty.dataset.sortt];j.type=sortType(j)==='ppm'?'job':'ppm';sortRender();return;}const j=e.target.closest('[data-sortj]');if(j){sortCur.jobs[+j.dataset.sortj].on=!sortCur.jobs[+j.dataset.sortj].on;sortRender();return;}
 if(e.target.closest('[data-sortx]')){closeSort();return;}if(e.target.closest('[data-sortgo]')){sortGo();}},true);
 function tqOpen(){const q=tqGet();if(!q.length)return;scanFor='job';sortShow(q.map(x=>({qid:x.qid,parsed:x.parsed,thumb:x.thumb,pages:x.pages})),[],true);}
 function collectTicketModal(){const assets=[...$('tAssets').querySelectorAll('.tasset')].map(el=>({
@@ -909,8 +921,10 @@ $('tAssets').insertAdjacentHTML('beforeend',tAssetHtml({flocName:'',motor:'',ext
 $('tAssets').addEventListener('click',e=>{if(!e.target.classList.contains('tadel'))return;const box=e.target.closest('.tasset');if(box&&$('tAssets').children.length>1)box.remove();
 [...$('tAssets').querySelectorAll('.tasset')].forEach((el,i)=>{const b=el.querySelector('b');if(b)b.textContent='Asset '+(i+1);});});
 $('tCancel').addEventListener('click',()=>{$('ticketModal').classList.remove('show');ticketDraft=null;});
-$('tAccept').addEventListener('click',()=>{const d=collectTicketModal();$('ticketModal').classList.remove('show');
+$('tAccept').addEventListener('click',async()=>{const d=collectTicketModal();$('ticketModal').classList.remove('show');
 if(!d.assets.length){toast('Add at least one asset');return;}
+{const route=(ticketDraft&&ticketDraft.route)||scanFor;if(route!==scanFor){const keep=ticketDraft;await partSwitch(route,{quiet:true});scanFor=route;ticketDraft=keep;
+if(route==='job'){let fr=jobFree();if(!fr.empty.length&&fr.room>0){$('addJobBtn')&&$('addJobBtn').click();fr=jobFree();}if(!fr.empty.length){toast('This report already has '+XJ_MAX+' jobs – start a new report for this one');ticketDraft=null;return;}scanJob=fr.empty[0];}}}
 if(scanFor==='job'){const parsed=(ticketDraft&&ticketDraft.parsed)||{};ticketDraft=null;jobTicketApply(d,parsed,true);return;}
 const added=ppmTicketApply(d,(ticketDraft&&ticketDraft.parsed)||{},true);ticketDraft=null;if(added===false)return;});
 function ppmTicketApply(d,parsed,show){
@@ -970,7 +984,7 @@ tag:t,equipNo:String(a.equipmentNo||'').replace(/\s/g,''),line:a.line||'',machin
 extra:[a.functionalLocation&&('Functional Location: '+a.functionalLocation),a.equipmentText&&('Equipment: '+a.equipmentText),h.workType&&('Work Type: '+h.workType),h.priority&&('Priority: '+h.priority),h.activity&&('Maint. Activity Type: '+h.activity),h.plan&&('Maintenance Plan: '+h.plan),h.start&&('Basic Start Date: '+h.start),ai.handwrittenNotes&&('Handwritten: '+ai.handwrittenNotes)].filter(Boolean).join('\n')};});
 const fq=String(ai.frequencyDays||'').match(/\d+/);
 const cs=ai.checkSheet||{};const csItems=(cs.items||[]).filter(x=>x&&String(x.text||'').trim()).slice(0,80).map(x=>({t:String(x.text).trim().slice(0,200),kind:/read/i.test(x.kind||'')?'reading':/note/i.test(x.kind||'')?'note':'check',unit:String(x.unit||'').slice(0,12),exp:String(x.expected||'').slice(0,40)}));
-return{wo:String(ai.workOrder||'').replace(/\s/g,''),task:ai.shortText||'',requested:String(ai.workRequested||'').trim(),assets,header:h,extra:'',ok:!!(ai.workOrder||assets.length),ai:true,simpleSteps:(ai.simpleSteps||[]).map(x=>String(x||'').trim()).filter(Boolean).slice(0,15),brief:String(ai.brief||'').trim().slice(0,600),keyPoints:(ai.keyPoints||[]).map(x=>String(x||'').trim()).filter(Boolean).slice(0,6),checkSheet:(cs.present!==false&&csItems.length>=2)?{title:String(cs.title||'Check sheet').slice(0,80),items:csItems}:null,_text:JSON.stringify(ai),
+return{wo:String(ai.workOrder||'').replace(/\s/g,''),task:ai.shortText||'',requested:String(ai.workRequested||'').trim(),assets,header:h,extra:'',ok:!!(ai.workOrder||assets.length),ai:true,ticketType:/insp|ppm|check/i.test(String(ai.ticketType||''))?'inspection':(ai.ticketType?'job':''),simpleSteps:(ai.simpleSteps||[]).map(x=>String(x||'').trim()).filter(Boolean).slice(0,15),brief:String(ai.brief||'').trim().slice(0,600),keyPoints:(ai.keyPoints||[]).map(x=>String(x||'').trim()).filter(Boolean).slice(0,6),checkSheet:(cs.present!==false&&csItems.length>=2)?{title:String(cs.title||'Check sheet').slice(0,80),items:csItems}:null,_text:JSON.stringify(ai),
 more:{tags,freqDays:fq?fq[0]:'',shortText:ai.shortText||'',safety:(ai.safety||[]).slice(0,8),tools:(ai.tools||[]).slice(0,12),steps:(ai.steps||[]).slice(0,20),
 parts:(ai.parts||[]).map(p=>({material:String(p.material||'').replace(/\s/g,''),desc:p.description||'',bin:p.bin||'',plantStore:p.storeLocation||'',nonStock:!!p.nonStock,qty:String(p.qtyRequired||'').trim(),unit:String(p.unit||'').trim()})).filter(p=>p.material||p.desc).slice(0,20)}};}
 function scanPrep(f){return readFile(f).then(raw=>shrinkURL(raw,1400,.78));}
@@ -2313,7 +2327,7 @@ try{if(localStorage.getItem(sk('mayday-dark'))==='1')document.body.classList.add
 $('darkToggle').checked=document.body.classList.contains('dark');
 $('darkToggle').addEventListener('change',e=>{document.body.classList.toggle('dark',e.target.checked);try{localStorage.setItem(sk('mayday-dark'),e.target.checked?'1':'0');}catch(x){}});
 function curForm(){return kind==='ppm'?pform:form;}
-function setMode(m){setTimeout(()=>{try{chkPaint();}catch(e){}},0);navGen++;const prevMode=mode,prevKind=kind;mode=m;closeTeams();if(prevMode!==m||prevKind!==kind)unfoldAll();const list=m==='list',edit=m==='edit',ppm=kind==='ppm',home=m==='home';
+function setMode(m){setTimeout(()=>{try{chkPaint();partPaint();}catch(e){}},0);navGen++;const prevMode=mode,prevKind=kind;mode=m;closeTeams();if(prevMode!==m||prevKind!==kind)unfoldAll();const list=m==='list',edit=m==='edit',ppm=kind==='ppm',home=m==='home';
 const sett=m==='settings';
 const peek=m==='kbpeek';
 if(!peek&&prevMode==='kbpeek'&&m!==(dbFromReport&&dbFromReport.mode))dbFromReport=null;
@@ -2384,9 +2398,39 @@ setParts(r.parts);fill(r.fields||{});showPhotos();
 videos=(r.videos||[]).map(v=>({id:v.id,url:v.url,cap:v.cap||'',name:'',size:0}));renderVideos();sizePads();grow();roEmpty();
 viewData=r;
 $('viewText').textContent=((r.fields&&r.fields.reportNo)||'Report')+(r.emailedTo?' · emailed':'');
-showOpenSkel(false);learnSuggest(r.fields||{});if(pending)await loadReportPhotos(id);
+showOpenSkel(false);learnSuggest(r.fields||{});setTimeout(partPaint,0);if(pending)await loadReportPhotos(id);
 }catch(e){$('viewText').textContent='Could not load report';showOpenSkel(false);}}
-$('tabNew').addEventListener('click',async()=>{if(!(mode==='new'&&kind==='job')&&jobDraftHas())await parkStored('job');openWorking('job');maybeStart();});
+$('tabNew').addEventListener('click',async()=>{if(!jobDraftHas()&&ppmDraftHas()){openWorking('ppm');return;}if(!(mode==='new'&&kind==='job')&&jobDraftHas())await parkStored('job');openWorking('job');maybeStart();});
+let scanAuto=false;
+const PART_SHARED=['client','site','date','area','permit','permitWriter','permitUrl','permitExtra','engineers','teamTicked','teamOther','safeHazText','safeHazards','safeCtrlText','safeControls','completedBy','clientEmail','bundle'];
+function partBundle(){let b=(form.bundle&&form.bundle.value)||(pform.bundle&&pform.bundle.value)||'';if(!b)b='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+[form,pform].forEach(f=>{if(f.bundle&&f.bundle.value!==b){f.bundle.value=b;}});try{if(kind==='ppm')psave(true);else save(true);}catch(e){}return b;}
+function partDraft(k){try{return JSON.parse(localStorage.getItem(k==='ppm'?PPMKEY:KEY)||'null');}catch(e){return null;}}
+function partCount(k,b){const d=partDraft(k);if(!d||!d.fields||(b&&d.fields.bundle!==b))return 0;
+if(k==='ppm')return(d.jobs||[]).filter(j=>j.wo||j.asset||j.motor).length;
+const f=d.fields;let n=0;['',...[2,3,4].map(x=>'j'+x+'_')].forEach(p=>{if(String(f[p+'machine']||f[p+'jobNo']||f[p+'workDone']||'').trim())n++;});return n;}
+function partOtherHas(k,b){return partCount(k,b)>0;}
+async function partSwitch(target,opts){opts=opts||{};const b=partBundle();
+const src=kind==='ppm'?collectP():collect();try{if(kind==='ppm')psave(true);else save(true);}catch(e){}
+const d=partDraft(target);if(d&&d.fields&&d.fields.bundle!==b&&workingHas(target))await parkStored(target);
+openWorking(target);
+const cur=target==='ppm'?collectP():collect();const m=Object.assign({},cur);
+PART_SHARED.forEach(k=>{if(src[k]!==undefined&&src[k]!==''&&(k==='bundle'||!String(cur[k]||'').trim()||cur.bundle!==b))m[k]=src[k];});m.bundle=b;
+if(target==='ppm'){fillP(m);renderChips(pform);psave(true);renderJobs();}else{fill(m);renderChips(form);save(true);try{xjSync();}catch(e){}}
+partPaint();if(!opts.quiet)toast(target==='ppm'?'Inspections on this report – same site and permit':'Jobs on this report – same site and permit');window.scrollTo(0,0);}
+function partNext(k){setTimeout(async()=>{await partSwitch(k,{quiet:true});setTimeout(()=>$('submitBtn').click(),400);},700);}
+var partLinks={};
+function partBarHtml(k){if(mode==='view'){const b=String(((k==='ppm'?pform:form).bundle||{}).value||'');if(!b)return'';const L=partLinks[b];
+if(!L){if(HAS_GS&&netOnline()){partLinks[b]='…';gs('bundleOf',b).then(r=>{partLinks[b]=r||[];partPaint();}).catch(()=>{delete partLinks[b];});}return'';}
+const other=(Array.isArray(L)?L:[]).filter(x=>x.id!==viewing);if(!other.length)return'';
+return`<div class="partlinks">${other.map(x=>`<div role="button" tabindex="0" class="plink" data-plink="${esc(x.id)}"><span>${x.kind==='ppm'?'📋':'🔧'}</span><span><b>${x.kind==='ppm'?'Inspections':'Jobs'} on this visit</b><small>${esc(x.reportNo)} – same report, its own PDF</small></span><span class="go">›</span></div>`).join('')}</div>`;}
+if(mode!=='new')return'';const b=(k==='ppm'?pform:form).bundle.value;const nj=k==='job'?partNow('job'):partCount('job',b),np=k==='ppm'?partNow('ppm'):partCount('ppm',b);
+return`<div class="partpills"><div role="button" tabindex="0" class="ppill${k==='job'?' on':''}" data-part="job"><span>🔧</span><b>Jobs</b><em>${nj||'＋'}</em></div><div role="button" tabindex="0" class="ppill${k==='ppm'?' on':''}" data-part="ppm"><span>📋</span><b>Inspections</b><em>${np||'＋'}</em></div></div>
+${nj&&np?`<small class="partnote">One report, two PDFs – Save sends both.</small>`:''}`;}
+function partNow(k){if(k==='ppm')return(pjobs||[]).filter(j=>j.wo||j.asset||j.motor).length;let n=0;['',...[2,3,4].map(x=>'j'+x+'_')].forEach(p=>{const g=x=>String((form.elements[p+x]||{}).value||'').trim();if(g('machine')||g('jobNo')||g('workDone'))n++;});return n;}
+function partPaint(){document.querySelectorAll('[data-partbar]').forEach(s=>{s.innerHTML=s.dataset.partbar===kind?partBarHtml(s.dataset.partbar):'';});document.querySelectorAll('#ovPanel .partbar').forEach(s=>{s.innerHTML=partBarHtml(kind);});}
+document.addEventListener('click',e=>{const l=e.target.closest('[data-plink]');if(l){e.preventDefault();openReport(l.dataset.plink);}},true);
+document.addEventListener('click',e=>{const p=e.target.closest('[data-part]');if(!p)return;e.preventDefault();if(p.dataset.part===kind)return;partSwitch(p.dataset.part);},true);
 let startOn=false;
 function maybeStart(){if(window.__demo&&!/[?&]start=1/.test(location.search))return;
 if(mode!=='new'||kind!=='job')return;const v=n=>String((form[n]&&form[n].value)||'').trim();if(v('client')||v('site')||v('permit'))return;showStart();}
@@ -2403,7 +2447,7 @@ let ex=null;try{ex=form.permitExtra.value?JSON.parse(form.permitExtra.value):nul
 const certs=((ex&&ex.hazards)||[]).filter(h=>!/authority to work|permit to work/i.test(h));
 const rows=[['Type',ex&&ex.permitType],['Valid',ex&&(ex.startsOn||ex.expiresOn)&&((ex.startsOn||'?')+' – '+(ex.expiresOn||'?'))],['Job',ex&&ex.jobDetails],['Certificates',certs.join(', ')]].filter(r=>r[1]);
 $('stInfo').hidden=!rows.length;$('stInfo').innerHTML=rows.map(r=>`<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')+(certs.length?'<small>Ticked in Safety for you</small>':'');
-$('stGo').textContent='Start report';}
+}
 function showStart(){startOn=true;startPaint();$('startModal').classList.add('show');}
 function endStart(){startOn=false;$('startModal').classList.remove('show');renderChips(form);syncPermitScan(form);xjSync();save(true);}
 function stSet(n,v){form[n].value=v;if(n==='client'||n==='site')delete form[n].dataset.typing;form[n].dispatchEvent(new Event('input',{bubbles:true}));}
@@ -2413,7 +2457,9 @@ $('stClientOther').dataset.open='';const same=form.client.value===v;stSet('clien
 if(!same&&cl&&cl[1].length===1)stSet('site',cl[1][0]);startPaint();return;}
 if(b.dataset.sts!==undefined){const v=b.dataset.sts;if(!v){$('stSiteOther').dataset.open='1';stSet('site','');startPaint();$('stSiteOther').focus();return;}$('stSiteOther').dataset.open='';stSet('site',form.site.value===v?'':v);startPaint();return;}
 if(b.id==='stScan'){$('startModal').classList.remove('show');openPermitScan(form);return;}
-if(b.id==='stGo'||b.id==='stSkip')endStart();});
+if(b.id==='stGo'||b.id==='stSkip')endStart();
+if(b.id==='stGoScan'){endStart();partBundle();setTimeout(()=>{scanFor='job';scanJob=1;scanAuto=true;const fi=$('jobTicketFile')||document.querySelector('#form [data-scan="job"]');const btn=document.querySelector('#form [data-scan="job"]');if(btn)btn.click();},150);}
+if(b.id==='stGoInsp'){endStart();partSwitch('ppm');}});
 $('stClientOther').addEventListener('input',e=>{form.client.dataset.typing='1';form.client.value=e.target.value;startPaint();});
 $('stSiteOther').addEventListener('input',e=>{form.site.dataset.typing='1';form.site.value=e.target.value;});
 $('stPermit').addEventListener('input',e=>{form.permit.value=e.target.value;});
@@ -2545,13 +2591,16 @@ const resetForm=()=>{if(item.kind==='ppm'){clearPpmDraft();if(mode==='new'&&kind
 let res=null,fail='',net=false;
 if(stored){const r=await runOutbox({watch:item.id,step:s=>{setSubmitLabel(s);}});res=r.sent[item.id]||null;fail=r.failed[item.id]||'';net=!res&&!fail;}
 else{try{res=await sendItem(item,s=>{setSubmitLabel(s);});}catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');if(isNet(m))net=true;else fail=m;}}
+const otherK=item.kind==='ppm'?'job':'ppm',bun=(item.fields||{}).bundle||'';const goOn=()=>bun&&partOtherHas(otherK,bun);
 if(res){resetForm();
-let msg=(item.kind==='ppm'?'PPM sheet ':'Report ')+res.reportNo+' saved to server';
+let msg=(item.kind==='ppm'?'Inspections ':'Report ')+res.reportNo+' saved to server';
+if(goOn()){toast(msg+' – now saving the '+(otherK==='ppm'?'inspections':'jobs')+' on this report…');partNext(otherK);return;}
 if(res.pdf==='later')msg+=(res.emailed?'':' – PDF on its way');else if(!res.pdf)msg+=' – but the PDF failed';else if(res.emailed)msg+=' & emailed to '+res.emailed;else if(res.emailError)msg+=' – email failed: '+res.emailError;else msg+=' – PDF saved';
 toast(msg);{const g=navGen;await refresh();if(navGen===g)await openReport(res.id);}
 if(wantEmail&&!res.emailed&&viewing===res.id&&viewData)$('vEmail').click();return;}
 if(fail){if(stored){await IDB.rm(item.id).catch(()=>{});obItems=obItems.filter(i=>i.id!==item.id);renderOutbox();}
 toast(fail);return;}
+if(stored&&goOn()){resetForm();toast('No signal – saved to phone. Now the '+(otherK==='ppm'?'inspections':'jobs')+'…');partNext(otherK);return;}
 if(stored){resetForm();if(mode==='new'){viewing=null;setMode('home');}toast('No signal – saved to phone and will send automatically.'+(wantEmail?' Email it from All reports once it has gone.':''));window.scrollTo(0,0);}
 else toast('No signal – saved to phone. Press Save to server again when you have signal.');}
 async function outboxToDraft(it){const ok_=it.kind==='ppm'?'ppm':'job';if(workingHas(ok_))await parkStored(ok_);
