@@ -784,7 +784,7 @@ const o=pre?null:(typeof dbxGet==='function'?dbxGet():null);let id=o&&o.machineI
 if(!id){const nm=String((form.elements[pre+'machine']||{}).value||'').trim().toLowerCase(),mn=String((form.elements[pre+'asset']||{}).value||'').replace(/\s/g,'').toUpperCase();const ms=(typeof dbxSite!=='undefined'&&dbxSite&&dbxSite.machines)||[];
 const g=ms.find(m=>(mn&&String(m.tags||'').replace(/\s/g,'').toUpperCase().split(/[,;]/).includes(mn))||(nm&&String(m.name||'').toLowerCase()===nm));id=g&&g.id;}
 if(!id){box.hidden=true;continue;}
-let d=bfPast[id];if(!d){d=await dbLoadCache('db-m-'+id);if(!d&&netOnline()){try{d=await gs('kbMachine',id);dbSaveCache('db-m-'+id,d);}catch(e){}}if(d)bfPast[id]=d;}
+let d=bfPast[id];if(!d){d=await dbLoadCache('db-m-'+id);if(!d&&netOnline()){try{d=await gsDb('kbMachine',id);dbSaveCache('db-m-'+id,d);}catch(e){}}if(d)bfPast[id]=d;}
 if(!d||!d.log){box.hidden=true;continue;}
 const jobs=d.log.filter(l=>/job|ppm|report/.test(l.type)).slice(0,3),probs=d.log.filter(l=>l.type==='problem').slice(0,3);
 if(!jobs.length&&!probs.length){box.hidden=true;continue;}
@@ -1423,7 +1423,13 @@ function dbRoot(){return $('dbRoot');}
 function dbMach(id){return(dbData&&dbData.machines||[]).find(m=>m.id===id)||(dbM&&dbM.machine&&dbM.machine.id===id?dbM.machine:null);}
 function dbMName(m){return(m&&(m.name||m.tags))||'Asset';}
 async function dbSaveCache(k,v){try{await IDB.set(k,v);}catch(e){}}
-async function dbLoadCache(k){try{return await IDB.get(k);}catch(e){return null;}}
+const DB_NUMS={nLog:1,nJobs:1,n:1,times:1,_row:1};
+function dbClean(d,depth){depth=depth||0;if(d==null||depth>6)return d;if(Array.isArray(d))return d.map(x=>dbClean(x,depth+1));
+if(typeof d==='object'){const o={};Object.keys(d).forEach(k=>{const v=d[k];o[k]=typeof v==='number'&&!DB_NUMS[k]?String(v):dbClean(v,depth+1);});return o;}
+return d;}
+async function gsDb(fn,...a){return dbClean(await gs(fn,...a));}
+async function dbLoadCache(k){const r=await dbLoadCache0(k);return/^db-/.test(String(k))?dbClean(r):r;}
+async function dbLoadCache0(k){try{return await IDB.get(k);}catch(e){return null;}}
 let dbQLoaded=false;
 async function dbLoadQueue(){if(dbQLoaded)return dbQueue;const q=await dbLoadCache(DBQ);if(!dbQLoaded){dbQueue=(Array.isArray(q)?q:[]).concat(dbQueue);dbQLoaded=true;}return dbQueue;}
 async function dbSaveQueue(){await dbSaveCache(DBQ,dbQueue);}
@@ -1461,7 +1467,12 @@ el.innerHTML=`<span>📱 ${n} ${n===1?'entry':'entries'} waiting to send${bad?` 
 function dbGo(scr){dbStack.push(scr);dbRender();window.scrollTo(0,0);}
 function dbBack(){dbStack.pop();if(!dbStack.length)dbStack=[['home']];dbRender();window.scrollTo(0,0);}
 var dbAnimKey='';
-function dbRender(){const top=dbStack[dbStack.length-1]||['home'];
+function dbRender(){try{dbRender0();}catch(e){dbShowErr(e);}}
+function dbShowErr(e){const r=dbRoot();if(!r)return;const msg=String(e&&e.message||e).slice(0,160);
+r.insertAdjacentHTML('afterbegin',`<div class="dberr"><b>Something went wrong showing this screen</b><span>Please send Josh a screenshot of this box:</span><code>${esc(msg)}</code><button type="button" class="dbbtn" onclick="location.reload()">Try again</button></div>`);}
+function dbSafe(f){return function(...a){try{return f.apply(this,a);}catch(e){console.error(e);dbShowErr(e);}};}
+dbPaintHome=dbSafe(dbPaintHome);dbPaintMachine=dbSafe(dbPaintMachine);dbPaintSug=dbSafe(dbPaintSug);
+function dbRender0(){const top=dbStack[dbStack.length-1]||['home'];
 {const k=top.join('|');const r=dbRoot();if(r&&k!==dbAnimKey){dbAnimKey=k;r.classList.add('anim');clearTimeout(dbRender.t);dbRender.t=setTimeout(()=>r.classList.remove('anim'),700);}}
 if(top[0]==='home')dbPaintHome();else if(top[0]==='machine')dbPaintMachine();else if(top[0]==='add')dbPaintAdd();else if(top[0]==='edit')dbPaintEdit();else if(top[0]==='newm')dbPaintNewM();else if(top[0]==='merge')dbPaintMerge();else if(top[0]==='problems')dbPaintProblems();else if(top[0]==='dupes')dbPaintDupes();else if(top[0]==='aisug')dbPaintSug();dbPaintQueue();}
 async function kbRenderPeek(){
@@ -1476,7 +1487,7 @@ async function dbLoadSite(quiet){
 const site='';if(!quiet){dbData=await dbLoadCache('db-site-*all');dbPaintHome(!dbData);}
 if(!HAS_GS||!PIN){dbPaintHome(false,'Needs the team PIN and a connection.');return;}
 if(!netOnline()){dbPaintHome(false,dbData?'No signal – showing what was on this phone last time.':'No signal – open this once with signal to keep a copy on the phone.');return;}
-try{const d=await gs('kbSite2','');dbData=d;dbSaveCache('db-site-*all',d);dbPaintHome();}
+try{const d=await gsDb('kbSite2','');dbData=d;dbSaveCache('db-site-*all',d);dbPaintHome();}
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');
 dbPaintHome(false,/kbSite2|Unknown request|needs updating/i.test(m)?'The Google side needs the new job-database code. Paste the new Code.gs and deploy a new version.':(isNet(m)?'No signal – showing what was on this phone last time.':m));}}
 function dbSaveF(){dbSite=dbF.site;try{localStorage.setItem(sk('mayday-db-filter'),JSON.stringify(dbF));}catch(e){}}
@@ -1654,7 +1665,7 @@ async function dbOpenMachine(id,quiet){
 const top=dbStack[dbStack.length-1];if(!top||top[0]!=='machine'||top[1]!==id)dbStack.push(['machine',id]);
 if(!quiet){dbM=await dbLoadCache('db-m-'+id);if(dbM&&dbM.machine&&dbM.machine.id!==id)dbM=null;dbPaintMachine(!dbM);window.scrollTo(0,0);}
 if(!HAS_GS||!PIN||!netOnline()){dbPaintMachine(false,dbM?'No signal – showing what was on this phone last time.':'No signal – open this asset once with signal to keep a copy on the phone.');return;}
-try{const d=await gs('kbMachine',id);const t2=dbStack[dbStack.length-1];dbM=d;dbSaveCache('db-m-'+id,d);if(t2&&t2[0]==='machine'&&t2[1]===id)dbPaintMachine();}
+try{const d=await gsDb('kbMachine',id);const t2=dbStack[dbStack.length-1];dbM=d;dbSaveCache('db-m-'+id,d);if(t2&&t2[0]==='machine'&&t2[1]===id)dbPaintMachine();}
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');dbPaintMachine(false,isNet(m)?'No signal – showing what was on this phone last time.':m);}}
 function dbIcon(t){return DB_TYPE(t).ic;}
 function dbThumbs(files){const pics=(files||[]).filter(f=>f.kind==='photo'||/^image\//.test(f.mime||''));const docs=(files||[]).filter(f=>!(f.kind==='photo'||/^image\//.test(f.mime||'')));
@@ -2015,7 +2026,7 @@ const empty=!clean.machineId&&!clean.readings.length&&!clean.problems.length&&!S
 form.dbx.value=empty?'':JSON.stringify(clean);if(!quiet)form.dbx.dispatchEvent(new Event('input',{bubbles:true}));}
 async function dbxLoadSite(){const site=form.site.value.trim();if(!site){dbxSite=null;dbxSiteName='';return;}
 if(site===dbxSiteName&&dbxSite)return;dbxSiteName=site;dbxSite=await dbLoadCache('db-site-'+site);dbxPaintMach();dbxTryAuto();
-if(HAS_GS&&PIN&&netOnline()){try{const d=await gs('kbSite2',site);if(dbxSiteName===site){dbxSite=d;dbSaveCache('db-site-'+site,d);dbxPaintMach();dbxTryAuto();}}catch(e){}}}
+if(HAS_GS&&PIN&&netOnline()){try{const d=await gsDb('kbSite2',site);if(dbxSiteName===site){dbxSite=d;dbSaveCache('db-site-'+site,d);dbxPaintMach();dbxTryAuto();}}catch(e){}}}
 function dbxGuess(strongOnly){const ms=(dbxSite&&dbxSite.machines)||[];if(!ms.length)return null;
 let tk={};try{tk=JSON.parse(form.ticketx&&form.ticketx.value||'{}')||{};}catch(e){}
 const codes=assetCodes([form.asset.value,form.machine.value,(tk.tags||[]).join(' '),tk.equipDesc||''].join(' ')).map(codeKey);
