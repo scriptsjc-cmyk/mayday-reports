@@ -319,6 +319,7 @@ return`<div class="xjob" data-xj="${n}"><button type="button" class="xjhead"><sp
 <div data-xpart="job">
 <div class="xjsub">Job details</div>
 <button type="button" class="xjscan no-print" data-scan="job" data-scanjob="${n}">📷 Scan this job's ticket <small>fills the boxes below</small></button>
+<input type="hidden" name="${nm('checks')}"><div class="chkslot no-print" data-chkfor="j${n}_"></div>
 <div class="grid">
 <div class="f"><label>Job / WO no.</label><input type="text" name="${nm('jobNo')}"></div><div class="f"><label>Date</label><input type="date" name="${nm('date')}"></div>
 <div class="f"><label>Area</label><input type="text" name="${nm('area')}"></div><div class="f"><label>Line</label><input type="text" name="${nm('line')}" placeholder="e.g. Line 3"></div>
@@ -357,7 +358,7 @@ if(el.type==='checkbox')el.checked=!!v;else if(el.type==='radio')el.checked=(el.
 const tm=card.querySelector('.xjteam');if(tm)tm.hidden=card.querySelector('[name$="_sameTeam"]').checked;}
 function xjSum(card){const o=xjData(card);const bits=[o.machine,o.jobNo,o.status?STATUS[o.status]:''].filter(Boolean);card.querySelector('.xjsum').textContent=bits.join(' · ')||'Not filled in yet';
 card.classList.toggle('xjneed',!o.status&&xjHas(o));}
-function xjSync(){const n=xjCount();if($('addJobBtn'))$('addJobBtn').hidden=n+1>=XJ_MAX;
+function xjSync(){setTimeout(()=>{try{chkPaint();}catch(e){}},0);const n=xjCount();if($('addJobBtn'))$('addJobBtn').hidden=n+1>=XJ_MAX;
 document.body.classList.toggle('multijob',n>0);if($('job1Band'))$('job1Band').hidden=!n;
 if($('job1Sum'))$('job1Sum').textContent=[form.machine&&form.machine.value,form.jobNo&&form.jobNo.value].filter(Boolean).join(' · ');
 const pn=String((form.permit&&form.permit.value)||'').trim();if($('xjNote'))$('xjNote').textContent=(pn?'Every job on this report is under permit '+pn+'.':'Every job on this report is under the same permit.')+' Different permit? Start a separate job report.';
@@ -521,12 +522,12 @@ return{k:++pk,wo:src.wo||'',asset:src.asset||src.line||'',motor:src.motor||src.m
 itype:src.itype==='visual'?'visual':src.itype===''?'':'full',ireason:src.ireason||'',issues:(iss||[]).map(newIss),
 result:src.result==='notdone'?'notdone':src.result==='issue'?'issue':'',moreOpen:!!src.moreOpen,
 parts:cleanParts(src.parts),partsOpen:!!src.partsOpen,
-ticketPhoto:src.ticketPhoto||null,ticketPhotoId:src.ticketPhotoId||null,extraOpen:!!(src.extraOpen||src.extra),tk:src.tk||null};}
+ticketPhoto:src.ticketPhoto||null,ticketPhotoId:src.ticketPhotoId||null,extraOpen:!!(src.extraOpen||src.extra),tk:src.tk||null,checks:src.checks||null};}
 function jobFromSaved(j,i,photos,ids,v,tickets,ticketIds){const per=v?PER:2,ph=n=>(photos||[])[i*per+n]||null,id=n=>(ids||[])[i*per+n]||null;
 const iss=v?(j.issues||[]).map((t,q)=>({text:t||'',status:(j.issueStatuses||[])[q],photos:[ph(q*2),ph(q*2+1)],photoIds:[id(q*2),id(q*2+1)]}))
 :((j.notes||ph(0)||ph(1))?[{text:j.notes||'',photos:[ph(0),ph(1)],photoIds:[id(0),id(1)]}]:[]);
 return newJob({wo:j.wo,asset:j.asset||j.line,motor:j.motor||j.machine,itype:j.itype||'',ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,issues:iss,
-result:j.result,parts:j.parts,ticketPhoto:(tickets||[])[i]||null,ticketPhotoId:(ticketIds||[])[i]||null,tk:j.tk||null});}
+result:j.result,parts:j.parts,ticketPhoto:(tickets||[])[i]||null,ticketPhotoId:(ticketIds||[])[i]||null,tk:j.tk||null,checks:j.checks||null});}
 const issHas=x=>!!(String(x.text||'').trim()||x.photos[0]||x.photos[1]);
 const jobHas=j=>!j.fresh&&!!(j.wo||j.asset||j.motor||j.issues.some(issHas)||(j.parts||[]).some(partHas));
 const isIssue=j=>j.issues.some(issHas);
@@ -555,6 +556,7 @@ const issuesHtml=res==='notdone'?'':j.issues.map((x,q)=>`<div class="jprobbox" d
         <div class="jph">${ph(x)}</div></div>`).join('');
 return`<div class="job open ${pick==='notdone'?'r-notdone':pick==='issue'?'r-issue':'r-ok'}" data-k="${j.k}"><div class="jhead"><b>Inspection ${i+1}</b>
       <button type="button" class="jcopy">Copy</button><button type="button" class="jdel">Remove</button></div>
+      ${j.checks&&j.checks.items&&j.checks.items.length?chkBtnHtml(j.checks,`data-pchk="${j.k}"`):''}
       ${j.ticketPhoto?`<div class="jticket">${isPic(j.ticketPhoto)?`<img src="${safeSrc(j.ticketPhoto)}" alt="Job ticket">`:`<span class="ph-pending">Loading ticket…</span>`}<span>Scanned job ticket</span><button type="button" class="rmtix">Remove</button></div>`:''}
       <div class="jgrid"><input type="text" class="jwo" placeholder="Work order" value="${esc(j.wo)}" enterkeyhint="next" autocapitalize="characters"><input type="text" class="jasset" placeholder="Asset" value="${esc(j.asset)}" enterkeyhint="next" autocapitalize="characters"></div>
       ${showMotor?`<div class="assetrow"><input type="text" class="jmotor" placeholder="Motor / ID number" value="${esc(j.motor)}" enterkeyhint="next" autocapitalize="characters"><button type="button" class="ascan jscanasset no-print" title="Scan asset tag">📷</button></div>`:''}
@@ -662,7 +664,7 @@ if(el.type==='checkbox')el.checked=!!v;else el.value=(v==null?'':(typeof v==='ob
 let psaveT;
 function psave(now){if(mode!=='new'||kind!=='ppm')return;clearTimeout(psaveT);psaveT=null;const doSave=()=>{psaveT=null;
 const d={fields:collectP(),jobs:pjobs.filter(jobHas).map(j=>({wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,
-parts:cleanParts(j.parts),issues:j.issues.map(x=>({text:x.text,status:x.status,photos:x.photos,orig:x.orig||null})),ticketPhoto:j.ticketPhoto,ticketPhotoId:j.ticketPhotoId,tk:j.tk||null})),subId:psubId};
+parts:cleanParts(j.parts),issues:j.issues.map(x=>({text:x.text,status:x.status,photos:x.photos,orig:x.orig||null})),ticketPhoto:j.ticketPhoto,ticketPhotoId:j.ticketPhotoId,tk:j.tk||null,checks:j.checks||null})),subId:psubId};
 IDB.set('draft-ppm',{subId:psubId,photos:d.jobs.map(j=>j.issues.map(x=>x.photos)),tickets:d.jobs.map(j=>j.ticketPhoto||null)}).catch(()=>{});
 try{localStorage.setItem(PPMKEY,JSON.stringify(d));}catch(e){try{d.jobs.forEach(j=>{j.issues.forEach(x=>x.photos=[null,null]);j.ticketPhoto=null;});localStorage.setItem(PPMKEY,JSON.stringify(d));}catch(e2){}}};if(now===true)doSave();else psaveT=setTimeout(doSave,250);}
 function clearPpmDraft(){markDraft('ppm',false);clearTimeout(psaveT);try{localStorage.removeItem(PPMKEY);}catch(e){}IDB.del('draft-ppm').catch(()=>{});}
@@ -746,6 +748,48 @@ A.forEach(a=>{const raw=String(a.motor||'').trim();const flat=raw.replace(/\s/g,
 let m=a.tag||assetCodes(raw)[0]||assetCodes(a.equipDesc)[0]||assetCodes(a.machineName)[0]||assetCodes(a.flocName)[0]||'';
 if(!m&&A.length===1)m=all[0]||'';
 a.motor=m||(isEq?'':raw);if(m&&!a.tag)a.tag=m;});return parsed;}
+function chkFromParsed(p){const cs=p&&p.checkSheet;if(!cs||!cs.items||!cs.items.length)return null;
+return{title:cs.title||'Check sheet',brief:p.brief||'',keyPoints:p.keyPoints||[],items:cs.items.map(x=>({t:x.t,kind:x.kind||'check',unit:x.unit||'',exp:x.exp||'',v:'',r:'',n:''}))};}
+function chkRead(v){if(!v)return null;if(typeof v==='object')return v.items&&v.items.length?v:null;try{const o=JSON.parse(v);return o&&o.items&&o.items.length?o:null;}catch(e){return null;}}
+function chkCount(c){const it=((c&&c.items)||[]).filter(x=>x.kind!=='note');const done=it.filter(x=>x.kind==='reading'?(String(x.r||'').trim()||x.v):x.v).length;return{done,all:it.length,bad:it.filter(x=>x.v==='bad').length};}
+function chkBtnHtml(c,attr){const k=chkCount(c);const full=k.done>=k.all;
+return`<div role="button" tabindex="0" class="chkbtn${full?' full':''}${k.bad?' bad':''}" ${attr}><span class="chkic">📋</span><span class="chkt"><b>Check sheet</b><small>${esc(c.title||'')}</small></span><span class="chkn">${k.done}/${k.all}${k.bad?`<em>${k.bad} not OK</em>`:''}</span><span class="go">›</span></div>`;}
+function chkPaint(){document.querySelectorAll('.chkslot').forEach(s=>{const pre=s.dataset.chkfor||'';const el=form.elements[pre+'checks'];const c=chkRead(el&&el.value);
+s.innerHTML=c?chkBtnHtml(c,`data-chkopen="${pre}"`):'';});}
+var chkCur=null;
+function chkOpen(pre){const el=form.elements[pre+'checks'];const c=chkRead(el&&el.value);if(!c)return;
+const ro=mode==='view'||!!(el.closest&&el.closest('fieldset:disabled'));const n=pre?Number(pre.slice(1,-1)):1;
+chkShow(c,{ro,label:(document.querySelector('.xjob')||pre)?'Job '+n:'',save:o=>{el.value=JSON.stringify(o);el.dispatchEvent(new Event('input',{bubbles:true}));if(typeof save==='function')save(true);chkPaint();}});}
+function chkOpenPpm(k){const j=(pjobs||[]).find(x=>String(x.k)===String(k));if(!j||!j.checks)return;const ro=mode==='view';
+chkShow(j.checks,{ro,label:j.asset||j.motor||'',save:o=>{j.checks=o;psave(true);renderJobs();}});}
+function chkModalEl(){let m=$('chkModal');if(m)return m;m=document.createElement('div');m.id='chkModal';m.className='chkmodal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');document.body.appendChild(m);
+m.addEventListener('click',e=>{const b=e.target.closest('[data-cv],[data-chkdone],[data-chkbrief]');if(!b||!chkCur)return;
+if(b.dataset.chkdone!==undefined){chkClose();return;}
+if(b.dataset.chkbrief!==undefined){chkCur.briefOpen=!chkCur.briefOpen;chkRender();return;}
+if(chkCur.ro)return;const i=+b.dataset.i;const it=chkCur.c.items[i];it.v=it.v===b.dataset.cv?'':b.dataset.cv;chkCur.dirty=1;chkRender(i);});
+m.addEventListener('input',e=>{const t=e.target;if(!chkCur||chkCur.ro||t.dataset.i==null)return;const it=chkCur.c.items[+t.dataset.i];if(t.dataset.f==='r'){it.r=t.value;const row=t.closest('.chkrow');if(row&&!it.v)row.classList.toggle('ok',!!t.value.trim());}else it.n=t.value;chkCur.dirty=1;chkHead();clearTimeout(chkCur.t);chkCur.t=setTimeout(()=>chkCur&&chkCur.opts.save(chkCur.c),600);});
+return m;}
+function chkShow(c,opts){chkCur={c:JSON.parse(JSON.stringify(c)),opts,ro:!!opts.ro,briefOpen:!!(c.brief||(c.keyPoints||[]).length)&&!chkCount(c).done};chkModalEl();chkRender();$('chkModal').classList.add('show');document.body.classList.add('chkopen');}
+function chkClose(){if(!chkCur)return;if(chkCur.dirty&&!chkCur.ro)chkCur.opts.save(chkCur.c);const k=chkCount(chkCur.c);$('chkModal').classList.remove('show');document.body.classList.remove('chkopen');$('chkModal').innerHTML='';
+if(!chkCur.ro&&chkCur.dirty)toast(k.done>=k.all?(k.bad?'Check sheet done – '+k.bad+' not OK, add it to the report':'Check sheet done – all OK ✔'):'Saved – '+k.done+' of '+k.all+' done');chkCur=null;}
+function chkHead(){const h=$('chkModal').querySelector('.chkhd .chkprog');if(!h||!chkCur)return;const k=chkCount(chkCur.c);h.innerHTML=`<i style="width:${Math.round(100*k.done/Math.max(1,k.all))}%"></i>`;
+const t=$('chkModal').querySelector('.chkhd .chkcnt');if(t)t.textContent=(chkCur.opts.label?chkCur.opts.label+' · ':'')+k.done+' of '+k.all+' done'+(k.bad?' · '+k.bad+' not OK':'');}
+function chkExp(x){const e=String(x.exp||''),u=String(x.unit||'');return e&&u&&e.toLowerCase().includes(u.toLowerCase())?e:[e,u].filter(Boolean).join(' ');}
+function chkRowHtml(x,i,ro){return`<div class="chkrow ${x.v||(x.kind==='reading'&&String(x.r||'').trim()?'ok':'')}${x.kind==='note'?' note':''}" data-row="${i}"><div class="chkq"><span class="chkno">${x.kind==='note'?'✎':i+1-chkCur.c.items.slice(0,i).filter(y=>y.kind==='note').length}</span><span>${esc(x.t)}${x.exp?`<small>${esc(x.exp)}</small>`:''}</span></div>
+${x.kind==='note'?`<textarea rows="2" data-i="${i}" data-f="n" placeholder="Write here (optional)"${ro?' disabled':''}>${esc(x.n||'')}</textarea>`:`<div class="chkans">${x.kind==='reading'?`<label class="chkread"><input type="text" inputmode="decimal" data-i="${i}" data-f="r" value="${esc(x.r||'')}" placeholder="Reading"${ro?' disabled':''}>${x.unit?`<span>${esc(x.unit)}</span>`:''}</label>`:''}
+${[['ok','OK'],['bad','Not OK'],['na','N/A']].filter(([v])=>x.kind!=='reading'||v!=='ok').map(([v,l])=>`<button type="button" class="cv cv-${v}${x.v===v?' on':''}" data-i="${i}" data-cv="${v}"${ro?' disabled':''}>${l}</button>`).join('')}</div>
+${x.v==='bad'||String(x.n||'').trim()?`<textarea rows="2" data-i="${i}" data-f="n" placeholder="What's wrong?"${ro?' disabled':''}>${esc(x.n||'')}</textarea>`:''}`}</div>`;}
+function chkRender(focusI){const m=$('chkModal');const c=chkCur.c,ro=chkCur.ro;
+if(focusI!=null){const row=m.querySelector(`.chkrow[data-row="${focusI}"]`);if(row){row.outerHTML=chkRowHtml(c.items[focusI],focusI,ro);chkHead();const ta=m.querySelector(`.chkrow[data-row="${focusI}"] textarea`);if(ta&&c.items[focusI].v==='bad'&&!ta.value)ta.focus();return;}}
+const k=chkCount(c);const hasBrief=c.brief||(c.keyPoints||[]).length;const sc=m.querySelector('.chkscroll');const top=sc?sc.scrollTop:0;
+let box=m.querySelector('.chkbox');if(!box){box=document.createElement('div');box.className='chkbox';m.appendChild(box);}
+box.innerHTML=`<div class="chkhd"><div class="chktop"><b>📋 ${esc(c.title||'Check sheet')}</b><button type="button" class="chkx" data-chkdone aria-label="Close">Done</button></div>
+<small class="chkcnt">${chkCur.opts.label?esc(chkCur.opts.label)+' · ':''}${k.done} of ${k.all} done${k.bad?' · '+k.bad+' not OK':''}</small><div class="chkprog"><i style="width:${Math.round(100*k.done/Math.max(1,k.all))}%"></i></div></div>
+<div class="chkscroll">${hasBrief?`<div class="chkbrief${chkCur.briefOpen?' open':''}"><button type="button" data-chkbrief>🧭 What this job wants you to do <span>${chkCur.briefOpen?'▴':'▾'}</span></button>${chkCur.briefOpen?`${c.brief?`<p>${esc(c.brief)}</p>`:''}${(c.keyPoints||[]).length?`<ol>${c.keyPoints.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}`:''}</div>`:''}
+${c.items.map((x,i)=>chkRowHtml(x,i,ro)).join('')}
+${ro?'':`<button type="button" class="dbbtn primary chkfin" data-chkdone>Done</button>`}</div>`;
+const sc2=box.querySelector('.chkscroll');if(sc2&&top)sc2.scrollTop=top;}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-chkopen],[data-pchk]');if(!b)return;e.preventDefault();e.stopPropagation();if(b.dataset.pchk!==undefined)chkOpenPpm(b.dataset.pchk);else chkOpen(b.dataset.chkopen||'');},true);
 function showTicketModal(parsed,photo){motorFix(parsed);ticketDraft={parsed,photo};
 $('ticketPrev').src=photo;$('tWo').value=parsed.wo||'';$('tTask').value=parsed.task||'';
 {const jr=scanFor==='job';$('tReq').value=parsed.requested||'';$('tReq').hidden=$('tReqL').hidden=!jr;}
@@ -757,6 +801,9 @@ const mo=parsed.more||{};const bits=[mo.tags&&mo.tags.length&&('M-number: '+mo.t
 $('tFound').hidden=!bits.length;$('tFound').innerHTML=bits.length?'<b>Also found for the asset database</b><span>'+esc(bits.join(' · '))+'</span>':'';
 if(scanFor==='job'){$('ticketMsg').textContent=n>1?'This ticket has '+n+' assets – the first one goes on this report. Check the details, then use them.':(parsed.ok?'Check these details, then use them for this report.':'Could not read everything – fix what you can, then use it.');
 $('tAccept').textContent='Use for this report';$('tAddAsset').hidden=true;}else $('tAddAsset').hidden=false;
+{const br=parsed.brief||parsed.requested||'';const kp=parsed.keyPoints||[];const sf=((parsed.more||{}).safety||[]).slice(0,4);
+$('tBrief').hidden=!(br||kp.length);$('tBrief').innerHTML=(br||kp.length)?`<b>🧭 What this job wants you to do</b>${br?`<p>${esc(br)}</p>`:''}${kp.length?`<ol>${kp.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${sf.length?`<div class="tbsafe">⚠️ ${sf.map(esc).join(' · ')}</div>`:''}`:'';
+const cs=parsed.checkSheet;$('tChk').hidden=!cs;$('tChk').innerHTML=cs?`<b>📋 This job has a check sheet – ${cs.items.length} checks</b><span>${esc(cs.title||'')}</span><ul>${cs.items.slice(0,5).map(x=>`<li>${esc(x.t)}${x.kind==='reading'?` <small>(${esc(chkExp(x)||'reading')})</small>`:''}</li>`).join('')}${cs.items.length>5?`<li class="more">…and ${cs.items.length-5} more</li>`:''}</ul><small>It opens as soon as you tap <i>${scanFor==='job'?'Use for this report':'Add inspection'}</i> – tick each one off as you go.</small>`:'';}
 $('ticketModal').classList.add('show');}
 function collectTicketModal(){const assets=[...$('tAssets').querySelectorAll('.tasset')].map(el=>({
 flocName:el.querySelector('.ta-asset').value.trim(),motor:el.querySelector('.ta-motor').value.trim(),extra:el.querySelector('.ta-extra').value.trim()}));
@@ -768,16 +815,22 @@ $('tAssets').addEventListener('click',e=>{if(!e.target.classList.contains('tadel
 $('tCancel').addEventListener('click',()=>{$('ticketModal').classList.remove('show');ticketDraft=null;});
 $('tAccept').addEventListener('click',()=>{const d=collectTicketModal();$('ticketModal').classList.remove('show');
 if(!d.assets.length){toast('Add at least one asset');return;}
-if(scanFor==='job'){fillJobFromTicket(d,(ticketDraft&&ticketDraft.parsed)||{});ticketDraft=null;return;}
+if(scanFor==='job'){const pre=(typeof scanJob!=='undefined'&&scanJob>1)?'j'+scanJob+'_':'';const cs=chkFromParsed((ticketDraft&&ticketDraft.parsed)||{});
+fillJobFromTicket(d,(ticketDraft&&ticketDraft.parsed)||{});ticketDraft=null;
+if(cs){const el=form.elements[pre+'checks'];if(el&&!chkRead(el.value)){el.value=JSON.stringify(cs);el.dispatchEvent(new Event('input',{bubbles:true}));if(typeof save==='function')save(true);}chkPaint();setTimeout(()=>chkOpen(pre),350);}
+else chkPaint();
+return;}
 const mo=(ticketDraft&&ticketDraft.parsed&&ticketDraft.parsed.more)||{};
 const pa=(ticketDraft&&ticketDraft.parsed&&ticketDraft.parsed.assets)||[];
-const jobs=d.assets.map((a,i)=>newJob({wo:d.wo,asset:a.flocName,motor:a.motor,task:d.task,extra:a.extra,ticketPhoto:d.photo,itype:'full',
+const cs0=chkFromParsed((ticketDraft&&ticketDraft.parsed)||{});
+const jobs=d.assets.map((a,i)=>newJob({wo:d.wo,asset:a.flocName,motor:a.motor,task:d.task,extra:a.extra,ticketPhoto:d.photo,itype:'full',checks:cs0&&(i===0||d.assets.length<=4)?JSON.parse(JSON.stringify(cs0)):null,
 tk:ticketDbData(d,Object.assign({},pa[i]||{},a),mo,(ticketDraft&&ticketDraft.parsed)||{})}));
 pjobs=pjobs.filter(j=>jobHas(j));
 const room=Math.max(0,40-pjobs.length);const dropped=jobs.length-room;if(dropped>0)jobs.length=room;
 pjobs=pjobs.concat(jobs);psave(true);openK=null;renderJobs();
 if(dropped>0){toast('40 inspections is the most on one sheet – '+dropped+' from this ticket were not added. Start a second PPM sheet for them.');return;}
 if(jobs.length===1)openJob(jobs[0].k,'.jnote');
+if(cs0&&jobs[0]&&jobs[0].checks){ticketDraft=null;setTimeout(()=>chkOpenPpm(jobs[0].k),350);return;}
 toast(jobs.length>1?('Added '+jobs.length+' inspections from the ticket'):'Inspection added from the ticket – add any issues or notes');
 ticketDraft=null;});
 let scanFor='ppm';
@@ -821,7 +874,8 @@ const assets=A.map(a=>{const t=assetCodes(a.mNumber)[0]||'';return{floc:a.functi
 tag:t,equipNo:String(a.equipmentNo||'').replace(/\s/g,''),line:a.line||'',machineName:a.machineName||'',
 extra:[a.functionalLocation&&('Functional Location: '+a.functionalLocation),a.equipmentText&&('Equipment: '+a.equipmentText),h.workType&&('Work Type: '+h.workType),h.priority&&('Priority: '+h.priority),h.activity&&('Maint. Activity Type: '+h.activity),h.plan&&('Maintenance Plan: '+h.plan),h.start&&('Basic Start Date: '+h.start),ai.handwrittenNotes&&('Handwritten: '+ai.handwrittenNotes)].filter(Boolean).join('\n')};});
 const fq=String(ai.frequencyDays||'').match(/\d+/);
-return{wo:String(ai.workOrder||'').replace(/\s/g,''),task:ai.shortText||'',requested:String(ai.workRequested||'').trim(),assets,header:h,extra:'',ok:!!(ai.workOrder||assets.length),ai:true,_text:JSON.stringify(ai),
+const cs=ai.checkSheet||{};const csItems=(cs.items||[]).filter(x=>x&&String(x.text||'').trim()).slice(0,80).map(x=>({t:String(x.text).trim().slice(0,200),kind:/read/i.test(x.kind||'')?'reading':/note/i.test(x.kind||'')?'note':'check',unit:String(x.unit||'').slice(0,12),exp:String(x.expected||'').slice(0,40)}));
+return{wo:String(ai.workOrder||'').replace(/\s/g,''),task:ai.shortText||'',requested:String(ai.workRequested||'').trim(),assets,header:h,extra:'',ok:!!(ai.workOrder||assets.length),ai:true,brief:String(ai.brief||'').trim().slice(0,600),keyPoints:(ai.keyPoints||[]).map(x=>String(x||'').trim()).filter(Boolean).slice(0,6),checkSheet:(cs.present!==false&&csItems.length>=2)?{title:String(cs.title||'Check sheet').slice(0,80),items:csItems}:null,_text:JSON.stringify(ai),
 more:{tags,freqDays:fq?fq[0]:'',shortText:ai.shortText||'',safety:(ai.safety||[]).slice(0,8),tools:(ai.tools||[]).slice(0,12),steps:(ai.steps||[]).slice(0,20),
 parts:(ai.parts||[]).map(p=>({material:String(p.material||'').replace(/\s/g,''),desc:p.description||'',bin:p.bin||'',plantStore:p.storeLocation||'',nonStock:!!p.nonStock})).filter(p=>p.material||p.desc).slice(0,20)}};}
 async function scanTicketFile(file,more){if(!file)return;const n=1+Math.min(9,(more||[]).length);toast(n>1?'Reading '+n+' pages…':'Reading the job ticket…');
@@ -979,7 +1033,7 @@ f.kind='ppm';f.issuesV=1;if(!f.completedDate)f.completedDate=todayISO();
 jobs.forEach(j=>{j.issues=j.issues.filter(issHas);});
 f.jobs=jobs.map(j=>{const n=j.issues.length;return{wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.itype==='visual'?String(j.ireason||'').trim():'',
 task:j.task||'',note:j.note||'',extra:j.extra||'',parts:cleanParts(j.parts),issues:j.issues.map(x=>x.text.trim()),issueStatuses:j.issues.map(x=>issStatus(x.status)),
-notes:j.issues.map((x,q)=>(n>1?(q+1)+') ':'')+(x.text.trim()||'see photo')).join('\n'),result:jobResult(j),tk:j.tk||undefined};});
+notes:j.issues.map((x,q)=>(n>1?(q+1)+') ':'')+(x.text.trim()||'see photo')).join('\n'),result:jobResult(j),tk:j.tk||undefined,checks:j.checks||undefined};});
 const slots=pick=>[].concat(...jobs.map(j=>{const a=[];for(let q=0;q<MAXISS;q++)for(let p=0;p<2;p++){const x=j.issues[q];a.push(x?pick(x,p):null);}return a;}));
 const tix=jobs.map(j=>j.ticketPhotoId?'id:'+j.ticketPhotoId:(j.ticketPhoto||null));
 if(!editing){const ph=slots((x,p)=>x.photos[p]||null);
@@ -2058,7 +2112,7 @@ const f=collectP();f.kind='ppm';f.issuesV=1;if(!f.completedDate)f.completedDate=
 const js=pjobs.filter(jobHas).map(j=>Object.assign({},j,{issues:j.issues.filter(issHas)}));
 f.jobs=js.map(j=>{const n=j.issues.length;return{wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.itype==='visual'?String(j.ireason||'').trim():'',
 task:j.task||'',note:j.note||'',extra:j.extra||'',parts:cleanParts(j.parts),issues:j.issues.map(x=>x.text.trim()),issueStatuses:j.issues.map(x=>issStatus(x.status)),
-notes:j.issues.map((x,q)=>(n>1?(q+1)+') ':'')+(x.text.trim()||'see photo')).join('\n'),result:jobResult(j),tk:j.tk||undefined};});
+notes:j.issues.map((x,q)=>(n>1?(q+1)+') ':'')+(x.text.trim()||'see photo')).join('\n'),result:jobResult(j),tk:j.tk||undefined,checks:j.checks||undefined};});
 const ph=[].concat(...js.map(j=>{const a=[];for(let q=0;q<MAXISS;q++)for(let p=0;p<2;p++){const x=j.issues[q];a.push(!x?null:(x.photoIds&&x.photoIds[p]?'id:'+x.photoIds[p]:(x.photos[p]||null)));}return a;}));
 return{fields:f,photos:ph,ticketPhotos:js.map(j=>j.ticketPhotoId?'id:'+j.ticketPhotoId:(j.ticketPhoto||null))};}
 function saveFile(res){
@@ -2147,7 +2201,7 @@ try{if(localStorage.getItem(sk('mayday-dark'))==='1')document.body.classList.add
 $('darkToggle').checked=document.body.classList.contains('dark');
 $('darkToggle').addEventListener('change',e=>{document.body.classList.toggle('dark',e.target.checked);try{localStorage.setItem(sk('mayday-dark'),e.target.checked?'1':'0');}catch(x){}});
 function curForm(){return kind==='ppm'?pform:form;}
-function setMode(m){navGen++;const prevMode=mode,prevKind=kind;mode=m;closeTeams();if(prevMode!==m||prevKind!==kind)unfoldAll();const list=m==='list',edit=m==='edit',ppm=kind==='ppm',home=m==='home';
+function setMode(m){setTimeout(()=>{try{chkPaint();}catch(e){}},0);navGen++;const prevMode=mode,prevKind=kind;mode=m;closeTeams();if(prevMode!==m||prevKind!==kind)unfoldAll();const list=m==='list',edit=m==='edit',ppm=kind==='ppm',home=m==='home';
 const sett=m==='settings';
 const peek=m==='kbpeek';
 if(!peek&&prevMode==='kbpeek'&&m!==(dbFromReport&&dbFromReport.mode))dbFromReport=null;
