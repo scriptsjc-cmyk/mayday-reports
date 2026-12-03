@@ -973,9 +973,12 @@ const cs=ai.checkSheet||{};const csItems=(cs.items||[]).filter(x=>x&&String(x.te
 return{wo:String(ai.workOrder||'').replace(/\s/g,''),task:ai.shortText||'',requested:String(ai.workRequested||'').trim(),assets,header:h,extra:'',ok:!!(ai.workOrder||assets.length),ai:true,simpleSteps:(ai.simpleSteps||[]).map(x=>String(x||'').trim()).filter(Boolean).slice(0,15),brief:String(ai.brief||'').trim().slice(0,600),keyPoints:(ai.keyPoints||[]).map(x=>String(x||'').trim()).filter(Boolean).slice(0,6),checkSheet:(cs.present!==false&&csItems.length>=2)?{title:String(cs.title||'Check sheet').slice(0,80),items:csItems}:null,_text:JSON.stringify(ai),
 more:{tags,freqDays:fq?fq[0]:'',shortText:ai.shortText||'',safety:(ai.safety||[]).slice(0,8),tools:(ai.tools||[]).slice(0,12),steps:(ai.steps||[]).slice(0,20),
 parts:(ai.parts||[]).map(p=>({material:String(p.material||'').replace(/\s/g,''),desc:p.description||'',bin:p.bin||'',plantStore:p.storeLocation||'',nonStock:!!p.nonStock,qty:String(p.qtyRequired||'').trim(),unit:String(p.unit||'').trim()})).filter(p=>p.material||p.desc).slice(0,20)}};}
-async function scanTicketFile(file,more){if(!file)return;const n=1+Math.min(SCAN_MAX-1,(more||[]).length);toast(n>1?'Reading '+n+' pages…':'Reading the job ticket…');
-try{const raw=await readFile(file);const photo=await shrinkURL(raw,1600,.82);
-if(await aiAvailable()){try{const big=(more||[]).length>=10;const pics=[big?await shrinkURL(raw,1400,.72):photo];for(const f2 of(more||[]).slice(0,SCAN_MAX-1)){try{pics.push(await shrinkURL(await readFile(f2),big?1400:1600,big?.72:.82));}catch(e){}}
+function scanPrep(f){return readFile(f).then(raw=>shrinkURL(raw,1400,.78));}
+async function scanTicketFile(file,more,preps){if(!file)return;const n=1+Math.min(SCAN_MAX-1,(more||[]).length);toast(n>1?'Reading '+n+' pages…':'Reading the job ticket…');
+try{const raw=await readFile(file);const photo=(preps&&preps[0])?await preps[0].catch(()=>shrinkURL(raw,1400,.78)):await shrinkURL(raw,1400,.78);
+if(await aiAvailable()){try{const big=(more||[]).length>=10;let pics=[];
+if(preps&&preps.length){pics=(await Promise.all(preps.map(p=>p.catch(()=>null)))).filter(Boolean);if(big)pics=await Promise.all(pics.map(d=>shrinkURL(d,1280,.72).catch(()=>d)));}
+if(!pics.length){pics=[await shrinkURL(raw,big?1280:1400,big?.72:.78)];for(const f2 of(more||[]).slice(0,SCAN_MAX-1)){try{pics.push(await shrinkURL(await readFile(f2),big?1280:1400,big?.72:.78));}catch(e){}}}
 if(pics.length>1){toast('Reading '+pics.length+' pages and sorting them into jobs…');const r=await gs('aiSortTickets',pics);const jobs=(r.jobs||[]).filter(j=>j.pages&&j.pages.length);
 const sk=(r.skipped||[]);if(jobs.length===1){const pg=pics[jobs[0].pages[0]-1]||photo;if(sk.length)setTimeout(()=>toast('Left out page '+sk.map(s=>s.page).join(', ')+(sk[0].why?' – '+sk[0].why:'')),1200);showTicketModal(fromAi(jobs[0].ticket),pg);return;}
 if(jobs.length>1){const out=[];for(const j of jobs){const pg=pics[j.pages[0]-1];let th=null;try{th=pg?await shrinkURL(pg,520,.7):null;}catch(e){}out.push({parsed:fromAi(j.ticket),photo:pg,thumb:th,pages:j.pages});}sortShow(out,sk,false);return;}}
@@ -1003,10 +1006,10 @@ if(a==='cam'){if(scanPages.length>=SCAN_MAX){toast(SCAN_MAX+' pages is the most'
 else if(a==='lib'){$('ticketFile').click();}
 else if(a==='rm'){scanPages.splice(+b.dataset.i,1);scanPaint();if(!scanPages.length)s.classList.remove('show');}
 else if(a==='cancel'){scanPages=[];s.classList.remove('show');}
-else if(a==='read'){const pg=scanPages.map(x=>x.file);scanPages=[];s.classList.remove('show');scanTicketFile(pg[0],pg.slice(1));}});}
+else if(a==='read'){const pg=scanPages.slice();scanPages=[];s.classList.remove('show');scanTicketFile(pg[0].file,pg.slice(1).map(x=>x.file),pg.map(x=>x.prep));}});}
 return s;}
 function scanAdd(files){const room=SCAN_MAX-scanPages.length;if(files.length>room)toast('Only '+SCAN_MAX+' pages – the first '+room+' were added');
-files.slice(0,Math.max(0,room)).forEach(f=>scanPages.push({file:f,url:URL.createObjectURL(f)}));if(!scanPages.length)return;scanPaint();scanTray().classList.add('show');}
+files.slice(0,Math.max(0,room)).forEach(f=>{const x={file:f,url:URL.createObjectURL(f)};x.prep=scanPrep(f);x.prep.catch(()=>{});scanPages.push(x);});if(!scanPages.length)return;scanPaint();scanTray().classList.add('show');}
 function scanPaint(){const s=scanTray();const n=scanPages.length;
 s.querySelector('.hsin').innerHTML=`<h3>📄 Job ticket – ${n} page${n===1?'':'s'}</h3>
       <p class="hsb">Photograph <b>every page</b> (up to ${SCAN_MAX}). <b>Got a pile of tickets?</b> Add them all, in any order – even mixed with other paperwork. The AI sorts them into jobs.</p>
