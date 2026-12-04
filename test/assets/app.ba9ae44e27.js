@@ -109,7 +109,7 @@ function toast(t){const e=$('toast');e.textContent=t;try{e.style.bottom=toastBot
 function setSubmitLabel(t){const lab=$('submitLab');if(lab)lab.textContent=t;else if($('submitBtn'))$('submitBtn').textContent=t;}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 const reduceMotion=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-function scrollToEl(el,block){if(!el||!el.scrollIntoView)return;const fs=el.closest&&el.closest('section.folded');if(fs)unfoldSec(fs);el.scrollIntoView({behavior:reduceMotion()?'auto':'smooth',block:block||'center'});}
+function scrollToEl(el,block){if(!el||!el.scrollIntoView)return;try{reveal(el);}catch(e){}const fs=el.closest&&el.closest('section.folded');if(fs)unfoldSec(fs);el.scrollIntoView({behavior:reduceMotion()?'auto':'smooth',block:block||'center'});}
 const isPic=p=>!!p&&!String(p).startsWith('pending:');
 const safeSrc=u=>{u=String(u||'');return/^(data:image\/|blob:|https:\/\/|\.?\/|[\w-]+\.(png|jpe?g|webp|svg)$)/i.test(u)?esc(u):'';};
 const isPend=p=>String(p||'').startsWith('pending:');
@@ -316,7 +316,7 @@ form.addEventListener('click',e=>{const b=e.target.closest('[data-dupopen]');if(
 function clearHidden(fm){fm.querySelectorAll('input[type=hidden][name]').forEach(el=>{el.value='';});}
 function fill(fields){form.reset();clearHidden(form);xjBuild(fields);if(form.asset&&form.asset.dataset)delete form.asset.dataset.hist;histLast='';form.querySelectorAll('input,select,textarea').forEach(el=>{if(!el.name||el.type==='file')return;const v=fields&&fields[el.name];if(v===undefined)return;
 if(el.type==='checkbox')el.checked=!!v;else if(el.type==='radio')el.checked=(el.value===v);else el.value=(v==null?'':(typeof v==='object'?JSON.stringify(v):v));});
-writePermitFields(form,fields||{});applyExtras(fields||{});unpackFieldExtras(form,fields||{});syncJobTypePick();syncPartsSum();syncContactVis();syncTimePh();if(typeof scheduleAssetHist==='function'&&form.asset)scheduleAssetHist(form.asset);if(typeof dbxPaint==='function')dbxPaint();}
+writePermitFields(form,fields||{});applyExtras(fields||{});unpackFieldExtras(form,fields||{});syncJobTypePick();syncPartsSum();syncContactVis();syncTimePh();if(typeof scheduleAssetHist==='function'&&form.asset)scheduleAssetHist(form.asset);if(typeof dbxPaint==='function')dbxPaint();setTimeout(()=>{try{opInit();}catch(e){}},0);}
 var XJ_MAX=4,XJ_TEXT=['jobNo','line','area','asset','machine','requested','workDone','cause','further','team'];
 var xjPendPhoto={},xjOwnClick=false;
 function xjTypes(){return[...document.querySelectorAll('#jobTypeChecks input[type=checkbox]')].map(c=>[c.name,(c.closest('label')||{}).textContent||c.name]);}
@@ -324,7 +324,7 @@ function xjCard(n){const nm=k=>'j'+n+'_'+k;
 const ta=(k,lab,cls,ph)=>`<div class="f full"><label>${lab}</label><div class="micwrap"><textarea name="${nm(k)}"${cls?' class="'+cls+'"':''}${ph?' placeholder="'+ph+'"':''}></textarea><button type="button" class="micbtn no-print" data-mic="${nm(k)}" aria-label="Dictate">🎤</button></div></div>`;
 const types=xjTypes().map(([id,lab])=>`<label><input type="checkbox" name="${nm(id)}">${esc(lab.trim())}</label>`).join('');
 const st=[['complete','Complete'],['temp','Temporary fix'],['further','Further work needed']].map(([v,l])=>`<label><input type="radio" name="${nm('status')}" value="${v}">${l}</label>`).join('');
-return`<div class="xjob" data-xj="${n}"><button type="button" class="xjhead"><span class="xjnum">Job ${n}</span><span class="xjsum"></span><span class="xjchev">▾</span></button>
+return`<div class="xjob" data-xj="${n}"><button type="button" class="xjhead"><span class="xjnum">🔧 Job ${n}</span><span class="xjsum"></span><span class="jpedit">✎</span><span class="xjchev">▾</span></button>
 <div class="xjbody">
 <div data-xpart="job">
 <div class="xjsub">Job details</div>
@@ -354,7 +354,10 @@ ${ta('further','Further Work / Recommendations')}</div>
 <div class="xjphotos" data-xjph="${n}"></div><button type="button" class="xjaddph no-print" data-xjaddph="${n}">📷 Add a photo for Job ${n}</button>
 <div class="xjsub">Parts &amp; materials</div>
 <div class="xjparts" data-xjparts="${n}"></div><button type="button" class="xjaddpart no-print" data-xjaddpart="${n}">+ Add a part</button>
+<div class="xjsub">Videos</div>
+<button type="button" class="xjaddvid no-print" data-xjaddvid="${n}">🎥 Add a video <small>videos are kept with the whole report (up to 3)</small></button>
 </div>
+<div class="jpfoot no-print"><button type="button" class="jpdone" data-jpdone="${n}">Done with job ${n} ✓</button></div>
 </div></div>`;}
 function xjPartRow(n,k){return`<div class="xjprow"><input type="text" name="j${n}_pd${k}" placeholder="Description"><input type="text" name="j${n}_pn${k}" placeholder="Part no."><input type="text" name="j${n}_pq${k}" inputmode="decimal" placeholder="Qty"></div>`;}
 function xjCount(){return $('moreJobs')?$('moreJobs').children.length:0;}
@@ -366,9 +369,9 @@ card.querySelector('.xjparts').innerHTML=Array.from({length:rows},(_,k)=>xjPartR
 card.querySelectorAll('[name]').forEach(el=>{const k=el.name.replace(/^j\d_/,'');if(!(k in o))return;const v=o[k];
 if(el.type==='checkbox')el.checked=!!v;else if(el.type==='radio')el.checked=(el.value===v);else el.value=v==null?'':v;});
 const tm=card.querySelector('.xjteam');if(tm)tm.hidden=card.querySelector('[name$="_sameTeam"]').checked;}
-function xjSum(card){const o=xjData(card);const bits=[o.machine,o.jobNo,o.status?STATUS[o.status]:''].filter(Boolean);card.querySelector('.xjsum').textContent=bits.join(' · ')||'Not filled in yet';
+function xjSum(card){const o=xjData(card);card.querySelector('.xjsum').textContent=jpSumOf(o);
 card.classList.toggle('xjneed',!o.status&&xjHas(o));}
-function xjSync(){setTimeout(()=>{try{chkPaint();}catch(e){}},0);const n=xjCount();if($('addJobBtn'))$('addJobBtn').hidden=n+1>=XJ_MAX;
+function xjSync(){setTimeout(()=>{try{chkPaint();}catch(e){}},0);const n=xjCount();if($('addJobBtn')){$('addJobBtn').hidden=n+1>=XJ_MAX;$('addJobBtn').innerHTML='＋ Add job '+(n+2)+' <small>same permit · up to '+XJ_MAX+' jobs on one report</small>';}
 document.body.classList.toggle('multijob',n>0);if($('job1Band'))$('job1Band').hidden=!n;
 if($('job1Sum'))$('job1Sum').textContent=[form.machine&&form.machine.value,form.jobNo&&form.jobNo.value].filter(Boolean).join(' · ');
 const pn=String((form.permit&&form.permit.value)||'').trim();if($('xjNote'))$('xjNote').textContent=(pn?'Every job on this report is under permit '+pn+'.':'Every job on this report is under the same permit.')+' Different permit? Start a separate job report.';
@@ -393,10 +396,11 @@ if(i<0){toast('All '+N+' photo spaces on this report are used');return;}
 xjPendPhoto={};xjPendPhoto[i]=n;form['pj'+i].value=String(n);const inp=photosEl.querySelector('.box[data-i="'+i+'"] input[type=file]');if(inp){xjOwnClick=true;try{inp.click();}finally{xjOwnClick=false;}}}
 if($('addJobBtn'))$('addJobBtn').addEventListener('click',()=>{const n=xjCount();if(n+1>=XJ_MAX)return;const v=xjValues().map(o=>Object.assign(o,{_shut:true}));
 const prev=n?v[n-1]:{tFinish:form.tFinish.value};const o={date:form.date.value,sameTeam:true,tStart:(prev&&prev.tFinish)||''};
-xjTypes().forEach(([id])=>{o[id]=!!(form[id]&&form[id].checked);});v.push(o);xjRender(v);
+xjTypes().forEach(([id])=>{o[id]=!!(form[id]&&form[id].checked);});v.push(o);xjRender(v);if($('job1Panel'))$('job1Panel').classList.add('xjshut');try{jpPaint();}catch(e){}
 const c=$('moreJobs').lastElementChild;if(typeof tabsOn==='function'&&tabsOn())tabGo('job','job',n+2);else if(c){c.scrollIntoView({behavior:reduceMotion()?'auto':'smooth',block:'start'});}save();const pn=String(form.permit.value||'').trim();toast('Job '+(n+2)+' added'+(pn?' – under permit '+pn:'')+'. Different permit? Start a separate report.');});
 if($('moreJobs')){
-$('moreJobs').addEventListener('click',async e=>{const h=e.target.closest('.xjhead');if(h){e.preventDefault();h.closest('.xjob').classList.toggle('xjshut');return;}
+$('moreJobs').addEventListener('click',async e=>{const h=e.target.closest('.xjhead');if(h){e.preventDefault();const c=h.closest('.xjob');if(c.classList.contains('xjshut'))jpOpen(+c.dataset.xj,true);else jpShut(+c.dataset.xj);return;}
+const av=e.target.closest('[data-xjaddvid]');if(av){e.preventDefault();const vi=$('vidInput');if(vi&&!vi.disabled)vi.click();return;}
 const ap=e.target.closest('[data-xjaddph]');if(ap){e.preventDefault();xjAddPhoto(+ap.dataset.xjaddph);return;}
 const rm=e.target.closest('[data-xjrm]');if(rm){e.preventDefault();const i=+rm.dataset.xjrm;const x=photosEl.querySelector('.box[data-i="'+i+'"] .rm');if(x)x.click();form['pj'+i].value='';xjThumbs();return;}
 const pa=e.target.closest('[data-xjaddpart]');if(pa){e.preventDefault();const n=+pa.dataset.xjaddpart;const box=pa.previousElementSibling;const k=box.children.length;if(k>=12){toast('12 parts is the most for one job');return;}box.insertAdjacentHTML('beforeend',xjPartRow(n,k));box.lastElementChild.querySelector('input').focus();return;}
@@ -406,6 +410,74 @@ if((xjHas(v[i])||tagged.length)&&!await ask('Remove Job '+n+' and everything in 
 for(let k=0;k<N;k++){const t=pjOf(k);if(t===n)form['pj'+k].value='';else if(t>n)form['pj'+k].value=String(t-1);}
 v.splice(i,1);if(typeof tabSt!=='undefined')tabSt.job.j=1;xjRender(v);save();if(typeof tabsOn==='function'&&tabsOn())tabGo('job','ov',1);});
 $('moreJobs').addEventListener('input',e=>{const c=e.target.dataset&&e.target.dataset.capfor;if(c!==undefined&&form['cap'+c]){form['cap'+c].value=e.target.value;save();}});}
+var opPin=null,opT={};
+const OP_OK=sk('mayday-permit-ok');
+function opLoc(){return form.client&&form.client.closest('section');}
+function opActive(){return kind==='job'&&(mode==='new'||mode==='edit')&&!form.classList.contains('tabmode');}
+function opV(name){const el=form.elements[name];if(!el)return'';if(!el.tagName&&el.length){const c=[...el].find(x=>x.checked);return c?c.value:'';}return String(el.value||'').trim();}
+function opIds(){try{return missingIds('job',collect())||[];}catch(e){return[];}}
+function opSecMiss(sec,ids){return(ids||[]).filter(id=>{if(/^j\d_/.test(id))return false;let el=null;try{el=fieldEl('job',id);}catch(e){}return!!(el&&sec&&sec.contains(el));});}
+function opAgreed(){const pn=opV('permit');if(!pn)return false;try{return localStorage.getItem(OP_OK)===pn;}catch(e){return false;}}
+function opTicks(){const s=$('permitSec');return s?[...s.querySelectorAll('.checks input[type=checkbox]:checked')].map(c=>((c.closest('label')||{}).textContent||'').trim()).filter(Boolean):[];}
+function opLocDone(ids){return!!(opV('client')&&opV('site'))&&!opSecMiss(opLoc(),ids).length;}
+function opPermDone(ids){return opAgreed()&&!opSecMiss($('permitSec'),ids).length;}
+function opLocText(){return'📍 '+[opV('client'),opV('site'),opV('contact')?'for '+opV('contact'):''].filter(Boolean).join(' · ');}
+function opPermText(){const t=opTicks();return'🦺 Permit '+opV('permit')+(opV('permitWriter')?' ('+opV('permitWriter')+')':'')+(t.length?' · '+(t.length>1?t.length+' safety ticks':t[0]):'')+' · Safety agreed';}
+function opFold(sec,txt){if(!sec)return;const sum=sec.querySelector(':scope>.foldsum');if(sum)sum.innerHTML='<span class="fs-t">'+esc(txt)+'</span><span class="fs-e">✎ Edit</span>';
+if(sec.classList.contains('folded'))return;const r=sec.getBoundingClientRect(),nx=sec.nextElementSibling,b=nx?nx.getBoundingClientRect().top:0;
+delete sec.dataset.opv;sec.classList.add('folded','opfold');if(r.top<0&&nx){const d=nx.getBoundingClientRect().top-b;if(d)window.scrollBy(0,d);}}
+function opOpen(sec){if(sec){sec.classList.remove('folded');delete sec.dataset.opv;}}
+function opSig(sec){return sec===opLoc()?[opV('client'),opV('site'),opV('contact')].join('|'):[opV('permit'),opV('permitWriter'),opTicks().join(',')].join('|');}
+function opSoon(sec,ms){if(!sec)return;const k=sec.id||'loc';clearTimeout(opT[k]);opT[k]=setTimeout(()=>{if(!opActive()||sec.classList.contains('folded'))return;
+const a=document.activeElement;if(a&&sec.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&!/^(checkbox|radio|button|hidden)$/.test(a.type||''))return;
+if(sec.dataset.opv!=null&&sec.dataset.opv===opSig(sec))return;
+const ids=opIds();if(sec===opLoc()&&opLocDone(ids))opFold(sec,opLocText());},ms||900);}
+function opAgreeEl(){const s=$('permitSec');if(!s)return null;let el=s.querySelector('.opagree');if(!el){const inner=s.querySelector('.secbody-in')||s;el=document.createElement('div');el.className='opagree no-print';el.hidden=true;
+el.innerHTML='<button type="button" class="opagreebtn">✓ Permit checked – safety agreed</button><small>Tick the safety boxes that apply, then tap this. It folds the permit away – tap it again any time to change it.</small>';inner.appendChild(el);}return el;}
+function jpBuild(){if($('job1Panel'))return $('job1Panel');const a=$('jobSec');if(!a)return null;
+const parts=[a,form.querySelector('section[data-step="2"]:not(#jobSec)'),$('safeSec'),form.querySelector('section.photo-sec'),$('videoSec'),$('partsTable')&&$('partsTable').closest('section'),$('statusSec'),$('dbxSec')].filter(Boolean);
+const p=document.createElement('div');p.id='job1Panel';p.className='jpanel';
+p.innerHTML='<button type="button" class="jphead no-print" data-jphead="1"><span class="xjnum">🔧 Job 1</span><span class="xjsum"></span><span class="jpedit">✎</span><span class="xjchev">▾</span></button><div class="jpbody"></div>';
+a.before(p);const body=p.querySelector('.jpbody');parts.forEach(x=>body.appendChild(x));
+const f=document.createElement('div');f.className='jpfoot no-print';f.innerHTML='<button type="button" class="jpdone" data-jpdone="1">Done with job 1 ✓</button>';body.appendChild(f);return p;}
+function jpAll(){const a=[];if($('job1Panel'))a.push($('job1Panel'));if($('moreJobs'))a.push(...$('moreJobs').children);return a;}
+function jpNum(p){return p.id==='job1Panel'?1:+p.dataset.xj;}
+function jpOf(n){return jpAll().find(p=>jpNum(p)===n)||null;}
+function jpScrollTo(p){if(!p)return;const y=p.getBoundingClientRect().top+window.scrollY-72;window.scrollTo({top:Math.max(0,y),behavior:reduceMotion()?'auto':'smooth'});}
+function jpOpen(n,scroll){jpBuild();if(!jpOf(n))n=1;jpAll().forEach(p=>p.classList.toggle('xjshut',jpNum(p)!==n));jpPaint();if(scroll)jpScrollTo(jpOf(n));}
+function jpShut(n,scroll){const p=jpOf(n);if(!p)return;p.classList.add('xjshut');jpPaint();if(scroll)jpScrollTo(p);}
+function jpVals(n){if(n===1)return{machine:opV('machine'),jobNo:opV('jobNo'),status:opV('status'),requested:opV('requested'),workDone:opV('workDone')};const c=xjCardOf(n);return c?xjData(c):{};}
+function jpSumOf(o){o=o||{};const what=String(o.machine||'').trim()||String(o.requested||o.workDone||'').trim().split(/\n/)[0].slice(0,40);const wo=String(o.jobNo||'').trim();
+return[what,o.status?STATUS[o.status]:((what||wo)?'Not finished':''),wo?'WO '+wo:''].filter(Boolean).join(' · ')||'Not filled in yet';}
+function jpMiss(n,ids){if(n>1)return(ids||[]).filter(id=>id.indexOf('j'+n+'_')===0);const p=$('job1Panel');return(ids||[]).filter(id=>{if(/^j\d_/.test(id))return false;let el=null;try{el=fieldEl('job',id);}catch(e){}return!!(el&&p&&p.contains(el));});}
+function jpComplete(n,ids){const o=jpVals(n);return!!o.status&&!jpMiss(n,ids).length;}
+function jpPaint(){const p1=$('job1Panel');if(!p1||kind!=='job')return;const ids=opIds();
+jpAll().forEach(p=>{const n=jpNum(p);const ok=jpComplete(n,ids);const sum=p.querySelector(':scope>.jphead .xjsum,:scope>.xjhead .xjsum');if(sum)sum.textContent=jpSumOf(jpVals(n));
+p.classList.toggle('jpok',ok);const d=p.querySelector('.jpdone[data-jpdone="'+n+'"]');if(d)d.textContent=ok?'✓ Job '+n+' is complete – done':'Done with job '+n+' ✓';});
+const multi=xjCount()>0;if(photosEl)photosEl.querySelectorAll('.box[data-i]').forEach(b=>{const i=+b.dataset.i;b.classList.toggle('pjother',multi&&isPic(state.photos[i])&&pjOf(i)!==1);});}
+function opPaint(){if(kind!=='job'||!$('job1Panel'))return;const ag=opAgreeEl();if(ag){const pn=opV('permit');ag.hidden=!pn||mode==='view';const b=ag.querySelector('.opagreebtn');if(b)b.textContent=opAgreed()?'✓ Safety agreed – fold it away':'✓ Permit checked – safety agreed';}
+const ids=opIds();const loc=opLoc(),ps=$('permitSec');
+if(loc&&loc.classList.contains('folded')){if(opLocDone(ids))opFold(loc,opLocText());}
+if(ps&&ps.classList.contains('folded')&&opV('permit'))opFold(ps,opPermText());
+jpPaint();}
+function opInit(){if(kind!=='job')return;jpBuild();opAgreeEl();if(form.classList.contains('tabmode'))return;
+const ids=opIds(),loc=opLoc(),ps=$('permitSec');
+if(mode==='view'){opOpen(loc);opOpen(ps);jpAll().forEach(p=>p.classList.remove('xjshut'));jpPaint();return;}
+if(!(mode==='new'||mode==='edit'))return;
+if(opLocDone(ids))opFold(loc,opLocText());else opOpen(loc);
+const pn=opV('permit');if(pn&&!opAgreed()&&opTicks().length){try{localStorage.setItem(OP_OK,pn);}catch(e){}}
+if(opPermDone(ids))opFold(ps,opPermText());else opOpen(ps);
+let n=0;if(opPin&&Date.now()-opPin.t<4000)n=opPin.n;else{const all=jpAll().map(jpNum);n=all.find(k=>!jpComplete(k,ids))||0;if(!n&&all.length===1)n=1;}
+if(n)jpOpen(n);else{jpAll().forEach(p=>p.classList.add('xjshut'));jpPaint();}opPaint();}
+jpBuild();opAgreeEl();
+form.addEventListener('focusout',e=>{if(e.target.classList&&e.target.classList.contains('foldsum'))return;const sec=e.target.closest&&e.target.closest('section');if(sec&&sec===opLoc()&&opActive())opSoon(sec,700);});
+form.addEventListener('click',e=>{const loc=opLoc();if(loc&&loc.contains(e.target)&&e.target.closest('.chips button:not(.other),.sameday')&&opActive())opSoon(loc,900);},true);
+form.addEventListener('click',e=>{
+const ag=e.target.closest('.opagreebtn');if(ag){e.preventDefault();const pn=opV('permit');if(!pn)return;try{localStorage.setItem(OP_OK,pn);}catch(x){}
+const ps=$('permitSec');const miss=opSecMiss(ps,opIds());if(miss.length){try{showMissing('job',collect());}catch(x){}return;}opFold(ps,opPermText());opPaint();return;}
+const h=e.target.closest('[data-jphead]');if(h){e.preventDefault();const p=$('job1Panel');if(p.classList.contains('xjshut'))jpOpen(1,true);else jpShut(1);return;}
+const d=e.target.closest('[data-jpdone]');if(d){e.preventDefault();jpShut(+d.dataset.jpdone,true);save();return;}});
+form.addEventListener('input',e=>{if(e.target.name==='permit'){const ps=$('permitSec');if(ps&&ps.classList.contains('folded')&&!opAgreed())opOpen(ps);}});
 var TAB_ICON={
 ov:'<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="11" height="11" rx="3" fill="#c8102e"/><rect x="18" y="3" width="11" height="11" rx="3" fill="#f5a524"/><rect x="3" y="18" width="11" height="11" rx="3" fill="#5fb37a"/><rect x="18" y="18" width="11" height="11" rx="3" fill="#8fb4ff"/></svg>',
 site:'<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 6h14l6 6v16H6z" fill="#e9edf2"/><path d="M20 6v6h6" fill="#c9d1db"/><path d="M10 16h10M10 20h7" stroke="#6b7480" stroke-width="2" stroke-linecap="round"/><circle cx="23" cy="23" r="6" fill="#1b9a4a"/><path d="m20.4 23 1.8 1.8 3.4-3.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 3.5c-2.6 0-4.5 2-4.5 4.4C6.5 11.4 11 15 11 15s4.5-3.6 4.5-7.1c0-2.4-1.9-4.4-4.5-4.4z" fill="#c8102e"/><circle cx="11" cy="8" r="1.8" fill="#fff"/></svg>',
@@ -415,8 +487,8 @@ pics:'<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect x
 insp:'<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="5" width="20" height="24" rx="3" fill="#e9edf2"/><rect x="10" y="3" width="10" height="5" rx="2" fill="#6b7480"/><path d="m9 13 2 2 3-3.5M9 20l2 2 3-3.5" fill="none" stroke="#1b9a4a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 14h5M17 21h5" stroke="#9aa3ae" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="24" r="5.5" fill="#f5a524"/><path d="M24 21.5v3M24 26.6v.1" stroke="#3b2500" stroke-width="2" stroke-linecap="round"/></svg>'};
 const TAB_DEF={job:[['ov','Overview'],['site','Site'],['job','Job'],['work','Work'],['pics','Photos']],ppm:[['ov','Overview'],['site','Site'],['insp','Inspections']]};
 var tabSt={job:{tab:'ov',j:1},ppm:{tab:'ov',j:1}},tabTagged=false;
-function jobTabsOk(){if(window.__demo&&/[?&]jobtabs=1/.test(location.search))return true;return!!(typeof asS!=='undefined'&&asS&&asS.on&&mode==='new');}
-function tabsOn(k){if(window.__demo&&!/[?&]tabs=1/.test(location.search))return false;if((k||kind)==='job'&&!jobTabsOk())return false;return featOn('tabLayout');}
+function jobTabsOk(){return!!(window.__demo&&/[?&]jobtabs=1/.test(location.search));}
+function tabsOn(k){if(window.__demo&&!/[?&]tabs=1/.test(location.search))return false;if(!jobTabsOk())return false;return featOn('tabLayout');}
 function tabTag(){if(tabTagged)return;tabTagged=true;
 const T=(el,t)=>{if(el)el.dataset.tab=t;};
 T(form.client&&form.client.closest('section'),'site');T($('permitSec'),'site');T($('safeSec'),'site');
@@ -1428,10 +1500,12 @@ function ppmInfo(){const f=collectP();const list=pjobs.filter(jobHas),iss=list.f
 return[{sum:[f.client,f.site,f.permit?'permit '+f.permit:''].filter(Boolean).join(' · ')||'Client, site, permit, team',done:!!(f.client||f.site)},
 {sum:list.length?plural(list.length,'inspection')+(iss?' · '+plural(iss,'issue'):' · all OK'):'Add your inspections',done:list.length>0,need:!list.length},
 {sum:[f.completedBy,f.emailNow&&f.clientEmail?'email to '+f.clientEmail:''].filter(Boolean).join(' · ')||'Your name and who gets the PDF',done:!!f.completedBy}];}
+var GUIDE_STRIP=false;
 const HUB_NAMES={job:['Site & permit','Job','Photos & parts','Status','Finish'],ppm:['Visit','Inspections','Finish']};
 function renderHub(){
 if(typeof tabRender==='function'&&(mode==='new'||mode==='edit'||mode==='view')&&tabRender(kind==='ppm'?'ppm':'job'))return;
 const ppm=kind==='ppm';const el=$(ppm?'phub':'hub');if(!el)return;
+if(!GUIDE_STRIP){el.classList.remove('gon');el.innerHTML='';try{opPaint();}catch(e){}return;}
 if(!(mode==='new'||mode==='edit')){el.classList.remove('gon');return;}
 let info;try{info=ppm?ppmInfo():jobInfo();}catch(e){return;}
 const names=HUB_NAMES[ppm?'ppm':'job'];const done=info.filter(x=>x.done).length;
@@ -1448,7 +1522,7 @@ if(sec){const fs=sec.classList.contains('folded');if(fs&&typeof unfoldSec==='fun
 function showStep(n,quiet){step=n;document.body.classList.remove('athub');
 if(n&&!quiet){const sec=curForm().querySelector('section[data-step="'+n+'"]');if(sec)sec.scrollIntoView({behavior:'smooth',block:'start'});}}
 document.addEventListener('click',e=>{const c=e.target.closest('.hcard');if(c){showStep(+c.dataset.go);return;}});
-function reveal(el){}
+function reveal(el){if(!el||!el.closest)return;const s=el.closest('section.folded');if(s)unfoldSec(s);const p=el.closest('.jpanel.xjshut,.xjob.xjshut');if(p)p.classList.remove('xjshut');}
 function secSummary(sec){const bits=[];
 sec.querySelectorAll('.chips button.on').forEach(b=>bits.push(b.textContent.trim()));
 sec.querySelectorAll('input[type=text],input[type=date],input[type=time],input[type=number],input[type=email],textarea,select').forEach(el=>{
@@ -1458,13 +1532,13 @@ const ph=sec.querySelectorAll('.box.has').length;if(ph)bits.push(ph+' photo'+(ph
 const t=[...new Set(bits)].join(' · ');return t.length>90?t.slice(0,88)+'…':t;}
 function foldSec(sec){const sum=sec.querySelector(':scope>.foldsum');if(sum){const t=secSummary(sec);sum.innerHTML='<span class="fs-t">'+esc(t||'Nothing filled in yet')+'</span><span class="fs-e">Edit</span>';}
 sec.classList.add('folded');}
-function unfoldSec(sec){sec.classList.remove('folded');}
+function unfoldSec(sec){if(sec.classList.contains('opfold')&&sec.classList.contains('folded'))sec.dataset.opv=opSig(sec);sec.classList.remove('folded');}
 function unfoldAll(){document.querySelectorAll('section.folded').forEach(unfoldSec);}
-function addDoneButtons(fm){fm.querySelectorAll('section[data-step]').forEach(sec=>{if(sec.querySelector(':scope .secdone'))return;
+function addDoneButtons(fm,only){(only||fm.querySelectorAll('section[data-step]')).forEach(sec=>{if(!sec||sec.querySelector(':scope .secdone,:scope>.foldsum'))return;
 const inner=sec.querySelector('.secbody-in')||sec.querySelector('.secbody');const h=sec.querySelector(':scope>h2');if(!inner||!h)return;
 const sum=document.createElement('button');sum.type='button';sum.className='foldsum no-print';h.insertAdjacentElement('afterend',sum);
-const row=document.createElement('div');row.className='donerow no-print';row.innerHTML='<button type="button" class="secdone">Done ✓</button>';inner.appendChild(row);});}
-[form,pform].forEach(addDoneButtons);
+if(only)return;const row=document.createElement('div');row.className='donerow no-print';row.innerHTML='<button type="button" class="secdone">Done ✓</button>';inner.appendChild(row);});}
+addDoneButtons(form,[form.client&&form.client.closest('section'),$('permitSec')]);
 document.addEventListener('click',e=>{
 const d=e.target.closest('.secdone');
 if(d){const sec=d.closest('section');if(!sec)return;foldSec(sec);
@@ -2531,7 +2605,7 @@ try{if(localStorage.getItem(sk('mayday-dark'))==='1')document.body.classList.add
 $('darkToggle').checked=document.body.classList.contains('dark');
 $('darkToggle').addEventListener('change',e=>{document.body.classList.toggle('dark',e.target.checked);try{localStorage.setItem(sk('mayday-dark'),e.target.checked?'1':'0');}catch(x){}});
 function curForm(){return kind==='ppm'?pform:form;}
-function setMode(m){setTimeout(()=>{try{chkPaint();partPaint();}catch(e){}try{asAfterMode(m);}catch(e){}},0);setTimeout(()=>{try{if((m==='new'||m==='edit')&&netOnline()&&Date.now()-(JG.at||0)>6e5)jgFetch();jgRepaint();}catch(e){}},60);navGen++;const prevMode=mode,prevKind=kind;mode=m;closeTeams();if(prevMode!==m||prevKind!==kind)unfoldAll();const list=m==='list',edit=m==='edit',ppm=kind==='ppm',home=m==='home';
+function setMode(m){setTimeout(()=>{try{chkPaint();partPaint();}catch(e){}try{asAfterMode(m);}catch(e){}try{opInit();}catch(e){}},0);setTimeout(()=>{try{if((m==='new'||m==='edit')&&netOnline()&&Date.now()-(JG.at||0)>6e5)jgFetch();jgRepaint();}catch(e){}},60);navGen++;const prevMode=mode,prevKind=kind;mode=m;closeTeams();if(prevMode!==m||prevKind!==kind)unfoldAll();const list=m==='list',edit=m==='edit',ppm=kind==='ppm',home=m==='home';
 const sett=m==='settings';
 const peek=m==='kbpeek';
 if(!peek&&prevMode==='kbpeek'&&m!==(dbFromReport&&dbFromReport.mode))dbFromReport=null;
@@ -3673,7 +3747,7 @@ if(e.target.id==='addCbox'){e.preventDefault();harvestAdmin();adminDraft.customB
 if(e.target.dataset&&e.target.dataset.bhide!=null){e.target.textContent=e.target.textContent==='Hide'?'Show':'Hide';return;}
 const h2=e.target.closest('#adminView .adminsec>h2');if(h2){h2.parentElement.classList.toggle('shut');return;}
 });
-function assetInp(el){return el&&(el.name==='asset'||el.name==='machine'||el.name==='line'||el.classList.contains('jmotor')||el.classList.contains('jasset'));}
+function assetInp(el){return el&&(el.name==='asset'||el.name==='machine'||el.name==='line'||/^j\d_(asset|machine)$/.test(el.name||'')||el.classList.contains('jmotor')||el.classList.contains('jasset'));}
 [form,pform].forEach(fm=>['input','change'].forEach(ev=>fm.addEventListener(ev,e=>{if(assetInp(e.target))scheduleAssetHist(e.target);})));
 if(window.__demo)window.__maydayHist=runAssetHist;
 const mkc=$('mkCanvas');
@@ -3912,7 +3986,7 @@ await asRemovePpm(x.n);asS.order=(asS.order||[]).concat(['j'+slot]);asSave();toa
 asFlush();asShow('board');}
 async function asOpen(key,fresh){asFlush();asS.cur=key;asS.screen='job';asSave();
 if(key[0]==='j'){const n=+key.slice(1);if(kind!=='job'||mode!=='new')await partSwitch('job',{quiet:true});asHide();
-if(tabsOn())tabGo('job',fresh?'job':'job',n);else{const c=n>1?xjCardOf(n):null;if(c)c.classList.remove('xjshut');}}
+if(tabsOn())tabGo('job',fresh?'job':'job',n);else{try{opPin={n:n,t:Date.now()};opInit();jpOpen(n);}catch(e){}}}
 else{const i=+key.slice(1);if(kind!=='ppm'||mode!=='new')await partSwitch('ppm',{quiet:true});asHide();const j=(pjobs||[]).filter(jobHas)[i];if(tabsOn())tabGo('ppm','insp');if(j){asCurK=j.k;openJob(j.k);}}
 asStepsPaint(true);window.scrollTo({top:0,behavior:'auto'});}
 async function asSaveAll(){const R=asItems();if(!R.items.length)return;const hasJ=R.items.some(x=>x.type==='job');
@@ -3949,7 +4023,7 @@ const n=x.n,pre=n>1?'j'+n+'_':'';if(go.chk){chkOpen(pre);return;}if(go.bf){bfMod
 let el=null,tab='job';if(go.f){const nm=(go.f==='completedBy'?'':pre)+go.f;el=form.elements[nm];if(el&&!el.tagName&&el.length)el=el[0];try{tab=missWhere('job',nm).tab;}catch(e){}if(go.f==='completedBy')tab='ov';else if(go.f==='status'&&n===1)tab='work';}
 if(go.pics){el=n===1?form.querySelector('section.photo-sec'):document.querySelector('[data-xjaddph="'+n+'"]');tab='pics';}
 if(go.parts){el=n===1?($('partsTable')||{}).closest&&$('partsTable').closest('section'):document.querySelector('[data-xjaddpart="'+n+'"]');tab='pics';}
-if(tabsOn())tabGo('job',tab,n);else if(n>1){const c=xjCardOf(n);if(c)c.classList.remove('xjshut');}
+if(tabsOn())tabGo('job',tab,n);else{try{jpOpen(n);}catch(e){}}
 setTimeout(()=>{if(!el)return;const t=el.closest&&el.closest('.f,.checks,section')||el;scrollToEl(t);if(/^(INPUT|TEXTAREA)$/.test(el.tagName)&&!/radio|checkbox/.test(el.type))try{el.focus({preventScroll:true});}catch(e){}asFlash(t);},tabsOn()?280:40);}
 function asFlash(el){if(!el||!el.classList)return;el.classList.remove('asflash');void el.offsetWidth;el.classList.add('asflash');setTimeout(()=>el.classList.remove('asflash'),1700);}
 function asAfterMode(m){asPillPaint();asStepsPaint();if(asS&&asS.saving&&m!=='new'){const b=asS.bundle;if(!partCount('job',b)&&!partCount('ppm',b)){asEnd();toast('All saved – the job board is cleared');}}}
