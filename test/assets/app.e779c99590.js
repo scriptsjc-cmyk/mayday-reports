@@ -415,7 +415,8 @@ pics:'<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect x
 insp:'<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="5" width="20" height="24" rx="3" fill="#e9edf2"/><rect x="10" y="3" width="10" height="5" rx="2" fill="#6b7480"/><path d="m9 13 2 2 3-3.5M9 20l2 2 3-3.5" fill="none" stroke="#1b9a4a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 14h5M17 21h5" stroke="#9aa3ae" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="24" r="5.5" fill="#f5a524"/><path d="M24 21.5v3M24 26.6v.1" stroke="#3b2500" stroke-width="2" stroke-linecap="round"/></svg>'};
 const TAB_DEF={job:[['ov','Overview'],['site','Site'],['job','Job'],['work','Work'],['pics','Photos']],ppm:[['ov','Overview'],['site','Site'],['insp','Inspections']]};
 var tabSt={job:{tab:'ov',j:1},ppm:{tab:'ov',j:1}},tabTagged=false;
-function tabsOn(){if(window.__demo&&!/[?&]tabs=1/.test(location.search))return false;return featOn('tabLayout');}
+function jobTabsOk(){if(window.__demo&&/[?&]jobtabs=1/.test(location.search))return true;return!!(typeof asS!=='undefined'&&asS&&asS.on&&mode==='new');}
+function tabsOn(k){if(window.__demo&&!/[?&]tabs=1/.test(location.search))return false;if((k||kind)==='job'&&!jobTabsOk())return false;return featOn('tabLayout');}
 function tabTag(){if(tabTagged)return;tabTagged=true;
 const T=(el,t)=>{if(el)el.dataset.tab=t;};
 T(form.client&&form.client.closest('section'),'site');T($('permitSec'),'site');T($('safeSec'),'site');
@@ -444,7 +445,7 @@ return{f,miss:left,nJobs,parts,done:parts.filter(p=>p.ok).length,total:parts.len
 function tabPics(j){const out=[];(state.photos||[]).forEach((p,i)=>{if(!isPic(p))return;const t=form['pj'+i]?(+form['pj'+i].value||1):1;if(t===j)out.push(p);});return out;}
 function tabParts(f,j){let n=0;if(j===1){for(let i=0;f['pDesc'+i]!==undefined;i++)if(String(f['pDesc'+i]||f['pNo'+i]||'').trim())n++;}else{for(let i=0;f['j'+j+'_pd'+i]!==undefined;i++)if(String(f['j'+j+'_pd'+i]||f['j'+j+'_pn'+i]||'').trim())n++;}return n;}
 function tabRender(k){tabTag();const fm=k==='ppm'?pform:form;const top=$(k==='ppm'?'pTabTop':'tabTop'),ov=$(k==='ppm'?'pOvPanel':'ovPanel');
-const on=tabsOn()&&(mode==='new'||mode==='edit'||mode==='view');fm.classList.toggle('tabmode',on);
+const on=tabsOn(k)&&(mode==='new'||mode==='edit'||mode==='view');fm.classList.toggle('tabmode',on);
 if(!on){document.body.classList.remove('tabsui');fm.querySelectorAll('.tabhide').forEach(el=>el.classList.remove('tabhide'));if(top)top.hidden=true;if(ov)ov.hidden=true;return false;}
 top.hidden=false;ov.hidden=false;const st=tabSt[k];const S=tabState(k);if(st.j>S.nJobs)st.j=1;
 const f=S.f,defs=TAB_DEF[k],idx=Math.max(0,defs.findIndex(d=>d[0]===st.tab));
@@ -1102,7 +1103,7 @@ function scanDrop(ids){(ids||[]).forEach(id=>{IDB.del(sk(QS_KEY)+':'+id).catch((
 async function scanRestore(){try{const ids=await IDB.get(sk(QS_KEY));if(!Array.isArray(ids)||!ids.length)return;let n=0;
 for(const id of ids){if(scanPages.length>=SCAN_MAX||scanPages.some(p=>p.id===id))continue;const r=await IDB.get(sk(QS_KEY)+':'+id);const u=r&&typeof r==='object'?r.u:r;if(!u||typeof u!=='string')continue;const f=dataFile(u,'ticket-'+id+'.jpg');scanPages.push({id,file:f,url:URL.createObjectURL(f),prep:Promise.resolve(u),sig:r&&r.sig?Float32Array.from(r.sig):null});n++;}
 scanReading=[];scanIdx();if(n)setTimeout(()=>toast('📄 '+n+' scanned page'+(n===1?' is':'s are')+' still saved on this phone – tap Scan to carry on'),1800);}catch(e){}}
-function scanReadNow(){const pg=scanPages.slice();if(!pg.length)return;scanPages=[];const s=$('scanTray');if(s)s.classList.remove('show');const ids=pg.map(p=>p.id).filter(Boolean);scanReading=scanReading.concat(ids);scanIdx();
+function scanReadNow(){const pg=scanPages.slice();if(!pg.length)return;try{if(!asCapturing&&asS&&asS.on&&(asScreen==='capture'||asScreen==='board'||(!asScreen&&asS.screen!=='job')))asCapturing=true;}catch(e){}scanPages=[];const s=$('scanTray');if(s)s.classList.remove('show');const ids=pg.map(p=>p.id).filter(Boolean);scanReading=scanReading.concat(ids);scanIdx();
 asBusy(pg.length);Promise.resolve(scanTicketFile(pg[0].file,pg.slice(1).map(x=>x.file),pg.map(x=>x.prep))).catch(()=>{}).then(()=>scanDrop(ids));}
 function qsEl(){let v=$('qsView');if(v)return v;v=document.createElement('div');v.id='qsView';v.className='qsview no-print';v.setAttribute('role','dialog');v.setAttribute('aria-modal','true');v.setAttribute('aria-label','Quick scan');
 v.innerHTML=`<canvas id="qsPrev" aria-hidden="true"></canvas><canvas id="qsOver" aria-hidden="true"></canvas><div class="qsflash" id="qsFlash"></div>
@@ -2635,7 +2636,8 @@ function partPaint(){document.querySelectorAll('[data-partbar]').forEach(s=>{s.i
 document.addEventListener('click',e=>{const l=e.target.closest('[data-plink]');if(l){e.preventDefault();openReport(l.dataset.plink);}},true);
 document.addEventListener('click',e=>{const p=e.target.closest('[data-part]');if(!p)return;e.preventDefault();if(p.dataset.part===kind)return;partSwitch(p.dataset.part);},true);
 let startOn=false;
-function maybeStart(){if(window.__demo&&!/[?&]start=1/.test(location.search))return;
+var START_SHEET=false;
+function maybeStart(){if(!START_SHEET)return;if(window.__demo&&!/[?&]start=1/.test(location.search))return;
 if(mode!=='new'||kind!=='job')return;const v=n=>String((form[n]&&form[n].value)||'').trim();if(v('client')||v('site')||v('permit'))return;showStart();}
 function startPaint(){const cv=form.client.value.trim(),sv=form.site.value.trim();const cl=clients.find(c=>c[0].toLowerCase()===cv.toLowerCase());
 const cOther=!!cv&&!cl||$('stClientOther').dataset.open==='1';
