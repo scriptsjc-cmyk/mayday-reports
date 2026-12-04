@@ -1018,30 +1018,178 @@ const all=MaydayTicket.parseJobTicket(text);
 all.ok=all.ok||parsed.ok;all._text=text;try{all.more=ticketExtras(text);}catch(e){all.more=parsed.more||{};}parsed=all;}
 if(asCapturing){asScanned([{parsed,photo}],[]);return;}showTicketModal(parsed,photo);}
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');if(asCapturing)asScanFailed('');toast(/load|scanner|ocr|tesseract|failed to fetch|network/i.test(m)?'Could not load the ticket scanner. Try again when you have signal (it is saved on the phone after the first time).':(m||'Could not read that photo'));}}
-$('scanTicket').addEventListener('click',()=>{scanFor='ppm';$('ticketFile').click();});
+$('scanTicket').addEventListener('click',()=>{scanFor='ppm';if(qsCan())qsOpen();else $('ticketFile').click();});
 let scanJob=1;
-document.addEventListener('click',e=>{const b=e.target.closest('[data-scan]');if(!b)return;scanFor=b.dataset.scan==='job'?'job':'ppm';scanJob=+(b.dataset.scanjob||1);$('ticketFile').click();});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-scan]');if(!b)return;scanFor=b.dataset.scan==='job'?'job':'ppm';scanJob=+(b.dataset.scanjob||1);if(qsCan())qsOpen();else $('ticketFile').click();});
 const SCAN_MAX=24;let scanPages=[];
 function scanSiteCtx(){try{const f=(typeof kind!=='undefined'&&kind==='ppm'&&typeof pform!=='undefined')?pform:form;return{client:String((f.client&&f.client.value)||'').trim(),site:String((f.site&&f.site.value)||'').trim()};}catch(e){return{};}}
 function scanTray(){let s=$('scanTray');if(!s){s=document.createElement('div');s.id='scanTray';s.className='helpsheet no-print';s.innerHTML='<div class="hsin" role="dialog" aria-modal="true"></div>';document.body.appendChild(s);
 const cam=document.createElement('input');cam.type='file';cam.accept='image/*';cam.setAttribute('capture','environment');cam.id='ticketCam';cam.hidden=true;document.body.appendChild(cam);
 cam.addEventListener('change',e=>{const fl=[...(e.target.files||[])];e.target.value='';scanAdd(fl);});
 s.addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;const a=b.dataset.st;
-if(a==='cam'){if(scanPages.length>=SCAN_MAX){toast(SCAN_MAX+' pages is the most');return;}$('ticketCam').click();}
+if(a==='cam'){if(scanPages.length>=SCAN_MAX){toast(SCAN_MAX+' pages is the most');return;}if(qsCan()){s.classList.remove('show');qsOpen();}else $('ticketCam').click();}
 else if(a==='lib'){$('ticketFile').click();}
-else if(a==='rm'){scanPages.splice(+b.dataset.i,1);scanPaint();if(!scanPages.length)s.classList.remove('show');}
-else if(a==='cancel'){scanPages=[];s.classList.remove('show');asScanCancel();}
-else if(a==='read'){const pg=scanPages.slice();scanPages=[];s.classList.remove('show');asBusy(pg.length);scanTicketFile(pg[0].file,pg.slice(1).map(x=>x.file),pg.map(x=>x.prep));}});}
+else if(a==='rm'){const gone=scanPages.splice(+b.dataset.i,1);scanDrop(gone.map(x=>x.id));scanPaint();if(!scanPages.length)s.classList.remove('show');}
+else if(a==='cancel'){const gone=scanPages;scanPages=[];scanDrop(gone.map(x=>x.id));s.classList.remove('show');asScanCancel();}
+else if(a==='read'){if(scanPages.length)scanReadNow();}});}
 return s;}
 function scanAdd(files){const room=SCAN_MAX-scanPages.length;if(files.length>room)toast('Only '+SCAN_MAX+' pages – the first '+room+' were added');
-files.slice(0,Math.max(0,room)).forEach(f=>{const x={file:f,url:URL.createObjectURL(f)};x.prep=scanPrep(f);x.prep.catch(()=>{});scanPages.push(x);});if(!scanPages.length)return;scanPaint();scanTray().classList.add('show');}
+files.slice(0,Math.max(0,room)).forEach(f=>{const x={id:qsId(),file:f,url:URL.createObjectURL(f)};x.prep=scanPrep(f);x.prep.catch(()=>{});scanPages.push(x);scanKeep(x);});if(!scanPages.length)return;if(qs&&$('qsView')&&$('qsView').classList.contains('show')){qsPaint();return;}scanPaint();scanTray().classList.add('show');}
 function scanPaint(){const s=scanTray();const n=scanPages.length;
 s.querySelector('.hsin').innerHTML=`<h3>📄 Job ticket – ${n} page${n===1?'':'s'}</h3>
       <p class="hsb">Photograph <b>every page</b> (up to ${SCAN_MAX}). <b>Got a pile of tickets?</b> Add them all, in any order – even mixed with other paperwork. The AI sorts them into jobs.</p>
       <div class="scanpages">${scanPages.map((p,i)=>`<div class="scanpg"><img src="${safeSrc(p.url)}" alt=""><span>${i+1}</span><button type="button" data-st="rm" data-i="${i}" aria-label="Remove page ${i+1}">×</button></div>`).join('')}</div>
       <div class="aibtns"><button type="button" class="hsok ghost" data-st="cam" ${n>=SCAN_MAX?'disabled':''}>📷 Next page</button><button type="button" class="hsok ghost" data-st="lib" ${n>=SCAN_MAX?'disabled':''}>🖼 From photos</button></div>
-      <div class="aibtns"><button type="button" class="hsok ghost" data-st="cancel">Cancel</button><button type="button" class="hsok" data-st="read">Read ${n} page${n===1?'':'s'}</button></div>`;}
+      <div class="aibtns"><button type="button" class="hsok ghost" data-st="cancel">Cancel</button><button type="button" class="hsok" data-st="read" ${n?'':'disabled'}>Read ${n} page${n===1?'':'s'}</button></div>`;}
 $('ticketFile').addEventListener('change',e=>{const fl=[...(e.target.files||[])];e.target.value='';if(fl.length)scanAdd(fl);});
+function qsOtsu(hist,n){let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sB=0,wB=0,best=-1,t=128;
+for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=i*hist[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;t=i;}}return t;}
+function qsDetect(g,W,H){const n=W*H,hist=new Uint32Array(256);for(let i=0;i<n;i++)hist[g[i]]++;
+const t=qsOtsu(hist,n);let acc=0,p97=255;for(let i=255;i>=0;i--){acc+=hist[i];if(acc>=n*0.03){p97=i;break;}}
+const thr=Math.max(t,p97*0.66,80);if(p97-thr<12)return null;
+const m=new Uint8Array(n);for(let i=0;i<n;i++)m[i]=g[i]>thr?1:0;
+const e=new Uint8Array(n);for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;e[i]=m[i]&m[i-1]&m[i+1]&m[i-W]&m[i+W];}
+const lab=new Int32Array(n),st=new Int32Array(n);let best=null,id=0;
+for(let s0=0;s0<n;s0++){if(!e[s0]||lab[s0])continue;id++;let sp=0;st[sp++]=s0;lab[s0]=id;
+const c={n:0,sx:0,sy:0,a:[1e9,0,0],b:[-1e9,0,0],c:[-1e9,0,0],d:[1e9,0,0]};
+while(sp){const i=st[--sp],x=i%W,y=(i-x)/W;c.n++;c.sx+=x;c.sy+=y;const s=x+y,d=x-y;
+if(s<c.a[0])c.a=[s,x,y];if(s>c.b[0])c.b=[s,x,y];if(d>c.c[0])c.c=[d,x,y];if(d<c.d[0])c.d=[d,x,y];
+if(x>0&&e[i-1]&&!lab[i-1]){lab[i-1]=id;st[sp++]=i-1;}if(x<W-1&&e[i+1]&&!lab[i+1]){lab[i+1]=id;st[sp++]=i+1;}
+if(y>0&&e[i-W]&&!lab[i-W]){lab[i-W]=id;st[sp++]=i-W;}if(y<H-1&&e[i+W]&&!lab[i+W]){lab[i+W]=id;st[sp++]=i+W;}}
+if(!best||c.n>best.n)best=c;}
+if(!best||best.n<n*0.06)return null;
+const cx=best.sx/best.n,cy=best.sy/best.n;
+const pts=[best.a,best.c,best.b,best.d].map(p=>{const dx=p[1]-cx,dy=p[2]-cy,l=Math.hypot(dx,dy)||1;return[Math.min(W-1,Math.max(0,p[1]+dx/l*1.4)),Math.min(H-1,Math.max(0,p[2]+dy/l*1.4))];});
+let A=0;for(let i=0;i<4;i++){const p=pts[i],q=pts[(i+1)%4];A+=p[0]*q[1]-q[0]*p[1];}A=Math.abs(A)/2;
+if(A<n*0.1)return null;const fill=best.n/A;if(fill<0.45)return null;
+for(let i=0;i<4;i++){const p=pts[(i+3)%4],q=pts[i],r=pts[(i+1)%4];const ax=p[0]-q[0],ay=p[1]-q[1],bx=r[0]-q[0],by=r[1]-q[1];
+const la=Math.hypot(ax,ay),lb=Math.hypot(bx,by);if(la<Math.min(W,H)*0.2||lb<Math.min(W,H)*0.2)return null;
+const ang=Math.acos(Math.max(-1,Math.min(1,(ax*bx+ay*by)/(la*lb))))*180/Math.PI;if(ang<50||ang>130)return null;}
+return{pts,area:A/n,fill};}
+function qsHomog(src,dst){const A=[],b=[];for(let i=0;i<4;i++){const x=src[i][0],y=src[i][1],u=dst[i][0],v=dst[i][1];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v);}
+for(let c=0;c<8;c++){let p=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;let tA=A[c];A[c]=A[p];A[p]=tA;let tb=b[c];b[c]=b[p];b[p]=tb;
+const d=A[c][c];if(Math.abs(d)<1e-12)return null;for(let r=0;r<8;r++){if(r===c)continue;const f=A[r][c]/d;if(!f)continue;for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];b[r]-=f*b[c];}}
+const h=b.map((v,i)=>v/A[i][i]);h.push(1);return h;}
+function qsSig(g,W,H,pts){const SW=10,SH=14,K=6,m=0.06,h=qsHomog([[0,0],[1,0],[1,1],[0,1]],pts);if(!h)return null;const o=new Float32Array(SW*SH);let s=0,s2=0;
+for(let y=0;y<SH;y++)for(let x=0;x<SW;x++){let val=0;for(let j=0;j<K;j++)for(let i=0;i<K;i++){const u=m+(1-2*m)*(x+(i+.5)/K)/SW,v=m+(1-2*m)*(y+(j+.5)/K)/SH,w=h[6]*u+h[7]*v+1,sx=Math.round((h[0]*u+h[1]*v+h[2])/w),sy=Math.round((h[3]*u+h[4]*v+h[5])/w);
+val+=g[Math.min(H-1,Math.max(0,sy))*W+Math.min(W-1,Math.max(0,sx))];}val/=K*K;o[y*SW+x]=val;s+=val;s2+=val*val;}
+const N=SW*SH,mu=s/N,sd=Math.sqrt(Math.max(1,s2/N-mu*mu));for(let i=0;i<N;i++)o[i]=(o[i]-mu)/sd;return o;}
+function qsSigDiff(a,b){if(!a||!b)return 9;let d=0;for(let i=0;i<a.length;i++)d+=Math.abs(a[i]-b[i]);return d/a.length;}
+const QS_KEY='mayday-qs-pages',QS_DUP=0.26,QS_STEADY=700,QS_GONE=450;
+let qs=null,qsDenied=false,qsAC=null,scanReading=[];
+function qsId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+function qsCan(){try{if(localStorage.getItem(sk('mayday-qs-off'))==='1')return false;}catch(e){}if(window.__demo&&!window.__cam&&!/[?&]qs=1/.test(location.search))return false;return!qsDenied&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);}
+function dataFile(u,name){const p=String(u).split(','),mime=(p[0].match(/:(.*?);/)||[])[1]||'image/jpeg',b=atob(p[1]||''),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
+try{return new File([a],name,{type:mime});}catch(e){const bl=new Blob([a],{type:mime});bl.name=name;return bl;}}
+let qsIdxP=Promise.resolve();
+function scanIdx(){const ids=scanPages.map(p=>p.id).concat(scanReading).filter(Boolean);qsIdxP=qsIdxP.then(()=>IDB.set(sk(QS_KEY),ids)).catch(()=>{});return qsIdxP;}
+function scanKeep(x){if(!x.id)x.id=qsId();x.prep.then(u=>u&&IDB.set(sk(QS_KEY)+':'+x.id,x.sig?{u,sig:Array.from(x.sig,v=>Math.round(v*100)/100)}:u)).then(scanIdx).catch(()=>{});}
+function scanDrop(ids){(ids||[]).forEach(id=>{IDB.del(sk(QS_KEY)+':'+id).catch(()=>{});});scanReading=scanReading.filter(id=>!(ids||[]).includes(id));scanIdx();}
+async function scanRestore(){try{const ids=await IDB.get(sk(QS_KEY));if(!Array.isArray(ids)||!ids.length)return;let n=0;
+for(const id of ids){if(scanPages.length>=SCAN_MAX||scanPages.some(p=>p.id===id))continue;const r=await IDB.get(sk(QS_KEY)+':'+id);const u=r&&typeof r==='object'?r.u:r;if(!u||typeof u!=='string')continue;const f=dataFile(u,'ticket-'+id+'.jpg');scanPages.push({id,file:f,url:URL.createObjectURL(f),prep:Promise.resolve(u),sig:r&&r.sig?Float32Array.from(r.sig):null});n++;}
+scanReading=[];scanIdx();if(n)setTimeout(()=>toast('📄 '+n+' scanned page'+(n===1?' is':'s are')+' still saved on this phone – tap Scan to carry on'),1800);}catch(e){}}
+function scanReadNow(){const pg=scanPages.slice();if(!pg.length)return;scanPages=[];const s=$('scanTray');if(s)s.classList.remove('show');const ids=pg.map(p=>p.id).filter(Boolean);scanReading=scanReading.concat(ids);scanIdx();
+asBusy(pg.length);Promise.resolve(scanTicketFile(pg[0].file,pg.slice(1).map(x=>x.file),pg.map(x=>x.prep))).catch(()=>{}).then(()=>scanDrop(ids));}
+function qsEl(){let v=$('qsView');if(v)return v;v=document.createElement('div');v.id='qsView';v.className='qsview no-print';v.setAttribute('role','dialog');v.setAttribute('aria-modal','true');v.setAttribute('aria-label','Quick scan');
+v.innerHTML=`<canvas id="qsOver" aria-hidden="true"></canvas><div class="qsflash" id="qsFlash"></div>
+<div class="qstop"><button type="button" class="qsx" data-qs="close" aria-label="Close quick scan">✕</button><div class="qsmode" id="qsMode" role="radiogroup" aria-label="How photos are taken"><span class="qsknob" aria-hidden="true"></span><button type="button" role="radio" data-qs="mode" data-m="auto" aria-checked="true">Auto</button><button type="button" role="radio" data-qs="mode" data-m="manual" aria-checked="false">Manual</button></div></div>
+<span class="qscount" id="qsCount" aria-live="polite">0</span>
+<div class="qshint" id="qsHint" aria-live="polite">Starting the camera…</div>
+<div class="qsstrip" id="qsStrip"></div>
+<div class="qsbar"><button type="button" class="qsside" data-qs="undo" id="qsUndo">↶ Undo</button><button type="button" class="qsshoot" data-qs="shoot" aria-label="Take the photo now"><span></span></button><button type="button" class="qsside qsdone" data-qs="done" id="qsDone">Done</button></div>
+<button type="button" class="qslib" data-qs="lib">🖼 From photos</button>`;
+document.body.appendChild(v);
+v.addEventListener('click',e=>{const b=e.target.closest('[data-qs]');if(!b)return;const a=b.dataset.qs;
+if(a==='close')qsClose(false);else if(a==='done')qsClose(true);else if(a==='undo')qsUndo();else if(a==='shoot')qsShoot(true);
+else if(a==='mode'){if(!qs)return;qs.auto=b.dataset.m==='auto';try{localStorage.setItem(sk('mayday-qs-auto'),qs.auto?'1':'0');}catch(x){}qs.hist=[];qs.holdUntil=Date.now()+600;qsPaint();qsHint(qs.auto?'Auto: hold the ticket still and it takes it by itself':'Manual: tap the big button to take each ticket');}
+else if(a==='lib'){$('ticketFile').click();}});
+return v;}
+async function qsOpen(){if(!qsCan()){scanTray();scanPaint();scanTray().classList.add('show');return false;}
+const v=qsEl();let auto=true;try{auto=localStorage.getItem(sk('mayday-qs-auto'))!=='0';}catch(e){}
+qs={auto,stream:null,timer:null,hist:[],armed:true,lastSig:null,goneAt:0,holdUntil:Date.now()+600,sharpMax:0,quad:null,busy:false,shots:0};
+try{const AC=window.AudioContext||window.webkitAudioContext;if(AC&&!qsAC)qsAC=new AC();if(qsAC&&qsAC.resume)qsAC.resume().catch(()=>{});qs.ac=qsAC;}catch(e){}
+v.classList.add('show');document.documentElement.classList.add('qson');qsOutline(null);qsHint('Starting the camera…');qsPaint();
+const ok=await qsStart();if(!ok){const msg=qs&&qs.err;qsStop();v.classList.remove('show');document.documentElement.classList.remove('qson');qs=null;qsDenied=true;
+toast(msg||'The camera isn’t available – take or choose photos instead');scanTray();scanPaint();scanTray().classList.add('show');return false;}
+return true;}
+async function qsStart(){if(!qs)return false;
+let st0=null;try{st0=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:2560},height:{ideal:1440}}});}
+catch(e){try{st0=await navigator.mediaDevices.getUserMedia({audio:false,video:true});}catch(e2){if(qs)qs.err=/NotAllowed|Permission|denied/i.test(String(e2&&e2.name||e2))?'Camera blocked – allow the camera for this app in Settings, or choose photos instead':'';return false;}}
+if(!qs){try{st0.getTracks().forEach(t=>t.stop());}catch(e){}return false;}
+qs.stream=st0;
+let vid=$('qsVid');if(!vid){vid=document.createElement('video');vid.id='qsVid';vid.setAttribute('playsinline','');vid.setAttribute('muted','');$('qsView').insertBefore(vid,$('qsView').firstChild);}
+vid.setAttribute('playsinline','');vid.muted=true;vid.srcObject=qs.stream;try{await vid.play();}catch(e){}
+const t0=Date.now();while(qs&&!vid.videoWidth&&Date.now()-t0<4000)await new Promise(r=>setTimeout(r,60));
+if(!qs||!vid.videoWidth){if(qs)qs.err='';return false;}
+qsHint('Point the camera at a ticket');qsLoop();return true;}
+function qsStop(){if(!qs)return;clearTimeout(qs.timer);qs.timer=null;if(qs.stream){try{qs.stream.getTracks().forEach(t=>t.stop());}catch(e){}qs.stream=null;}const vid=$('qsVid');if(vid&&vid.srcObject)vid.srcObject=null;}
+function qsClose(read){const v=$('qsView');qsStop();qs=null;if(v)v.classList.remove('show');document.documentElement.classList.remove('qson');
+if(!scanPages.length){if(typeof asScanCancel==='function')asScanCancel();return;}
+if(read){scanReadNow();return;}scanPaint();scanTray().classList.add('show');}
+document.addEventListener('visibilitychange',()=>{if(!qs)return;if(document.visibilityState==='hidden')qsStop();else if(!qs.stream)qsStart().then(ok=>{if(!ok&&qs)qsClose(false);});});
+function qsHint(t,cls){const h=$('qsHint');if(h&&h.textContent!==t){h.textContent=t;}if(h)h.className='qshint'+(cls?' '+cls:'');}
+function qsPaint(){if(!qs)return;const n=scanPages.length;$('qsCount').textContent=n?(n+' saved'+(n>=SCAN_MAX?' (full)':'')):'No pages yet';
+$('qsView').classList.toggle('man',!qs.auto);$('qsMode').querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-checked',String((b.dataset.m==='auto')===qs.auto)));
+$('qsUndo').disabled=!n;$('qsDone').textContent=n?'Done ('+n+')':'Done';
+$('qsStrip').innerHTML=scanPages.map((p,i)=>`<img src="${safeSrc(p.url)}" alt="Page ${i+1}">`).join('');const st=$('qsStrip');st.scrollLeft=st.scrollWidth;}
+function qsOutline(q,col){const c=$('qsOver'),vid=$('qsVid');if(!c||!vid)return;const r=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,cw=Math.round(r.width*dpr),ch=Math.round(r.height*dpr);
+if(c.width!==cw||c.height!==ch){c.width=cw;c.height=ch;}const x=c.getContext('2d');x.clearRect(0,0,cw,ch);if(!q||!vid.videoWidth)return;
+const vw=vid.videoWidth,vh=vid.videoHeight,s=Math.min(cw/vw,ch/vh),ox=(cw-vw*s)/2,oy=(ch-vh*s)/2,k=vw/q.W;
+x.beginPath();q.pts.forEach((p,i)=>{const X=ox+p[0]*k*s,Y=oy+p[1]*k*s;i?x.lineTo(X,Y):x.moveTo(X,Y);});x.closePath();
+x.lineWidth=4*dpr;x.strokeStyle=col;x.fillStyle=col.replace(/[\d.]+\)$/,'0.14)');x.fill();x.stroke();}
+const qsCv=document.createElement('canvas');
+function qsFrame(src){const vid=src||$('qsVid');const vw=vid.videoWidth||vid.width,vh=vid.videoHeight||vid.height;if(!vw)return null;const W=200,H=Math.max(8,Math.round(W*vh/vw)),W3=W*3,H3=H*3;
+if(qsCv.width!==W3||qsCv.height!==H3){qsCv.width=W3;qsCv.height=H3;}const x=qsCv.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(vid,0,0,W3,H3);
+const d=x.getImageData(0,0,W3,H3).data,g=new Uint8Array(W*H);
+for(let y=0;y<H;y++)for(let X=0;X<W;X++){let t=0;for(let j=0;j<3;j++){let k=((y*3+j)*W3+X*3)*4;for(let i=0;i<3;i++,k+=4)t+=d[k]*77+d[k+1]*150+d[k+2]*29;}g[y*W+X]=(t/9)>>8;}return{g,W,H};}
+function qsSharp(q){const vid=$('qsVid'),k=vid.videoWidth/q.W;let cx=0,cy=0;q.pts.forEach(p=>{cx+=p[0]/4;cy+=p[1]/4;});const S=160,c=document.createElement('canvas');c.width=S;c.height=S;
+const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(vid,Math.max(0,cx*k-S/2),Math.max(0,cy*k-S/2),S,S,0,0,S,S);const d=x.getImageData(0,0,S,S).data,g=new Float32Array(S*S);
+for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=d[j]*.3+d[j+1]*.59+d[j+2]*.11;let s=0,s2=0,n=0;
+for(let y=1;y<S-1;y++)for(let X=1;X<S-1;X++){const i=y*S+X,l=4*g[i]-g[i-1]-g[i+1]-g[i-S]-g[i+S];s+=l;s2+=l*l;n++;}return s2/n-(s/n)*(s/n);}
+function qsLoop(){if(!qs||!qs.stream)return;qs.timer=setTimeout(qsLoop,95);if(qs.busy||document.visibilityState==='hidden')return;
+let f;try{f=qsFrame();}catch(e){return;}if(!f)return;const now=Date.now();const q=qsDetect(f.g,f.W,f.H);if(q){q.W=f.W;q.H=f.H;}qs.quad=q;qs.frame=f;
+if(!q){qs.hist=[];if(!qs.goneAt)qs.goneAt=now;if(now-qs.goneAt>QS_GONE){qs.armed=true;}qsOutline(null);
+qsHint(scanPages.length>=SCAN_MAX?SCAN_MAX+' pages is the most – tap Done':(scanPages.length?'Put the next ticket in view':'Point the camera at a ticket')+(qs.auto?'':', then tap the big button'));return;}
+qs.goneAt=0;if(!qs.auto){qsOutline(q,'rgba(255,255,255,1)');if(now>=qs.holdUntil)qsHint(scanPages.length>=SCAN_MAX?SCAN_MAX+' pages is the most – tap Done':'Ticket found – tap the big button to take it');qs.hist=[];return;}
+qs.hist.push({t:now,pts:q.pts});qs.hist=qs.hist.filter(h=>now-h.t<=QS_STEADY+200);
+const tol=f.W*0.025,old=qs.hist.filter(h=>now-h.t>=QS_STEADY);const moved=qs.hist.some(h=>h.pts.some((p,i)=>Math.hypot(p[0]-q.pts[i][0],p[1]-q.pts[i][1])>tol));
+const steady=!!old.length&&!moved;const sig=qsSig(f.g,f.W,f.H,q.pts);
+if(!qs.armed&&steady&&qsSigDiff(sig,qs.lastSig)>QS_DUP)qs.armed=true;
+const seen=scanPages.some(p=>p.sig&&qsSigDiff(p.sig,sig)<=QS_DUP);
+if(!qs.armed||seen){qsOutline(q,'rgba(46,160,67,1)');qsHint(seen&&qs.armed?'Already got this one – put the next ticket down (or tap the button to add it again)':'✓ Saved – put the next ticket down','ok');return;}
+if(scanPages.length>=SCAN_MAX){qsOutline(q,'rgba(255,255,255,1)');qsHint(SCAN_MAX+' pages is the most – tap Done');return;}
+if(!steady||now<qs.holdUntil){qsOutline(q,'rgba(255,200,0,1)');qsHint('Hold still…');return;}
+let sh=0;try{sh=qsSharp(q);}catch(e){sh=999;}qs.sharpMax=Math.max(qs.sharpMax*0.97,sh);
+if(sh<Math.max(20,qs.sharpMax*0.45)){qsOutline(q,'rgba(255,200,0,1)');qsHint('Hold still – focusing…');return;}
+qsShoot(false,q,sig);}
+async function qsShoot(manual,q,sig){if(!qs||qs.busy)return;if(scanPages.length>=SCAN_MAX){toast(SCAN_MAX+' pages is the most');return;}const vid=$('qsVid');if(!vid||!vid.videoWidth)return;
+qs.busy=true;try{q=q||qs.quad;const f=qs.frame;if(q&&!sig&&f)sig=qsSig(f.g,f.W,f.H,q.pts);
+const url=q?qsWarp(vid,q):qsWhole(vid);qsCue();const file=dataFile(url,'ticket-'+qsId()+'.jpg');
+const x={id:qsId(),file,url:URL.createObjectURL(file),sig:sig||null,qs:1};x.prep=Promise.resolve(url);scanPages.push(x);scanKeep(x);
+qs.armed=false;qs.lastSig=sig||null;qs.hist=[];qs.shots++;qs.holdUntil=Date.now()+700;qsPaint();qsHint('✓ Saved – put the next ticket down','ok');}
+catch(e){toast('Could not take that photo – try again');}finally{if(qs)qs.busy=false;}}
+function qsUndo(){const i=scanPages.length-1;if(i<0)return;const p=scanPages.splice(i,1)[0];scanDrop([p.id]);if(qs){qs.armed=true;qs.lastSig=null;qs.hist=[];qs.holdUntil=Date.now()+1500;}qsPaint();qsHint('Removed the last page','');}
+function qsCue(){const fl=$('qsFlash');if(fl){fl.classList.remove('go');void fl.offsetWidth;fl.classList.add('go');}
+try{if(navigator.vibrate)navigator.vibrate(35);}catch(e){}
+try{const ac=qs&&qs.ac;if(ac){const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=1320;g.gain.setValueAtTime(0.0001,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.12,ac.currentTime+0.01);g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+0.09);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+0.1);}}catch(e){}}
+function qsWarp(vid,q){const vw=vid.videoWidth,vh=vid.videoHeight,k=vw/q.W;const P=q.pts.map(p=>[p[0]*k,p[1]*k]);
+const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);let ow=(d(P[0],P[1])+d(P[3],P[2]))/2,oh=(d(P[0],P[3])+d(P[1],P[2]))/2;const s=Math.min(1,1600/Math.max(ow,oh));ow=Math.max(8,Math.round(ow*s));oh=Math.max(8,Math.round(oh*s));
+const bx=Math.max(0,Math.floor(Math.min(...P.map(p=>p[0])))),by=Math.max(0,Math.floor(Math.min(...P.map(p=>p[1])))),bw=Math.min(vw,Math.ceil(Math.max(...P.map(p=>p[0]))))-bx,bh=Math.min(vh,Math.ceil(Math.max(...P.map(p=>p[1]))))-by;
+const sc=document.createElement('canvas');sc.width=bw;sc.height=bh;const sx=sc.getContext('2d',{willReadFrequently:true});sx.drawImage(vid,bx,by,bw,bh,0,0,bw,bh);const src=sx.getImageData(0,0,bw,bh).data;
+const h=qsHomog([[0,0],[ow,0],[ow,oh],[0,oh]],P.map(p=>[p[0]-bx,p[1]-by]));const oc=document.createElement('canvas');oc.width=ow;oc.height=oh;const ox=oc.getContext('2d');const out=ox.createImageData(ow,oh),o=out.data;
+for(let y=0;y<oh;y++){for(let x=0;x<ow;x++){const u=x+.5,v=y+.5,w=h[6]*u+h[7]*v+1;let X=(h[0]*u+h[1]*v+h[2])/w-.5,Y=(h[3]*u+h[4]*v+h[5])/w-.5;
+X=X<0?0:X>bw-1.001?bw-1.001:X;Y=Y<0?0:Y>bh-1.001?bh-1.001:Y;const x0=X|0,y0=Y|0,fx=X-x0,fy=Y-y0,i00=(y0*bw+x0)*4,i10=i00+4,i01=i00+bw*4,i11=i01+4,oi=(y*ow+x)*4;
+for(let c=0;c<3;c++)o[oi+c]=(src[i00+c]*(1-fx)+src[i10+c]*fx)*(1-fy)+(src[i01+c]*(1-fx)+src[i11+c]*fx)*fy;o[oi+3]=255;}}
+qsEnhance(o);ox.putImageData(out,0,0);return oc.toDataURL('image/jpeg',0.85);}
+function qsEnhance(o){const n=o.length/4,H=[new Uint32Array(256),new Uint32Array(256),new Uint32Array(256)],L=new Uint32Array(256);
+for(let i=0;i<o.length;i+=4){H[0][o[i]]++;H[1][o[i+1]]++;H[2][o[i+2]]++;L[(o[i]*77+o[i+1]*150+o[i+2]*29)>>8]++;}
+const pct=(h,p,top)=>{let a=0;if(top){for(let i=255;i>=0;i--){a+=h[i];if(a>=n*p)return i;}return 255;}for(let i=0;i<256;i++){a+=h[i];if(a>=n*p)return i;}return 0;};
+const lo=pct(L,0.01,false);const luts=[0,1,2].map(c=>{const hi=pct(H[c],0.25,true);const t=new Uint8ClampedArray(256);if(hi-lo<40){for(let i=0;i<256;i++)t[i]=i;return t;}
+for(let i=0;i<256;i++){let v=(i-lo)/(hi-lo);v=v<0?0:v>1?1:v;t[i]=Math.round(255*Math.pow(v,1.15));}return t;});
+for(let i=0;i<o.length;i+=4){o[i]=luts[0][o[i]];o[i+1]=luts[1][o[i+1]];o[i+2]=luts[2][o[i+2]];}}
+function qsWhole(vid){const vw=vid.videoWidth,vh=vid.videoHeight,s=Math.min(1,1600/Math.max(vw,vh)),c=document.createElement('canvas');c.width=Math.round(vw*s);c.height=Math.round(vh*s);c.getContext('2d').drawImage(vid,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.85);}
+if(window.__demo)window.__qsTest={open:qsOpen,warp:qsWarp,frame:qsFrame,detect:qsDetect,sig:qsSig,diff:qsSigDiff,pages:()=>scanPages.map(p=>({id:p.id,qs:!!p.qs,url:p.url})),state:()=>qs&&{armed:qs.armed,auto:qs.auto,shots:qs.shots,hint:($('qsHint')||{}).textContent,quad:!!qs.quad},prep:i=>scanPages[i]&&scanPages[i].prep,restore:scanRestore,idx:()=>IDB.get(sk(QS_KEY))};
+scanRestore();
 if(window.__demo){window.__maydayScanFile=scanTicketFile;window.__maydayTicketFor=k=>{scanFor=k;};window.__maydayTicketExtras=ticketExtras;window.__maydayReadTicket=readTicket;window.__maydayParse=txt=>MaydayTicket.parseJobTicket(txt);window.__maydayShowTicket=showTicketModal;}
 const PERMIT_HOST='https://pepsico.e-ptw.co.uk/qr-plaques/permit/';
 const PERMIT_RE=/https:\/\/pepsico\.e-ptw\.co\.uk\/qr-plaques\/permit\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -3690,7 +3838,7 @@ function asBoot(){asS=asLoad();if(!asS)return;const b=asS.bundle;
 if(asS.saving&&!partCount('job',b)&&!partCount('ppm',b)&&!(asS.manual||[]).length){asEnd();return;}
 const jd=partDraft('job'),pd=partDraft('ppm');const mine=d=>d&&d.fields&&d.fields.bundle===b;if(!mine(jd)&&!mine(pd)&&(asS.tickets||[]).length){asEnd();return;}
 openWorking(mine(jd)||!mine(pd)?'job':'ppm');asShow(asS.screen==='capture'&&!asItems().items.length?'capture':'board');}
-function asScanBegin(how){asCapturing=true;if(how==='lib'){scanTray();$('ticketFile').click();}else{scanTray();$('ticketCam').click();}}
+function asScanBegin(how){asCapturing=true;if(how==='lib'){scanTray();$('ticketFile').click();}else{scanTray();if(qsCan())qsOpen();else $('ticketCam').click();}}
 function asBusy(n){if(!asCapturing)return;asBusyOn={n,t:Date.now()};if(asScreen!=='capture')asShow('capture');else asPaint(true);clearInterval(asBusyT);asBusyT=setInterval(()=>{if(asBusyOn)asPaint();else clearInterval(asBusyT);},700);}
 function asScanCancel(){asCapturing=false;asBusyOn=null;if(asScreen)asPaint(true);}
 async function asScanned(items,skipped){asCapturing=false;asBusyOn=null;clearInterval(asBusyT);if(!asS)return;
