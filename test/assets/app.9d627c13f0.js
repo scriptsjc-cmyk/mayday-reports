@@ -27,6 +27,8 @@ if(/doPost|Script function not found/i.test(txt))throw new Error('The Google sid
 throw new Error('NetworkError: unavailable ('+resp.status+')');}
 if(!j||!j.ok)throw new Error((j&&j.error)||'Something went wrong');return j.r;})();
 let lastApiMs=0,submitWaiting=false,slowChoice=null,slowNow=0,reportsSlow=false,navGen=0;
+const GS_USER_WAIT=/^(deleteReport|emailReports|emailDraft|customPdf|previewPdf|saveConfig|saveClients|saveWorkers|kbSaveMachine|kbAddMachine|kbMergeMachine|kbSetParent|kbRebuild|kbUploadFile|kbGroupApply|kbTidySheet|guidesSave|guidesSetPdf|guidesSeed|guidesRemove|aiNotesSave|aiNotesSeed|aiSuggestAct|aiSugReply|nightlyRunNow|adminUnlock|lookupPermit|getReport|aiReadTicket|aiSortTickets|aiReadPart|aiReadPlate|aiTidy|aiVoice|aiAskAsset|aiTicketAsk|aiSuggestParts)$/;
+const SLOW_PILL_MAX=90000;const slowCalls=new Set();let gsWaitNext=false;
 function netOnline(){try{if(localStorage.getItem('mayday-demo-nosignal')==='1')return false;}catch(e){}return navigator.onLine!==false;}
 function netLooksSlow(){
 try{const c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
@@ -61,16 +63,18 @@ try{if(localStorage.getItem('mayday-demo-nosignal')==='1')return Promise.reject(
 let delay=0;try{const x=localStorage.getItem('mayday-demo-slow');if(x)delay=Math.max(0,Number(x)||0);}catch(e){}
 try{if(fn==='listReports'){const x=localStorage.getItem('mayday-demo-slowlist');if(x)delay=Math.max(delay,Number(x)||0);}}catch(e){}
 const run=async()=>{if(delay)await new Promise(r=>setTimeout(r,delay));return gsRawInner(fn,...a);};
-let announced=false;
-const quiet=/^(kbSite2|kbMachine|assetHistory|aiStatus|kbTidySheet|getApp|getClients|getWorkers|listReports)$/.test(fn);
-const t=setTimeout(()=>{announced=true;slowNow++;if(submitWaiting)showSlowModal(true);else if(!quiet)toast('Taking longer than usual – still trying…');renderNetStatus();},6000);
-const done=()=>{clearTimeout(t);lastApiMs=Date.now()-t0;if(announced){slowNow=Math.max(0,slowNow-1);hideSlowModal();}};
+const waitNow=submitWaiting||gsWaitNext||GS_USER_WAIT.test(fn);gsWaitNext=false;
+const slot={};let released=false,capT=0;
+const release=capped=>{if(released)return;released=true;clearTimeout(capT);if(slowCalls.delete(slot)){slowNow=slowCalls.size;if(!slowCalls.size&&!(capped===true&&submitWaiting))hideSlowModal();renderNetStatus();}};
+const t=waitNow?setTimeout(()=>{if(released)return;slowCalls.add(slot);slowNow=slowCalls.size;let cap=SLOW_PILL_MAX;try{const x=Number(localStorage.getItem('mayday-demo-slowcap'));if(x>0)cap=x;}catch(e){}capT=setTimeout(()=>release(true),cap);
+if(submitWaiting)showSlowModal(true);else toast('Taking longer than usual – still trying…');renderNetStatus();},6000):0;
+const done=()=>{clearTimeout(t);lastApiMs=Date.now()-t0;release();};
 return Promise.resolve().then(run).then(r=>{
 done();renderNetStatus();return r;
 },e=>{
 done();
 const m=String((e&&e.message)||e||'');
-if(/NetworkError|failed|timed out|unavailable/i.test(m)&&lastApiMs>=6000)toast('The connection is too slow or has dropped. Try again, or save to this phone.');
+if(waitNow&&/NetworkError|failed|timed out|unavailable/i.test(m)&&Date.now()-t0>=6000)toast('The connection is too slow or has dropped. Try again, or save to this phone.');
 renderNetStatus();
 throw e;
 });
@@ -81,6 +85,7 @@ const PARKKEY=sk('mayday-parked');
 let parked=[];try{parked=JSON.parse(localStorage.getItem(PARKKEY)||'[]')||[];}catch(e){parked=[];}
 let editT=null,editSnap=null,editDirty=false;
 try{editSnap=JSON.parse(localStorage.getItem(sk('mayday-edit'))||'null');}catch(e){}
+const gsUser=(fn,...a)=>{gsWaitNext=true;return gs(fn,...a);};
 const gs=(fn,...a)=>gsRaw(fn,PIN,...a).catch(e=>{if(/WRONG_PIN/.test(errMsg(e)))showPin('That PIN is no longer right – it may have been changed. Enter the team PIN.');throw e;});
 function showPin(msg){try{localStorage.removeItem(PKEY);}catch(e){}PIN='';$('pinMsg').textContent=msg||'';$('pinScreen').hidden=false;$('pinInput').value='';setTimeout(()=>$('pinInput').focus(),50);}
 let UNLOCK_V28=null;
@@ -2585,7 +2590,7 @@ if(mode==='view'){const id=viewing;const c=await pdfCacheGet(id);
 if(pdfFresh(c,id)){saveFile(c);closePdfModal();return;}
 if(!netOnline()){if(c&&c.b64){saveFile(c);closePdfModal();toast('No signal – this is the copy saved on your phone (it may be from before the last change)');return;}
 pdfOnPhone('No signal, and this PDF isn’t saved on this phone yet.');return;}
-toast('Getting the PDF…');const job=gs('getPdf',id);job.then(r=>pdfCacheSet(id,r)).catch(()=>{});
+toast('Getting the PDF…');const job=gsUser('getPdf',id);job.then(r=>pdfCacheSet(id,r)).catch(()=>{});
 try{const res=await pdfRace(job,30000);saveFile(res);closePdfModal();}
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');if(!isNet(m)){toast(m);return;}
 if(c&&c.b64){saveFile(c);closePdfModal();toast('Weak signal – this is the copy saved on your phone');return;}
@@ -4281,7 +4286,7 @@ v.querySelectorAll('[data-jgimg]').forEach(async img=>{const u=await jgFileUrl(i
 async function jgOpenPdf(id){const g=JG.list.find(x=>x.id===id);if(!g||!g.pdfFileId)return;
 let u=JG.files['pdf-'+g.pdfFileId];if(!u){try{u=await dbLoadCache0('jg-file-'+g.pdfFileId);}catch(e){}}
 if(!u){if(!netOnline()){toast('The PDF needs signal the first time – the steps above work with no signal');return;}
-toast('Getting the PDF…');try{const r=await gs('guideFile',g.pdfFileId);if(r&&r.tooBig){toast('That PDF is too big to open on the phone');return;}if(r&&r.b64){u='data:application/pdf;base64,'+r.b64;JG.files['pdf-'+g.pdfFileId]=u;if(u.length<6000000)dbSaveCache('jg-file-'+g.pdfFileId,u);}}catch(e){toast('Couldn’t get the PDF – '+errMsg(e));return;}}
+toast('Getting the PDF…');try{const r=await gsUser('guideFile',g.pdfFileId);if(r&&r.tooBig){toast('That PDF is too big to open on the phone');return;}if(r&&r.b64){u='data:application/pdf;base64,'+r.b64;JG.files['pdf-'+g.pdfFileId]=u;if(u.length<6000000)dbSaveCache('jg-file-'+g.pdfFileId,u);}}catch(e){toast('Couldn’t get the PDF – '+errMsg(e));return;}}
 if(!u)return;try{saveFile({name:g.pdfName||g.title+'.pdf',b64:u.split(',')[1]});}catch(e){}}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-jg]');if(!b)return;e.preventDefault();e.stopPropagation();const a=b.dataset.jg;
 if(a==='open')jgOpen(b.dataset.id);
