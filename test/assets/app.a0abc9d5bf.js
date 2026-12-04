@@ -478,6 +478,48 @@ const ps=$('permitSec');const miss=opSecMiss(ps,opIds());if(miss.length){try{sho
 const h=e.target.closest('[data-jphead]');if(h){e.preventDefault();const p=$('job1Panel');if(p.classList.contains('xjshut'))jpOpen(1,true);else jpShut(1);return;}
 const d=e.target.closest('[data-jpdone]');if(d){e.preventDefault();jpShut(+d.dataset.jpdone,true);save();return;}});
 form.addEventListener('input',e=>{if(e.target.name==='permit'){const ps=$('permitSec');if(ps&&ps.classList.contains('folded')&&!opAgreed())opOpen(ps);}});
+const PV_OK=sk('mayday-ppm-permit-ok');
+var pvT=null;
+function pvVisit(){return $('ppmVisit');}
+function pvActive(){return kind==='ppm'&&(mode==='new'||mode==='edit')&&!pform.classList.contains('tabmode');}
+function pvV(name){const el=pform.elements[name];if(!el)return'';if(!el.tagName&&el.length){const c=[...el].find(x=>x.checked);return c?c.value:'';}return String(el.value||'').trim();}
+function pvAgreed(){const pn=pvV('permit');if(!pn)return true;try{return localStorage.getItem(PV_OK)===pn;}catch(e){return false;}}
+function pvIds(){try{return missingIds('ppm',collectP())||[];}catch(e){return[];}}
+function pvSecMiss(sec,ids){return(ids||[]).filter(id=>{let el=null;try{el=fieldEl('ppm',id);}catch(e){}return!!(el&&sec&&sec.contains(el));});}
+function pvVisitDone(ids){return!!(pvV('client')&&pvV('site'))&&pvAgreed()&&!pvSecMiss(pvVisit(),ids).length;}
+function pvVisitText(){const d=pvV('date');let dd='';try{if(d)dd=d.split('-').reverse().join('/');}catch(e){}
+return'📋 '+[pvV('client'),pvV('site'),pvV('area'),dd,pvV('permit')?'Permit '+pvV('permit'):''].filter(Boolean).join(' · ');}
+function pvSig(){return['client','site','date','area','permit','permitWriter','teamOther'].map(pvV).join('|');}
+function pvAgreeEl(){const s=pvVisit();if(!s)return null;let el=s.querySelector('.opagree');if(!el){const inner=s.querySelector('.secbody-in')||s;el=document.createElement('div');el.className='opagree no-print';el.hidden=true;
+el.innerHTML='<button type="button" class="opagreebtn pvagree">✓ Permit checked – fold visit details away</button><small>Folds this section away. Tap the summary row any time to change it.</small>';inner.appendChild(el);}return el;}
+function pvBar(){const s=$('ppmFinish');if(!s)return null;let b=pform.querySelector('.pvready');if(!b){b=document.createElement('button');b.type='button';b.className='pvready no-print';
+b.innerHTML='<span class="pvrico">✉️</span><span class="pvrt"><b>Ready to send</b><small></small></span><span class="pvrg">›</span>';s.before(b);}return b;}
+function pvFinOpen(open){const s=$('ppmFinish');if(!s)return;s.classList.toggle('pvshut',!open);const b=pvBar();if(b){b.hidden=open||mode==='view';
+const who=pvV('completedBy');b.querySelector('small').textContent=(who?'Your name: '+who+' · ':'')+'Tap to check and send';}}
+function pvSoon(ms){const sec=pvVisit();if(!sec)return;clearTimeout(pvT);pvT=setTimeout(()=>{if(!pvActive()||sec.classList.contains('folded'))return;
+const a=document.activeElement;if(a&&sec.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&!/^(checkbox|radio|button|hidden)$/.test(a.type||''))return;
+if(sec.dataset.opv!=null&&sec.dataset.opv===pvSig())return;
+if(pvVisitDone(pvIds()))opFold(sec,pvVisitText());},ms||900);}
+function pvPaintAgree(){const ag=pvAgreeEl();if(!ag)return;const pn=pvV('permit');ag.hidden=!pn||mode==='view';let ok=false;try{ok=!!pn&&localStorage.getItem(PV_OK)===pn;}catch(e){}
+ag.querySelector('.opagreebtn').textContent=ok?'✓ Permit checked – fold it away':'✓ Permit checked – fold visit details away';}
+function pvInit(){if(kind!=='ppm'||pform.classList.contains('tabmode'))return;const sec=pvVisit();if(!sec)return;pvPaintAgree();
+const b=pvBar();
+if(mode==='view'){opOpen(sec);if(b)b.hidden=true;$('ppmFinish').classList.remove('pvshut');return;}
+if(!(mode==='new'||mode==='edit'))return;
+if(pvVisitDone(pvIds()))opFold(sec,pvVisitText());else opOpen(sec);
+pvFinOpen(false);}
+pform.addEventListener('focusout',e=>{if(e.target.classList&&e.target.classList.contains('foldsum'))return;const sec=e.target.closest&&e.target.closest('section');if(sec&&sec===pvVisit()&&pvActive())pvSoon(800);});
+pform.addEventListener('click',e=>{const sec=pvVisit();if(sec&&sec.contains(e.target)&&e.target.closest('.chips button:not(.other),.sameday')&&pvActive())pvSoon(900);},true);
+pform.addEventListener('click',e=>{
+const ag=e.target.closest('.pvagree');if(ag){e.preventDefault();const pn=pvV('permit');if(pn){try{localStorage.setItem(PV_OK,pn);}catch(x){}}
+const sec=pvVisit();if(!pvVisitDone(pvIds())){if(!(pvV('client')&&pvV('site')))toast('Pick the client and site first');else{try{showMissing('ppm',collectP());}catch(x){}}return;}
+opFold(sec,pvVisitText());return;}
+const rb=e.target.closest('.pvready');if(rb){e.preventDefault();pvFinOpen(true);
+const miss=pvIds();
+const vs=pvVisit();if(miss.length&&vs&&pvSecMiss(vs,miss).length)opOpen(vs);
+if(miss.length){try{showMissing('ppm',collectP());}catch(x){}return;}
+const bar=$('submitBtn');const tgt=(bar&&bar.offsetParent!==null)?bar:$('ppmFinish');const y=tgt.getBoundingClientRect().top+window.scrollY-(tgt===bar?innerHeight-120:72);window.scrollTo({top:Math.max(0,y),behavior:reduceMotion()?'auto':'smooth'});return;}});
+pform.addEventListener('input',e=>{if(e.target.name==='permit'){const sec=pvVisit();if(sec&&sec.classList.contains('folded')&&!pvAgreed())opOpen(sec);}try{pvPaintAgree();}catch(x){}});
 var TAB_ICON={
 ov:'<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="11" height="11" rx="3" fill="#c8102e"/><rect x="18" y="3" width="11" height="11" rx="3" fill="#f5a524"/><rect x="3" y="18" width="11" height="11" rx="3" fill="#5fb37a"/><rect x="18" y="18" width="11" height="11" rx="3" fill="#8fb4ff"/></svg>',
 site:'<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 6h14l6 6v16H6z" fill="#e9edf2"/><path d="M20 6v6h6" fill="#c9d1db"/><path d="M10 16h10M10 20h7" stroke="#6b7480" stroke-width="2" stroke-linecap="round"/><circle cx="23" cy="23" r="6" fill="#1b9a4a"/><path d="m20.4 23 1.8 1.8 3.4-3.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 3.5c-2.6 0-4.5 2-4.5 4.4C6.5 11.4 11 15 11 15s4.5-3.6 4.5-7.1c0-2.4-1.9-4.4-4.5-4.4z" fill="#c8102e"/><circle cx="11" cy="8" r="1.8" fill="#fff"/></svg>',
@@ -743,7 +785,7 @@ function collectP(){const f={};pform.querySelectorAll('input[name],select[name],
 if(el.type==='checkbox')f[el.name]=el.checked;else if(el.type==='radio'){if(el.checked)f[el.name]=el.value;}else f[el.name]=el.value;});return packFieldExtras(tidyPermitFields(f),pform);}
 function ppmExtras(f){ppmTeam.render(String(f.teamTicked||'').split('|').filter(Boolean));renderSel($('pCompletedBy'),f.completedBy||'');if(typeof renderChips==='function')renderChips(pform);}
 function fillP(f){pform.reset();clearHidden(pform);pform.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{if(el.type==='file')return;const v=f&&f[el.name];if(v===undefined)return;
-if(el.type==='checkbox')el.checked=!!v;else el.value=(v==null?'':(typeof v==='object'?JSON.stringify(v):v));});writePermitFields(pform,f||{});ppmExtras(f||{});unpackFieldExtras(pform,f||{});}
+if(el.type==='checkbox')el.checked=!!v;else el.value=(v==null?'':(typeof v==='object'?JSON.stringify(v):v));});writePermitFields(pform,f||{});ppmExtras(f||{});unpackFieldExtras(pform,f||{});setTimeout(()=>{try{pvInit();}catch(e){}},0);}
 let psaveT;
 function psave(now){if(mode!=='new'||kind!=='ppm')return;clearTimeout(psaveT);psaveT=null;const doSave=()=>{psaveT=null;
 const d={fields:collectP(),jobs:pjobs.filter(jobHas).map(j=>({wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,
@@ -941,7 +983,7 @@ $('tAccept').textContent='Use for this report';$('tAddAsset').hidden=true;}else 
 {const br=parsed.brief||parsed.requested||'';const kp=parsed.keyPoints||[];const sf=((parsed.more||{}).safety||[]).slice(0,4);
 $('tBrief').hidden=!(br||kp.length);$('tBrief').innerHTML=(br||kp.length)?`<b>🧭 What this job wants you to do</b>${br?`<p>${esc(br)}</p>`:''}${kp.length?`<ol>${kp.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${sf.length?`<div class="tbsafe">⚠️ ${sf.map(esc).join(' · ')}</div>`:''}`:'';
 const cs=parsed.checkSheet;$('tChk').hidden=!cs;$('tChk').innerHTML=cs?`<b>📋 This job has a check sheet – ${cs.items.length} checks</b><span>${esc(cs.title||'')}</span><ul>${cs.items.slice(0,5).map(x=>`<li>${esc(x.t)}${x.kind==='reading'?` <small>(${esc(chkExp(x)||'reading')})</small>`:''}</li>`).join('')}${cs.items.length>5?`<li class="more">…and ${cs.items.length-5} more</li>`:''}</ul><small>It opens as soon as you tap <i>${scanFor==='job'?'Use for this report':'Add inspection'}</i> – tick each one off as you go.</small>`:'';}
-{const want=parsed.ticketType==='inspection'?'ppm':parsed.ticketType==='job'?'job':scanFor;if(ticketDraft)ticketDraft.route=want;tRoutePaint();}
+{const want=scanForcePpm?'ppm':parsed.ticketType==='inspection'?'ppm':parsed.ticketType==='job'?'job':scanFor;scanForcePpm=false;if(ticketDraft)ticketDraft.route=want;tRoutePaint();}
 $('ticketModal').classList.add('show');}
 function tRoutePaint(){let el=$('tRoute');if(!el){el=document.createElement('div');el.id='tRoute';el.className='troute';$('tBrief').before(el);}
 const r=ticketDraft&&ticketDraft.route||scanFor;const insp=r==='ppm';
@@ -1091,9 +1133,9 @@ const all=MaydayTicket.parseJobTicket(text);
 all.ok=all.ok||parsed.ok;all._text=text;try{all.more=ticketExtras(text);}catch(e){all.more=parsed.more||{};}parsed=all;}
 if(asCapturing){asScanned([{parsed,photo}],[]);return;}showTicketModal(parsed,photo);}
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');if(asCapturing)asScanFailed('');toast(/load|scanner|ocr|tesseract|failed to fetch|network/i.test(m)?'Could not load the ticket scanner. Try again when you have signal (it is saved on the phone after the first time).':(m||'Could not read that photo'));}}
-$('scanTicket').addEventListener('click',()=>{scanFor='ppm';if(qsCan())qsOpen();else $('ticketFile').click();});
-let scanJob=1;
-document.addEventListener('click',e=>{const b=e.target.closest('[data-scan]');if(!b)return;scanFor=b.dataset.scan==='job'?'job':'ppm';scanJob=+(b.dataset.scanjob||1);if(qsCan())qsOpen();else $('ticketFile').click();});
+$('scanTicket').addEventListener('click',()=>{scanFor='ppm';scanForcePpm=true;if(qsCan())qsOpen();else $('ticketFile').click();});
+let scanJob=1,scanForcePpm=false;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-scan]');if(!b)return;scanForcePpm=false;scanFor=b.dataset.scan==='job'?'job':'ppm';scanJob=+(b.dataset.scanjob||1);if(qsCan())qsOpen();else $('ticketFile').click();});
 const SCAN_MAX=24;let scanPages=[];
 function scanSiteCtx(){try{const f=(typeof kind!=='undefined'&&kind==='ppm'&&typeof pform!=='undefined')?pform:form;return{client:String((f.client&&f.client.value)||'').trim(),site:String((f.site&&f.site.value)||'').trim()};}catch(e){return{};}}
 function scanTray(){let s=$('scanTray');if(!s){s=document.createElement('div');s.id='scanTray';s.className='helpsheet no-print';s.innerHTML='<div class="hsin" role="dialog" aria-modal="true"></div>';document.body.appendChild(s);
@@ -1300,7 +1342,7 @@ function walkersSites(){const row=clients.find(c=>String(c[0]||'').toLowerCase()
 function isWalkersForm(fm){if(!fm||!fm.client)return false;const c=fm.client.value.trim().toLowerCase(),s=fm.site.value.trim().toLowerCase();if(!c)return true;if(c==='walkers'||c.indexOf('walkers')===0)return true;return!!s&&walkersSites().indexOf(s)>=0;}
 function tidyPermitFields(f){if(!f)return f;if(typeof f.permitExtra==='string'){const s=f.permitExtra.trim();if(!s)delete f.permitExtra;else{try{f.permitExtra=JSON.parse(s);}catch(e){delete f.permitExtra;}}}if(f.permitExtra&&typeof f.permitExtra==='object'&&!Object.keys(f.permitExtra).length)delete f.permitExtra;if(!String(f.permitUrl||'').trim())delete f.permitUrl;else f.permitUrl=String(f.permitUrl).trim();return f;}
 function writePermitFields(fm,f){if(!fm||!fm.permitExtra)return;setTimeout(()=>{if(typeof xjSync==='function')xjSync();if(typeof startPaint==='function'&&startOn)startPaint();},0);const ex=f&&f.permitExtra;fm.permitExtra.value=ex?(typeof ex==='string'?ex:JSON.stringify(ex)):'';if(fm.permitUrl)fm.permitUrl.value=(f&&f.permitUrl)||'';renderPermitDetails(fm);syncPermitScan(fm);}
-function syncPermitScan(fm){if(!fm)return;fm.classList.toggle('nowalkers',!isWalkersForm(fm));}
+function syncPermitScan(fm){if(!fm)return;fm.classList.remove('nowalkers');}
 function renderPermitDetails(fm){const box=fm.querySelector('.pdetails');if(!box)return;let ex=null;try{ex=fm.permitExtra&&fm.permitExtra.value?JSON.parse(fm.permitExtra.value):null;}catch(e){ex=null;}const url=(fm.permitUrl&&fm.permitUrl.value)||(ex&&ex.url)||'';if(!ex&&!url){box.hidden=true;box.querySelector('.pdetbody').innerHTML='';return;}
 const rows=[['Type',ex&&ex.permitType],['Valid from',ex&&ex.startsOn],['Valid to',ex&&ex.expiresOn],['Supervisor',ex&&ex.supervisor],['Job',ex&&ex.jobDetails],['Workers',ex&&ex.workers&&ex.workers.length&&ex.workers.join(', ')],['Isolations',ex&&ex.isolations&&ex.isolations.length&&ex.isolations.join(', ')],['Certificates',ex&&ex.hazards&&ex.hazards.length&&ex.hazards.join(', ')]]
 .filter(x=>x[1]);
@@ -1522,7 +1564,7 @@ if(sec){const fs=sec.classList.contains('folded');if(fs&&typeof unfoldSec==='fun
 function showStep(n,quiet){step=n;document.body.classList.remove('athub');
 if(n&&!quiet){const sec=curForm().querySelector('section[data-step="'+n+'"]');if(sec)sec.scrollIntoView({behavior:'smooth',block:'start'});}}
 document.addEventListener('click',e=>{const c=e.target.closest('.hcard');if(c){showStep(+c.dataset.go);return;}});
-function reveal(el){if(!el||!el.closest)return;const s=el.closest('section.folded');if(s)unfoldSec(s);const p=el.closest('.jpanel.xjshut,.xjob.xjshut');if(p)p.classList.remove('xjshut');}
+function reveal(el){if(!el||!el.closest)return;const s=el.closest('section.folded');if(s)unfoldSec(s);const pf=el.closest('section.pvshut');if(pf){try{pvFinOpen(true);}catch(e){pf.classList.remove('pvshut');}}const p=el.closest('.jpanel.xjshut,.xjob.xjshut');if(p)p.classList.remove('xjshut');}
 function secSummary(sec){const bits=[];
 sec.querySelectorAll('.chips button.on').forEach(b=>bits.push(b.textContent.trim()));
 sec.querySelectorAll('input[type=text],input[type=date],input[type=time],input[type=number],input[type=email],textarea,select').forEach(el=>{
@@ -1539,6 +1581,7 @@ const inner=sec.querySelector('.secbody-in')||sec.querySelector('.secbody');cons
 const sum=document.createElement('button');sum.type='button';sum.className='foldsum no-print';h.insertAdjacentElement('afterend',sum);
 if(only)return;const row=document.createElement('div');row.className='donerow no-print';row.innerHTML='<button type="button" class="secdone">Done ✓</button>';inner.appendChild(row);});}
 addDoneButtons(form,[form.client&&form.client.closest('section'),$('permitSec')]);
+addDoneButtons(pform,[$('ppmVisit')]);
 document.addEventListener('click',e=>{
 const d=e.target.closest('.secdone');
 if(d){const sec=d.closest('section');if(!sec)return;foldSec(sec);
@@ -2605,7 +2648,7 @@ try{if(localStorage.getItem(sk('mayday-dark'))==='1')document.body.classList.add
 $('darkToggle').checked=document.body.classList.contains('dark');
 $('darkToggle').addEventListener('change',e=>{document.body.classList.toggle('dark',e.target.checked);try{localStorage.setItem(sk('mayday-dark'),e.target.checked?'1':'0');}catch(x){}});
 function curForm(){return kind==='ppm'?pform:form;}
-function setMode(m){setTimeout(()=>{try{chkPaint();partPaint();}catch(e){}try{asAfterMode(m);}catch(e){}try{opInit();}catch(e){}},0);setTimeout(()=>{try{if((m==='new'||m==='edit')&&netOnline()&&Date.now()-(JG.at||0)>6e5)jgFetch();jgRepaint();}catch(e){}},60);navGen++;const prevMode=mode,prevKind=kind;mode=m;closeTeams();if(prevMode!==m||prevKind!==kind)unfoldAll();const list=m==='list',edit=m==='edit',ppm=kind==='ppm',home=m==='home';
+function setMode(m){setTimeout(()=>{try{chkPaint();partPaint();}catch(e){}try{asAfterMode(m);}catch(e){}try{opInit();}catch(e){}try{pvInit();}catch(e){}},0);setTimeout(()=>{try{if((m==='new'||m==='edit')&&netOnline()&&Date.now()-(JG.at||0)>6e5)jgFetch();jgRepaint();}catch(e){}},60);navGen++;const prevMode=mode,prevKind=kind;mode=m;closeTeams();if(prevMode!==m||prevKind!==kind)unfoldAll();const list=m==='list',edit=m==='edit',ppm=kind==='ppm',home=m==='home';
 const sett=m==='settings';
 const peek=m==='kbpeek';
 if(!peek&&prevMode==='kbpeek'&&m!==(dbFromReport&&dbFromReport.mode))dbFromReport=null;
@@ -3899,7 +3942,7 @@ return`<div class="ashero sm"><div class="astop"><button type="button" class="as
 <div class="aspad">
 ${step(1,n1,'Client',`<div class="aschips">${clients.map(c=>`<button type="button" data-as="client" data-v="${esc(c[0])}" class="${cl&&c[0]===cl[0]?'on':''}">${esc(c[0])}</button>`).join('')}<button type="button" class="other${cOther?' on':''}" data-as="client" data-v="">Other…</button></div>${cOther?`<input type="text" id="asClientOther" class="asinput" placeholder="Client name" value="${esc(cl?'':cv)}" autocomplete="off">`:''}`,!n1)}
 ${step(2,n2,'Site',!cv?'<p class="ashint">Pick the client first</p>':`<div class="aschips">${sites.map(x=>`<button type="button" data-as="site" data-v="${esc(x)}" class="${sm===x?'on':''}">${esc(x)}</button>`).join('')}<button type="button" class="other${sOther?' on':''}" data-as="site" data-v="">Other…</button></div>${sOther?`<input type="text" id="asSiteOther" class="asinput" placeholder="Site name" value="${esc(sm?'':sv)}" autocomplete="off">`:''}`,n1&&!n2)}
-${step(3,n3,'Permit',`${isWalkersForm(form)?`<button type="button" class="asbig ghost" data-as="permit"><span>🪪</span><span><b>${pn?'Scan the permit again':'Scan the permit'}</b><small>Point the camera at the QR code – or take a photo</small></span></button>`:''}
+${step(3,n3,'Permit',`<button type="button" class="asbig ghost" data-as="permit"><span>🪪</span><span><b>${pn?'Scan the permit again':'Scan the permit'}</b><small>Point the camera at the QR code – or take a photo</small></span></button>
 <div class="asgrid"><label>Permit no.<input type="text" id="asPermit" class="asinput" value="${esc(pn)}" autocomplete="off"></label><label>Permit writer<input type="text" id="asWriter" class="asinput" value="${esc(pw)}" autocomplete="off"></label></div>
 ${rows.length?`<div class="asinfo">${rows.map(r=>`<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`:''}`,n2&&!n3)}
 ${step(4,nItems>0,'Your tickets',busy?asBusyHtml():`<button type="button" class="asbig" data-as="scan"><span>📷</span><span><b>${nItems?'Scan more tickets':'Scan your tickets'}</b><small>Every page, any order – up to ${SCAN_MAX}. Mixed paperwork is fine, we sort it.</small></span></button>
