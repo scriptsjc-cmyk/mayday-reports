@@ -1064,7 +1064,21 @@ let A=0;for(let i=0;i<4;i++){const p=pts[i],q=pts[(i+1)%4];A+=p[0]*q[1]-q[0]*p[1
 if(A<n*0.1)return null;const fill=best.n/A;if(fill<0.45)return null;
 for(let i=0;i<4;i++){const p=pts[(i+3)%4],q=pts[i],r=pts[(i+1)%4];const ax=p[0]-q[0],ay=p[1]-q[1],bx=r[0]-q[0],by=r[1]-q[1];
 const la=Math.hypot(ax,ay),lb=Math.hypot(bx,by);if(la<Math.min(W,H)*0.2||lb<Math.min(W,H)*0.2)return null;
-const ang=Math.acos(Math.max(-1,Math.min(1,(ax*bx+ay*by)/(la*lb))))*180/Math.PI;if(ang<50||ang>130)return null;}
+const ang=Math.acos(Math.max(-1,Math.min(1,(ax*bx+ay*by)/(la*lb))))*180/Math.PI;if(ang<62||ang>124)return null;}
+let sg=0;for(let i=0;i<4;i++){const a=pts[i],b=pts[(i+1)%4],c=pts[(i+2)%4];const cr=(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);if(Math.abs(cr)<1e-6)continue;const v=cr>0?1:-1;if(!sg)sg=v;else if(v!==sg)return null;}
+const dd=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),top=dd(pts[0],pts[1]),bot=dd(pts[3],pts[2]),lft=dd(pts[0],pts[3]),rgt=dd(pts[1],pts[2]);
+const r1=top/bot,r2=lft/rgt;if(r1<0.4||r1>2.5||r2<0.4||r2>2.5)return null;
+const asp=((top+bot)/2)/((lft+rgt)/2);if(asp<0.3||asp>3.3)return null;
+if(best.n/A*(1+4*(1/((top+bot)/2)+1/((lft+rgt)/2)))<0.7)return null;
+const pip=(P,x,y)=>{let in_=false;for(let i=0,j=3;i<4;j=i++){const xi=P[i][0],yi=P[i][1],xj=P[j][0],yj=P[j][1];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))in_=!in_;}return in_;};
+const qx=pts.reduce((a,p)=>a+p[0],0)/4,qy=pts.reduce((a,p)=>a+p[1],0)/4;
+const inP=pts.map(p=>[qx+(p[0]-qx)*0.85,qy+(p[1]-qy)*0.85]),oA=pts.map(p=>[qx+(p[0]-qx)*1.06,qy+(p[1]-qy)*1.06]),oB=pts.map(p=>[qx+(p[0]-qx)*1.25,qy+(p[1]-qy)*1.25]);
+const I=[],O=[];
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){const px=x+.5,py=y+.5;if(pip(inP,px,py))I.push(g[y*W+x]);else if(!pip(oA,px,py)&&pip(oB,px,py))O.push(g[y*W+x]);}
+if(I.length<12)return null;I.sort((a,b)=>a-b);O.sort((a,b)=>a-b);
+const iMed=I[I.length>>1],iLo=I[Math.floor(I.length*0.1)],iHi=I[Math.floor(I.length*0.9)];
+if(iHi-iLo>110)return null;
+if(O.length>=12&&iMed-O[O.length>>1]<45)return null;
 return{pts,area:A/n,fill};}
 function qsHomog(src,dst){const A=[],b=[];for(let i=0;i<4;i++){const x=src[i][0],y=src[i][1],u=dst[i][0],v=dst[i][1];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v);}
 for(let c=0;c<8;c++){let p=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;let tA=A[c];A[c]=A[p];A[p]=tA;let tb=b[c];b[c]=b[p];b[p]=tb;
@@ -1091,7 +1105,7 @@ scanReading=[];scanIdx();if(n)setTimeout(()=>toast('📄 '+n+' scanned page'+(n=
 function scanReadNow(){const pg=scanPages.slice();if(!pg.length)return;scanPages=[];const s=$('scanTray');if(s)s.classList.remove('show');const ids=pg.map(p=>p.id).filter(Boolean);scanReading=scanReading.concat(ids);scanIdx();
 asBusy(pg.length);Promise.resolve(scanTicketFile(pg[0].file,pg.slice(1).map(x=>x.file),pg.map(x=>x.prep))).catch(()=>{}).then(()=>scanDrop(ids));}
 function qsEl(){let v=$('qsView');if(v)return v;v=document.createElement('div');v.id='qsView';v.className='qsview no-print';v.setAttribute('role','dialog');v.setAttribute('aria-modal','true');v.setAttribute('aria-label','Quick scan');
-v.innerHTML=`<canvas id="qsOver" aria-hidden="true"></canvas><div class="qsflash" id="qsFlash"></div>
+v.innerHTML=`<canvas id="qsPrev" aria-hidden="true"></canvas><canvas id="qsOver" aria-hidden="true"></canvas><div class="qsflash" id="qsFlash"></div>
 <div class="qstop"><button type="button" class="qsx" data-qs="close" aria-label="Close quick scan">✕</button><div class="qsmode" id="qsMode" role="radiogroup" aria-label="How photos are taken"><span class="qsknob" aria-hidden="true"></span><button type="button" role="radio" data-qs="mode" data-m="auto" aria-checked="true">Auto</button><button type="button" role="radio" data-qs="mode" data-m="manual" aria-checked="false">Manual</button></div></div>
 <span class="qscount" id="qsCount" aria-live="polite">0</span>
 <div class="qshint" id="qsHint" aria-live="polite">Starting the camera…</div>
@@ -1118,23 +1132,37 @@ catch(e){try{st0=await navigator.mediaDevices.getUserMedia({audio:false,video:tr
 if(!qs){try{st0.getTracks().forEach(t=>t.stop());}catch(e){}return false;}
 qs.stream=st0;
 let vid=$('qsVid');if(!vid){vid=document.createElement('video');vid.id='qsVid';vid.setAttribute('playsinline','');vid.setAttribute('muted','');$('qsView').insertBefore(vid,$('qsView').firstChild);}
-vid.setAttribute('playsinline','');vid.muted=true;vid.srcObject=qs.stream;try{await vid.play();}catch(e){}
+vid.setAttribute('playsinline','');vid.setAttribute('webkit-playsinline','');vid.setAttribute('autoplay','');vid.muted=true;vid.setAttribute('muted','');vid.srcObject=qs.stream;
+if(!vid.__qsEv){vid.__qsEv=1;['loadedmetadata','loadeddata','playing','resize'].forEach(ev=>vid.addEventListener(ev,()=>qsLayout()));}
+try{await vid.play();}catch(e){}
 const t0=Date.now();while(qs&&!vid.videoWidth&&Date.now()-t0<4000)await new Promise(r=>setTimeout(r,60));
 if(!qs||!vid.videoWidth){if(qs)qs.err='';return false;}
-qsHint('Point the camera at a ticket');qsLoop();return true;}
-function qsStop(){if(!qs)return;clearTimeout(qs.timer);qs.timer=null;if(qs.stream){try{qs.stream.getTracks().forEach(t=>t.stop());}catch(e){}qs.stream=null;}const vid=$('qsVid');if(vid&&vid.srcObject)vid.srcObject=null;}
+qsHint('Point the camera at a ticket');qsLayout();if(qs&&!qs.raf)qs.raf=requestAnimationFrame(qsPrevLoop);qsLoop();return true;}
+function qsStop(){if(!qs)return;clearTimeout(qs.timer);qs.timer=null;if(qs.raf){cancelAnimationFrame(qs.raf);qs.raf=null;}if(qs.stream){try{qs.stream.getTracks().forEach(t=>t.stop());}catch(e){}qs.stream=null;}const vid=$('qsVid');if(vid&&vid.srcObject)vid.srcObject=null;}
 function qsClose(read){const v=$('qsView');qsStop();qs=null;if(v)v.classList.remove('show');document.documentElement.classList.remove('qson');
 if(!scanPages.length){if(typeof asScanCancel==='function')asScanCancel();return;}
 if(read){scanReadNow();return;}scanPaint();scanTray().classList.add('show');}
 document.addEventListener('visibilitychange',()=>{if(!qs)return;if(document.visibilityState==='hidden')qsStop();else if(!qs.stream)qsStart().then(ok=>{if(!ok&&qs)qsClose(false);});});
+function qsCover(bw,bh,vw,vh){const s=Math.max(bw/vw,bh/vh);return{s,ox:(bw-vw*s)/2,oy:(bh-vh*s)/2};}
+function qsFitCanvas(c){const r=c.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,3),cw=Math.max(1,Math.round(r.width*dpr)),ch=Math.max(1,Math.round(r.height*dpr));
+if(c.width!==cw||c.height!==ch){c.width=cw;c.height=ch;}return{cw,ch,dpr};}
+let qsPrevT=-1;
+function qsDrawPrev(force){const c=$('qsPrev'),vid=$('qsVid');if(!c)return;const{cw,ch}=qsFitCanvas(c);const x=c.getContext('2d');
+if(!vid||!vid.videoWidth||vid.readyState<2){if(force){x.fillStyle='#000';x.fillRect(0,0,cw,ch);}return;}
+if(!force&&vid.currentTime===qsPrevT)return;qsPrevT=vid.currentTime;
+const m=qsCover(cw,ch,vid.videoWidth,vid.videoHeight);try{x.drawImage(vid,m.ox,m.oy,vid.videoWidth*m.s,vid.videoHeight*m.s);}catch(e){}}
+function qsPrevLoop(){if(!qs||!qs.stream){if(qs)qs.raf=null;return;}qsDrawPrev(false);qs.raf=requestAnimationFrame(qsPrevLoop);}
+function qsLayout(){qsPrevT=-1;qsDrawPrev(true);const o=$('qsOver');if(o&&qs)qsOutline(qs.quad,qs.col);}
+['resize','orientationchange'].forEach(ev=>window.addEventListener(ev,()=>{if(qs)setTimeout(qsLayout,60);}));
+if(window.visualViewport)window.visualViewport.addEventListener('resize',()=>{if(qs)setTimeout(qsLayout,60);});
 function qsHint(t,cls){const h=$('qsHint');if(h&&h.textContent!==t){h.textContent=t;}if(h)h.className='qshint'+(cls?' '+cls:'');}
 function qsPaint(){if(!qs)return;const n=scanPages.length;$('qsCount').textContent=n?(n+' saved'+(n>=SCAN_MAX?' (full)':'')):'No pages yet';
 $('qsView').classList.toggle('man',!qs.auto);$('qsMode').querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-checked',String((b.dataset.m==='auto')===qs.auto)));
 $('qsUndo').disabled=!n;$('qsDone').textContent=n?'Done ('+n+')':'Done';
 $('qsStrip').innerHTML=scanPages.map((p,i)=>`<img src="${safeSrc(p.url)}" alt="Page ${i+1}">`).join('');const st=$('qsStrip');st.scrollLeft=st.scrollWidth;}
-function qsOutline(q,col){const c=$('qsOver'),vid=$('qsVid');if(!c||!vid)return;const r=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,cw=Math.round(r.width*dpr),ch=Math.round(r.height*dpr);
-if(c.width!==cw||c.height!==ch){c.width=cw;c.height=ch;}const x=c.getContext('2d');x.clearRect(0,0,cw,ch);if(!q||!vid.videoWidth)return;
-const vw=vid.videoWidth,vh=vid.videoHeight,s=Math.min(cw/vw,ch/vh),ox=(cw-vw*s)/2,oy=(ch-vh*s)/2,k=vw/q.W;
+function qsOutline(q,col){const c=$('qsOver'),vid=$('qsVid');if(!c||!vid)return;if(qs){if(col)qs.col=col;col=col||qs.col;}col=col||'rgba(255,200,0,1)';const{cw,ch,dpr}=qsFitCanvas(c);
+const x=c.getContext('2d');x.clearRect(0,0,cw,ch);if(!q||!vid.videoWidth)return;
+const vw=vid.videoWidth,vh=vid.videoHeight,{s,ox,oy}=qsCover(cw,ch,vw,vh),k=vw/q.W;
 x.beginPath();q.pts.forEach((p,i)=>{const X=ox+p[0]*k*s,Y=oy+p[1]*k*s;i?x.lineTo(X,Y):x.moveTo(X,Y);});x.closePath();
 x.lineWidth=4*dpr;x.strokeStyle=col;x.fillStyle=col.replace(/[\d.]+\)$/,'0.14)');x.fill();x.stroke();}
 const qsCv=document.createElement('canvas');
@@ -1188,7 +1216,7 @@ const lo=pct(L,0.01,false);const luts=[0,1,2].map(c=>{const hi=pct(H[c],0.25,tru
 for(let i=0;i<256;i++){let v=(i-lo)/(hi-lo);v=v<0?0:v>1?1:v;t[i]=Math.round(255*Math.pow(v,1.15));}return t;});
 for(let i=0;i<o.length;i+=4){o[i]=luts[0][o[i]];o[i+1]=luts[1][o[i+1]];o[i+2]=luts[2][o[i+2]];}}
 function qsWhole(vid){const vw=vid.videoWidth,vh=vid.videoHeight,s=Math.min(1,1600/Math.max(vw,vh)),c=document.createElement('canvas');c.width=Math.round(vw*s);c.height=Math.round(vh*s);c.getContext('2d').drawImage(vid,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.85);}
-if(window.__demo)window.__qsTest={open:qsOpen,warp:qsWarp,frame:qsFrame,detect:qsDetect,sig:qsSig,diff:qsSigDiff,pages:()=>scanPages.map(p=>({id:p.id,qs:!!p.qs,url:p.url})),state:()=>qs&&{armed:qs.armed,auto:qs.auto,shots:qs.shots,hint:($('qsHint')||{}).textContent,quad:!!qs.quad},prep:i=>scanPages[i]&&scanPages[i].prep,restore:scanRestore,idx:()=>IDB.get(sk(QS_KEY))};
+if(window.__demo)window.__qsTest={open:qsOpen,warp:qsWarp,frame:qsFrame,detect:qsDetect,sig:qsSig,diff:qsSigDiff,pages:()=>scanPages.map(p=>({id:p.id,qs:!!p.qs,url:p.url})),state:()=>qs&&{armed:qs.armed,auto:qs.auto,shots:qs.shots,pts:qs.quad?qs.quad.pts.map(p=>p.slice()):null,qW:qs.quad?qs.quad.W:0,hint:($('qsHint')||{}).textContent,quad:!!qs.quad},prep:i=>scanPages[i]&&scanPages[i].prep,restore:scanRestore,idx:()=>IDB.get(sk(QS_KEY))};
 scanRestore();
 if(window.__demo){window.__maydayScanFile=scanTicketFile;window.__maydayTicketFor=k=>{scanFor=k;};window.__maydayTicketExtras=ticketExtras;window.__maydayReadTicket=readTicket;window.__maydayParse=txt=>MaydayTicket.parseJobTicket(txt);window.__maydayShowTicket=showTicketModal;}
 const PERMIT_HOST='https://pepsico.e-ptw.co.uk/qr-plaques/permit/';
