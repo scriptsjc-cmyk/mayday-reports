@@ -83,9 +83,19 @@ let editT=null,editSnap=null,editDirty=false;
 try{editSnap=JSON.parse(localStorage.getItem(sk('mayday-edit'))||'null');}catch(e){}
 const gs=(fn,...a)=>gsRaw(fn,PIN,...a).catch(e=>{if(/WRONG_PIN/.test(errMsg(e)))showPin('That PIN is no longer right – it may have been changed. Enter the team PIN.');throw e;});
 function showPin(msg){try{localStorage.removeItem(PKEY);}catch(e){}PIN='';$('pinMsg').textContent=msg||'';$('pinScreen').hidden=false;$('pinInput').value='';setTimeout(()=>$('pinInput').focus(),50);}
+let UNLOCK_V28=null;
 async function tryPin(p){const b=$('pinGo');b.disabled=true;b.textContent='Checking…';
-try{await gsRaw('checkPin',p);PIN=p;try{localStorage.setItem(PKEY,p);}catch(e){}$('pinScreen').hidden=true;startData();}
-catch(e){const m=errMsg(e);$('pinMsg').textContent=/WRONG_PIN/.test(m)?'Wrong PIN – try again.':m.replace(/^Error:\s*/,'');}
+try{
+let r=null;
+if(UNLOCK_V28!==false){
+try{r=await gsRaw('unlockCode',p);UNLOCK_V28=true;}
+catch(e){const m=errMsg(e);if(/Unknown request|Unknown function|needs updating|Script function not found/i.test(m)){UNLOCK_V28=false;}else throw e;}}
+if(UNLOCK_V28===false){await gsRaw('checkPin',p);r={admin:false};}
+if(r&&r.admin&&r.pin&&r.token){PIN=String(r.pin);setAdminTok(r.token);}
+else{PIN=p;if(adminTok())setAdminTok('');}
+try{localStorage.setItem(PKEY,PIN);}catch(e){}
+$('pinScreen').hidden=true;startData();admPaint();}
+catch(e){const m=errMsg(e);$('pinMsg').textContent=/WRONG_PIN/.test(m)?'Wrong code – try again.':m.replace(/^Error:\s*/,'');}
 finally{b.disabled=false;b.textContent='Unlock';}}
 const N=10;
 let state={photos:Array(N).fill(null),photoOrig:Array(N).fill(null),sigs:{},parts:5};
@@ -1357,7 +1367,7 @@ if(reportsStatus!=='ok'&&!reportsCached){$('homeToday').innerHTML=head||reportsL
 const rows=reports.filter(r=>r.date===iso||String(r.submitted||'').indexOf(uk)===0).slice(0,8);
 const body=rows.length?rows.map(r=>{const st=r.status||'';return`<button type="button" class="hrow" data-id="${esc(r.id)}"><span><b>${r.kind==='ppm'?'📋 ':''}${esc(r.reportNo)} · ${esc(r.client||'')}</b>
       <small>${esc(r.kind==='ppm'?(r.machine||r.site||''):[r.line,r.machine].filter(Boolean).join(' · '))}</small></span><span class="pill ${st==='complete'?'':st||'none'}">${esc(STATUS[st]||'')}</span></button>`;}).join(''):(reportsStatus==='ok'?'<p class="hnone">Nothing saved today yet.</p>':'');
-$('homeToday').innerHTML=head+body;}
+$('homeToday').innerHTML=head+body;try{admPaint();}catch(e){}}
 $('homeLocal').addEventListener('click',e=>{const pk=e.target.closest('[data-park]');if(pk){openParked(pk.dataset.park);return;}const pdl=e.target.closest('[data-pdel]');if(pdl){const d=parked.find(x=>x.id===pdl.dataset.pdel);ask('Delete this draft'+(d?' ('+d.label+')':'')+'? It can\'t be brought back.','Delete','Keep').then(y=>{if(y)deleteParked(pdl.dataset.pdel);});return;}const o=e.target.closest('[data-open]');if(o){if(o.dataset.open==='edit'){resumeEdit();return;}openWorking(o.dataset.open==='ppm'?'ppm':'job');return;}obClick(e);});
 $('homeSend').addEventListener('click',e=>$('obSend').click());
 $('homeToday').addEventListener('click',e=>{if(e.target.closest('[data-retry-reports]')){refresh();return;}const r=e.target.closest('.hrow');if(r)openReport(r.dataset.id);});
@@ -1367,7 +1377,7 @@ if(mode==='edit'){editSave(true);toast('Your changes are kept on this phone – 
 if(selecting)endSelect();if(mode==='new'&&kind==='job')keepCaps();viewing=null;setMode('home');refresh();});
 let sWork=[],sCli=[],sDirty=false;
 function setDirty(d){sDirty=d;$('setSave').disabled=!d;$('setSave').textContent=d?'Save changes':'Saved';}
-function openSettings(){if(selecting)endSelect();viewing=null;sWork=workers.slice();sCli=clients.map(c=>[c[0],c[1].slice()]);
+function openSettings(){try{admPaint();}catch(e){}if(selecting)endSelect();viewing=null;sWork=workers.slice();sCli=clients.map(c=>[c[0],c[1].slice()]);
 $('setAdminRow').hidden=true;$('setAdminPin').value='';$('setMsg').textContent=HAS_GS?'':'Lists can only be changed with signal.';
 renderSettings();setDirty(false);setMode('settings');}
 const tagHtml=(t,a)=>`<span class="tag">${esc(t)}<button type="button" ${a} aria-label="Remove ${esc(t)}">×</button></span>`;
@@ -2765,8 +2775,8 @@ if(!APP_CFG)APP_CFG=defaultCfgClient();
 function isAdminUrl(){try{const q=new URLSearchParams(location.search);if(q.has('admin'))return true;const h=(location.hash||'').replace(/^#/,'').split('?')[0].split('/')[0];return h==='admin';}catch(e){return false;}}
 function stripAdminUrl(){try{const u=new URL(location.href);u.searchParams.delete('admin');const h=(u.hash||'').replace(/^#/,'');if(h==='admin'||h.indexOf('admin')===0)u.hash='';history.replaceState(null,'',u.pathname+u.search+(u.hash||''));}catch(e){}}
 function closeAdmin(){stripAdminUrl();if(mode==='admin'||mode==='adminlock'){viewing=null;setMode('home');}}
-function adminTok(){try{return sessionStorage.getItem(ADMTOK)||'';}catch(e){return'';}}
-function setAdminTok(t){try{t?sessionStorage.setItem(ADMTOK,t):sessionStorage.removeItem(ADMTOK);}catch(e){}}
+function adminTok(){try{const l=localStorage.getItem(ADMTOK);if(l)return l;const o=sessionStorage.getItem(ADMTOK);if(o){localStorage.setItem(ADMTOK,o);sessionStorage.removeItem(ADMTOK);return o;}return'';}catch(e){try{return sessionStorage.getItem(ADMTOK)||'';}catch(x){return'';}}}
+function setAdminTok(t){try{if(t)localStorage.setItem(ADMTOK,t);else localStorage.removeItem(ADMTOK);}catch(e){}try{sessionStorage.removeItem(ADMTOK);}catch(e){}}
 function applyAppConfig(){
 const c=APP_CFG||defaultCfgClient(),st=c.style||{},pdf=c.pdf||{};
 const accent=st.accent||pdf.accent||'#c8102e';
@@ -4178,7 +4188,7 @@ window.addEventListener('online',()=>{renderNetStatus();if(typeof obItems!=='und
 window.addEventListener('offline',renderNetStatus);
 if($('forgetPin'))$('forgetPin').addEventListener('click',async()=>{
 if(!await ask('Forget the team PIN on this phone? You will need to enter it the next time you open the app.','Forget PIN','Cancel'))return;
-try{localStorage.removeItem(PKEY);}catch(e){}PIN='';setMode('home');showPin('Enter the team PIN to continue.');});
+try{localStorage.removeItem(PKEY);}catch(e){}PIN='';setAdminTok('');try{admPaint();}catch(e){}setMode('home');showPin('Enter your code to continue.');});
 function syncTimePh(){
 document.querySelectorAll('.timewrap').forEach(w=>{
 const inp=w.querySelector('input[type=time]');const ph=w.querySelector('.timeph');if(!inp||!ph)return;
@@ -4193,6 +4203,26 @@ $('pinForm').addEventListener('submit',e=>{e.preventDefault();const p=$('pinInpu
 readCachedReports();loadPpmDraft();loadDraft();setMode('home');loadOutbox();
 if(!HAS_GS)$('offline').hidden=false;
 else if(!PIN)showPin('');
-else gsRaw('checkPin',PIN).then(startData).catch(e=>{if(/WRONG_PIN/.test(errMsg(e))){try{localStorage.removeItem(PKEY);}catch(x){}showPin('The team PIN has changed. Enter the new one.');}else startData();});
+else gsRaw('checkPin',PIN).then(()=>{startData();admPaint();}).catch(e=>{if(/WRONG_PIN/.test(errMsg(e))){try{localStorage.removeItem(PKEY);}catch(x){}setAdminTok('');showPin('The team PIN has changed. Enter the new one.');}else{startData();admPaint();}});
+if(!HAS_GS||!PIN){try{admPaint();}catch(e){}}
 let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(sizePads,150);});
+function admIsOn(){return!!adminTok()&&!!PIN;}
+function admPaint(){
+const on=admIsOn();
+try{const home=$('homeView');if(home){let b=$('admHomeBtn');
+if(on&&!b){b=document.createElement('button');b.type='button';b.id='admHomeBtn';b.className='bigbtn admentry';
+b.innerHTML='<span class="bi">🔐</span><span class="bt"><b>Admin settings</b><small>Only you see this – app settings, AI review, site notes, job guides</small></span><span class="go">›</span>';
+const tiles=home.querySelector('.htiles');if(tiles)tiles.after(b);else home.appendChild(b);}
+if(!on&&b)b.remove();}}catch(e){}
+try{const sv=$('setView');if(sv){let box=$('admSetBox');
+if(on&&!box){box=document.createElement('div');box.className='sset admset';box.id='admSetBox';
+box.innerHTML='<h3>Admin</h3><p class="shint">This phone is in admin mode. It stays in admin mode until you tap “Lock / leave admin”.</p><button type="button" class="forgetpin" id="admOpenBtn">Open Admin settings</button><button type="button" class="forgetpin" id="admLeaveBtn">Lock / leave admin</button>';
+const first=sv.querySelector('.sset');if(first)first.after(box);else sv.appendChild(box);}
+if(!on&&box)box.remove();}}catch(e){}
+document.body.classList.toggle('adm-on',on);}
+async function admOpen(){if(!admIsOn())return;try{await refreshConfig();}catch(e){}openAdminSettings();}
+async function admLeave(){
+if(!await ask('Lock / leave admin on this phone? You will see the normal app. To get admin back, use Settings → “Forget PIN on this phone”, then enter your admin code on the unlock screen.','Leave admin','Stay'))return;
+const t=adminTok();setAdminTok('');admPaint();if(t&&HAS_GS&&PIN&&netOnline())gs('adminLeave',t).catch(()=>{});if(mode==='admin'||mode==='adminlock'){viewing=null;setMode('home');}toast('Admin locked on this phone');}
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('#admHomeBtn,#admOpenBtn,#admLeaveBtn');if(!t)return;e.preventDefault();if(t.id==='admLeaveBtn')admLeave();else admOpen();});
 })();
