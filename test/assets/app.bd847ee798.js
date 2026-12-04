@@ -475,8 +475,8 @@ function ovRender(k,S){const ov=$(k==='ppm'?'pOvPanel':'ovPanel');if(!ov)return;
 const left=S.miss;const ban=left.length?`<div class="ovban ovban-miss"><span><b>${left.length} thing${left.length>1?'s':''} left</b><small>${esc(left.slice(0,3).map(x=>x.label).join(' · '))}${left.length>3?' …':''}</small></span><button type="button" data-tgo="${left[0].tab}" data-tj="${left[0].j}">Fix it</button></div>`
 :`<div class="ovban ovban-ok"><span><b>${mode==='view'?'Saved report':'All done – ready to save'}</b><small>${mode==='view'?'Tap any card to see it':'Check it over, then Save'}</small></span></div>`;
 const add=(k==='job'&&mode!=='view'&&S.nJobs<XJ_MAX)?`<button type="button" class="ovaddjob" data-ovadd="1">${'<svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="6" width="20" height="20" rx="5" fill="#dfe3e9"/><rect x="10" y="2" width="20" height="20" rx="5" fill="#fff" stroke="#b9c0ca" stroke-width="1.5"/><path d="M20 7v10M15 12h10" stroke="#c8102e" stroke-width="2.4" stroke-linecap="round"/></svg>'}<span><b>Another job, same permit</b><small>Up to ${XJ_MAX} · different permit = a new report</small></span></button>`:'';
-ov.innerHTML=(mode==='new'||mode==='view'?`<div class="partbar">${partBarHtml(k)}</div>`:'')+(k==='job'?tqBanner()+bfAll():'')+(mode==='view'?'':ban)+ovMini(k,S)+add;if(k==='job')bfPastLoad();}
-function tabGo(k,tab,j){const st=tabSt[k];st.tab=tab;if(j)st.j=j;if(typeof unfoldAll==='function')unfoldAll();tabRender(k);
+ov.innerHTML=(mode==='new'||mode==='view'?`<div class="partbar">${partBarHtml(k)}</div>`:'')+(k==='job'?tqBanner()+bfAll():'')+(mode==='view'?'':ban)+ovMini(k,S)+add;if(k==='job')bfPastLoad();}try{jgRepaint();}catch(e){}
+function tabGo(k,tab,j){const st=tabSt[k];st.tab=tab;if(j)st.j=j;if(typeof unfoldAll==='function')unfoldAll();tabRender(k);setTimeout(()=>{try{jgRepaint();}catch(e){}},350);
 const fm=k==='ppm'?pform:form;fm.querySelectorAll('[data-tab]:not(.tabhide),[data-xpart]:not(.tabhide)').forEach((el,i)=>{el.classList.remove('tabin');void el.offsetWidth;el.style.animationDelay=(i*50)+'ms';el.classList.add('tabin');});
 const top=$(k==='ppm'?'pTabTop':'tabTop');if(top){const y=top.getBoundingClientRect().top+window.scrollY-4;if(window.scrollY>y)window.scrollTo({top:y,behavior:reduceMotion()?'auto':'smooth'});}}
 document.addEventListener('click',e=>{if(!tabsOn())return;const fmx=e.target.closest('#form,#ppmForm');if(!fmx)return;const k=fmx===pform?'ppm':'job';
@@ -585,7 +585,7 @@ const ro=mode==='view';
 jobsEl.innerHTML=pjobs.map((j,i)=>(!ro&&j.k===openK)?cardHtml(j,i):miniHtml(j,i)).join('')||
 (ro?'<p class="vnote" style="padding:0 0 8px">No inspections on this sheet.</p>':'<p class="jempty">No inspections yet – tap <b>Add inspection</b> or <b>Scan job ticket</b>.</p>');
 if($('addJob'))$('addJob').textContent=pjobs.length?'Add inspection':'Add inspection';
-updSum();}
+updSum();}try{jgPaintPpm();}catch(e){}
 function updSum(){const list=pjobs.filter(jobHas),n=list.length,iss=list.filter(j=>jobResult(j)==='issue').length,fix=list.filter(j=>jobResult(j)==='fixed').length,nd=list.filter(j=>jobResult(j)==='notdone').length,ok=n-iss-fix-nd;
 $('psum').innerHTML=n?`${n} inspection${n>1?'s':''} &nbsp;${ok?`<span class="ok">${ok} OK</span>`:''}${fix?`<span class="ok">${fix} fixed</span>`:''}${iss?`<span class="issue">${iss} issue${iss>1?'s':''}</span>`:''}${nd?`<span class="notdone">${nd} not done</span>`:''}`:'';}
 const jobOf=el=>{const card=el.closest('.job');return card?pjobs.find(j=>j.k===+card.dataset.k):null;};
@@ -760,7 +760,7 @@ function chkCount(c){const it=((c&&c.items)||[]).filter(x=>x.kind!=='note');cons
 function chkBtnHtml(c,attr){const k=chkCount(c);const full=k.done>=k.all;
 return`<div role="button" tabindex="0" class="chkbtn${full?' full':''}${k.bad?' bad':''}" ${attr}><span class="chkic">📋</span><span class="chkt"><b>Check sheet</b><small>${esc(c.title||'')}</small></span><span class="chkn">${k.done}/${k.all}${k.bad?`<em>${k.bad} not OK</em>`:''}</span><span class="go">›</span></div>`;}
 function chkPaint(){document.querySelectorAll('.chkslot').forEach(s=>{const pre=s.dataset.chkfor||'';const el=form.elements[pre+'checks'];const c=chkRead(el&&el.value);
-s.innerHTML=(!pre&&!tabsOn()?tqBanner():'')+(c?(`<div role="button" tabindex="0" class="bfbtn" data-bopen="${pre}"><span class="chkic">🧭</span><span class="chkt"><b>Job briefing</b><small>${esc(c.brief||'What the ticket asks for')}</small></span>${(c.steps||[]).length?`<span class="chkn">${c.steps.filter(x=>x.done).length}/${c.steps.length}</span>`:''}<span class="go">›</span></div>`+((c.items||[]).length?chkBtnHtml(c,`data-chkopen="${pre}"`):'')):'');});}
+s.innerHTML=(!pre&&!tabsOn()?tqBanner():'')+(c?(`<div role="button" tabindex="0" class="bfbtn" data-bopen="${pre}"><span class="chkic">🧭</span><span class="chkt"><b>Job briefing</b><small>${esc(c.brief||'What the ticket asks for')}</small></span>${(c.steps||[]).length?`<span class="chkn">${c.steps.filter(x=>x.done).length}/${c.steps.length}</span>`:''}<span class="go">›</span></div>`+((c.items||[]).length?chkBtnHtml(c,`data-chkopen="${pre}"`):'')):'');});try{jgPaintForms();}catch(e){}}
 function tqBanner(){if(mode==='view'||kind==='ppm')return'';const q=tqGet();if(!q.length)return'';return`<div role="button" tabindex="0" class="tqbar" data-tqopen><span>📚</span><span><b>${q.length} sorted ticket${q.length>1?'s':''} waiting</b><small>${esc(q.slice(0,3).map(x=>(x.parsed&&((x.parsed.assets||[])[0]||{}).machineName)||x.parsed.task||'Job').join(' · '))}</small></span><span class="go">›</span></div>`;}
 document.addEventListener('click',e=>{if(e.target.closest('[data-tqopen]')){e.preventDefault();tqOpen();}},true);
 function bfPres(){const out=[''];document.querySelectorAll('#moreJobs .xjob').forEach(x=>out.push('j'+x.dataset.xj+'_'));return out;}
@@ -993,10 +993,10 @@ try{const raw=await readFile(file);const photo=(preps&&preps[0])?await preps[0].
 if(await aiAvailable()){try{const big=(more||[]).length>=10;let pics=[];
 if(preps&&preps.length){pics=(await Promise.all(preps.map(p=>p.catch(()=>null)))).filter(Boolean);if(big)pics=await Promise.all(pics.map(d=>shrinkURL(d,1280,.72).catch(()=>d)));}
 if(!pics.length){pics=[await shrinkURL(raw,big?1280:1400,big?.72:.78)];for(const f2 of(more||[]).slice(0,SCAN_MAX-1)){try{pics.push(await shrinkURL(await readFile(f2),big?1280:1400,big?.72:.78));}catch(e){}}}
-if(pics.length>1){toast('Reading '+pics.length+' pages and sorting them into jobs…');const r=await gs('aiSortTickets',pics);const jobs=(r.jobs||[]).filter(j=>j.pages&&j.pages.length);
+if(pics.length>1){toast('Reading '+pics.length+' pages and sorting them into jobs…');const r=await gs('aiSortTickets',pics,scanSiteCtx());const jobs=(r.jobs||[]).filter(j=>j.pages&&j.pages.length);
 const sk=(r.skipped||[]);if(jobs.length===1){const pg=pics[jobs[0].pages[0]-1]||photo;if(asCapturing){asScanned([{parsed:fromAi(jobs[0].ticket),photo:pg,pages:jobs[0].pages}],sk);return;}if(sk.length)setTimeout(()=>toast('Left out page '+sk.map(s=>s.page).join(', ')+(sk[0].why?' – '+sk[0].why:'')),1200);showTicketModal(fromAi(jobs[0].ticket),pg);return;}
 if(jobs.length>1){const out=[];for(const j of jobs){const pg=pics[j.pages[0]-1];let th=null;try{th=pg?await shrinkURL(pg,520,.7):null;}catch(e){}out.push({parsed:fromAi(j.ticket),photo:pg,thumb:th,pages:j.pages});}if(asCapturing){asScanned(out,sk);return;}sortShow(out,sk,false);return;}}
-const ai=await gs('aiReadTicket',pics);if(asCapturing){asScanned([{parsed:fromAi(ai),photo}],[]);return;}showTicketModal(fromAi(ai),photo);return;}
+const ai=await gs('aiReadTicket',pics,scanSiteCtx());if(asCapturing){asScanned([{parsed:fromAi(ai),photo}],[]);return;}showTicketModal(fromAi(ai),photo);return;}
 catch(e){}}
 let parsed=await readTicket(raw,s=>toast(s));
 const extra=(more||[]).slice(0,9);
@@ -1012,6 +1012,7 @@ $('scanTicket').addEventListener('click',()=>{scanFor='ppm';$('ticketFile').clic
 let scanJob=1;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-scan]');if(!b)return;scanFor=b.dataset.scan==='job'?'job':'ppm';scanJob=+(b.dataset.scanjob||1);$('ticketFile').click();});
 const SCAN_MAX=24;let scanPages=[];
+function scanSiteCtx(){try{const f=(typeof kind!=='undefined'&&kind==='ppm'&&typeof pform!=='undefined')?pform:form;return{client:String((f.client&&f.client.value)||'').trim(),site:String((f.site&&f.site.value)||'').trim()};}catch(e){return{};}}
 function scanTray(){let s=$('scanTray');if(!s){s=document.createElement('div');s.id='scanTray';s.className='helpsheet no-print';s.innerHTML='<div class="hsin" role="dialog" aria-modal="true"></div>';document.body.appendChild(s);
 const cam=document.createElement('input');cam.type='file';cam.accept='image/*';cam.setAttribute('capture','environment');cam.id='ticketCam';cam.hidden=true;document.body.appendChild(cam);
 cam.addEventListener('change',e=>{const fl=[...(e.target.files||[])];e.target.value='';scanAdd(fl);});
@@ -1422,7 +1423,7 @@ const DB_TYPES=[
 const DB_TYPE=k=>DB_TYPES.find(x=>x.k===k)||{k:'report',ic:'📋',t:'Report'};
 const DB_SEV={watch:['Watch it','warn'],soon:['Fix soon','soon'],urgent:['Urgent','bad'],fixed:['Fixed now','ok']};
 const DB_READ=[['Motor current','A'],['Motor temp','°C'],['Gearbox temp','°C'],['Bearing temp','°C'],['Vibration','mm/s'],['Pressure','bar'],['Speed','rpm'],['Belt tension',''],['Oil level',''],['Other','']];
-const DB_DETAILS=['Description','Make','Model','Serial no.','Year fitted','Motor','Gearbox','Belt / chain','Bearings','Seals','Lubricant','Isolation point','Guarding / access','Supplier','Manual / drawing ref'];
+const DB_DETAILS=['Description','Process stage','Make','Model','Serial no.','Year fitted','Motor','Gearbox','Belt / chain','Bearings','Seals','Lubricant','Isolation point','Guarding / access','Supplier','Manual / drawing ref'];
 const DB_IDENT=[['name','Asset name'],['tags','M-number (e.g. M4106)'],['equipNo','Equipment no.'],['funcLoc','Functional location'],['line','Line'],['area','Area'],['aliases','Also called']];
 let dbF={client:'',site:'',line:''},dbFOpen=false,dbOnlyOpen=false,dbSite='',dbData=null,dbStack=[],dbM=null,dbTab='log',dbFilter='all',dbQ='',dbList='machines',dbQueue=[],dbBusy=false,dbForm=null,dbFlushing=false;
 const dbImg={};
@@ -1626,7 +1627,18 @@ const openN=(d.machines||[]).filter(dbIsOpen).length;
 const byLine={};mach.forEach(m=>{const k=(dbF.site?'':(m.site||'No site')+' · ')+(m.line||'No line given');(byLine[k]=byLine[k]||[]).push(m);});
 const lines=Object.keys(byLine).sort((a,b)=>/No line given$/.test(a)&&!/No line given$/.test(b)?1:/No line given$/.test(b)&&!/No line given$/.test(a)?-1:a.localeCompare(b,undefined,{numeric:true}));
 lines.forEach(l=>byLine[l].sort((a,b)=>String(a.area||'~').localeCompare(String(b.area||'~'))||dbMName(a).localeCompare(dbMName(b),undefined,{numeric:true})));
-const lineHtml=l=>{let out='',cur=null;byLine[l].forEach(m=>{const ar=m.area||'';if(ar!==cur){cur=ar;if(ar)out+=`<div class="dbarea">${esc(ar)}</div>`;}out+=dbMachCard(m);});return out;};
+let lineHtml=l=>{let out='',cur=null,run=[];const flush=()=>{if(run.length){out+=mmListHtml(run);run=[];}};byLine[l].forEach(m=>{const ar=m.area||'';if(ar!==cur){flush();cur=ar;if(ar)out+=`<div class="dbarea">${esc(ar)}</div>`;}run.push(m);});flush();return out;};
+const stgMap=(d0&&d0.stages&&typeof d0.stages==='object')?d0.stages:{};const stgSites=Object.keys(stgMap).filter(x=>(stgMap[x]||[]).length);
+const stageAvail=stgSites.length&&mach.some(m=>stgSites.some(x=>dbNorm(x)===dbNorm(m.site)));
+let byStageOn=false;try{byStageOn=localStorage.getItem(sk('mayday-db-bystage'))==='1';}catch(e){}
+const stageOf=m=>String(((m&&m.details)||{})['Process stage']||'').trim();
+const stageRank=(site,st)=>{const list=stgMap[Object.keys(stgMap).find(x=>dbNorm(x)===dbNorm(site))||'']||[];const n=(String(st).match(/^\s*(\d{1,2})/)||[])[1];if(n)return+n;const i=list.findIndex(x=>dbNorm(x.name)===dbNorm(st));return i<0?500:list[i].n;};
+if(stageAvail&&byStageOn){
+const bySt={};mach.forEach(m=>{const st=stageOf(m);const k=st||'~No process stage yet';(bySt[k]=bySt[k]||[]).push(m);});
+const keys=Object.keys(bySt).sort((a,b)=>(a[0]==='~')-(b[0]==='~')||stageRank(bySt[a][0].site,a)-stageRank(bySt[b][0].site,b)||a.localeCompare(b,undefined,{numeric:true}));
+keys.forEach(k=>bySt[k].sort((a,b)=>String(a.line||'').localeCompare(String(b.line||''),undefined,{numeric:true})||dbMName(a).localeCompare(dbMName(b),undefined,{numeric:true})));
+lines.length=0;keys.forEach(k=>{byLine[k]=bySt[k];lines.push(k);});
+lineHtml=l=>mmListHtml(byLine[l]);}
 const parts=(d.parts||[]).filter(p=>!q||dbPartMatch(p,q));
 const tips=(d.tips||[]);
 const nameOf=id=>{const m=(d.machines||[]).find(x=>x.id===id);return m?dbMName(m):'';};
@@ -1646,6 +1658,7 @@ dbRoot().innerHTML=`
       <details class="dbmore"${dbMoreOpen?' open':''}><summary>More</summary>
         ${adminTok()?`<button type="button" class="dbbtn ghost" data-ai="aiDupes" style="--aid:flex" data-db="aidupes">✨ Find assets saved twice</button>
         <p class="dbmuted" data-ai="aiDupes" style="--aid:block">The AI looks for the same asset saved under two names. You check each one and tap Join.</p>`:''}
+        ${stageAvail?`<div class="dbgrp"><span>Group assets by</span><button type="button" data-db="grp" data-k="line" class="${!byStageOn?'on':''}">Line</button><button type="button" data-db="grp" data-k="stage" class="${byStageOn?'on':''}">Process stage</button></div>`:''}
         <button type="button" class="dbbtn ghost" data-db="problems">Open problems list${openN?' ('+openN+')':''}</button>
         <p class="dbmuted">Assets where the last report or a logged problem says something still needs doing.</p>
         ${adminTok()?`<button type="button" class="dbbtn ghost" data-db="nightnow">✨ Check new reports now</button>
@@ -1659,7 +1672,7 @@ let list='';
 if(loading)list='<p class="dbempty"><span class="rspinner" aria-hidden="true"></span> Loading…</p>';
 else if(dbList==='machines'){
 list=(dbOnlyOpen?`<div class="dbfilter">Showing assets with an open problem <button type="button" data-db="allassets">Show all</button></div>`:'')+
-(lines.length?lines.map(l=>`<div class="dbline"><h3>${esc(l)} <span>${byLine[l].length}</span></h3>${lineHtml(l)}</div>`).join(''):
+(lines.length?lines.map(l=>`<div class="dbline"><h3>${esc(l[0]==='~'?l.slice(1):l)} <span>${byLine[l].length}</span></h3>${lineHtml(l)}</div>`).join(''):
 `<p class="dbempty">${dbOnlyOpen?'No open problems'+(fl?' for '+esc(fl):'')+'.':q?'No assets match “'+esc(q)+'”.':'No assets'+(fl?' for '+esc(fl):'')+' yet. Save a report, or add one below.'}</p>`);
 if(q&&parts.length)list+=`<div class="dbline"><h3>Parts matching “${esc(q)}”</h3>${parts.slice(0,20).map(dbPartRow).join('')}</div>`;
 }else if(dbList==='parts'){
@@ -1675,7 +1688,7 @@ $('dbHomeList').innerHTML=`
       <div class="dbtabs" hidden>${[['machines','Assets',(d.machines||[]).length],['parts','Parts',(d.parts||[]).length],['tips','Tips',tips.length]].map(t=>`<button type="button" data-db="list" data-k="${t[0]}" class="${dbList===t[0]?'on':''}">${t[1]} <span>${t[2]}</span></button>`).join('')}</div>
       ${msg?`<p class="dbnote">${esc(msg)}</p>`:''}
       ${list}`;
-dbPaintQueue();}
+dbPaintQueue();try{mmSugPaint();}catch(e){}}
 function dbPartRow(p){const on=(p.usedOn?String(p.usedOn).split(/\s*,\s*/):[]).map(id=>{const m=(dbData&&dbData.machines||[]).find(x=>x.id===id);return m?dbMName(m):'';}).filter(Boolean);
 return`<div class="dbrow"><b>${esc(p.desc||p.material||'Part')}</b><small>${esc([p.material,p.bin&&('Bin '+p.bin),p.nonStock==='yes'&&'Non-stock – order ahead',on.length&&('Used on '+on.slice(0,3).join(', ')+(on.length>3?'…':''))].filter(Boolean).join(' · '))}</small></div>`;}
 async function dbOpenMachine(id,quiet){
@@ -1731,7 +1744,7 @@ body=`<div class="dbchips small">${[['all','All'],['problem','Problems'],['part'
         ${shown.length>25&&!dbM.more?`<button type="button" class="dbbtn ghost" data-db="older">Show older (${shown.length-25})</button>`:''}</div>`;
 }else if(tab==='details'){
 const id1=DB_IDENT.filter(x=>x[0]!=='name').map(x=>[x[1],m[x[0]]]);
-const keys=DB_DETAILS.concat(Object.keys(det).filter(k=>DB_DETAILS.indexOf(k)<0));
+const keys=DB_DETAILS.concat(Object.keys(det).filter(k=>DB_DETAILS.indexOf(k)<0&&k!=='parentId'));
 body=`<div class="dbcard"><div class="dbkv">${id1.concat(keys.map(k=>[k,det[k]])).map(r=>`<div><span>${esc(r[0])}</span><b class="${r[1]?'':'nil'}">${esc(r[1]||'—')}</b></div>`).join('')}</div>
         <button type="button" class="dbbtn ghost" data-db="edit">✎ Edit details</button></div>`;
 }else if(tab==='jobs'){
@@ -1760,7 +1773,7 @@ el.innerHTML=`<div class="aohero${m.photo?' has':''}">${m.photo?`<img alt="" dat
       <h3 class="aoeverything">Everything recorded</h3>
       <div class="dbtabsrow"><div class="dbtabs">${[['log','Log'],['details','Details'],['jobs','Jobs'],['parts','Parts'],['files','Files']].map(t=>`<button type="button" data-db="tab" data-k="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div><button type="button" class="ihelp" data-help="d:tabs" aria-label="What is this?">i</button></div>
       ${body}`;
-dbPaintQueue();dbLoadImgs();dbAiLoadSum(m);aoLoadIns(m);}
+dbPaintQueue();dbLoadImgs();dbAiLoadSum(m);aoLoadIns(m);try{mmPaintMachine();mmPaintLog();}catch(e){}}
 async function dbLoadImgs(){
 const imgs=[...dbRoot().querySelectorAll('img[data-fid]')].filter(i=>!i.src);
 for(const img of imgs){const fid=img.dataset.fid;
@@ -1880,7 +1893,7 @@ el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="c
       <p class="dbmuted center">No signal? It's kept on this phone and sent later.</p>
       ${adminTok()?`<div class="dbcard dbmergebox"><div class="dblbl">Saved twice?</div><p class="dbhint">If this is the same asset as another one on the list (e.g. saved once by its name and once by its code), join them so all its history is in one place.</p>
         <button type="button" class="dbbtn ghost" data-db="merge">⇄ Same asset as another one…</button></div>`:''}`;
-const mi=$('dbMainIn');if(mi)mi.addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{F.photo=await dbFit(await readFile(f),1600,.8);dbPaintEdit();}catch(x){toast('Could not read that photo');}});}
+const mi=$('dbMainIn');if(mi)mi.addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{F.photo=await dbFit(await readFile(f),1600,.8);dbPaintEdit();}catch(x){toast('Could not read that photo');}});try{mmPaintEdit();}catch(e){}}
 let dbMergeTo='',dbMergeQ='';
 function dbPaintMerge(){const top=dbStack[dbStack.length-1];const m=dbMach(top[1])||{};const el=dbRoot();el.dataset.scr='merge';
 const q=dbNorm(dbMergeQ);
@@ -1913,6 +1926,7 @@ const ch={};DB_IDENT.forEach(x=>{const v=String(F.ident[x[0]]||'').trim();if(v!=
 const det={};const old=m.details||{};
 Object.keys(F.det).forEach(k=>{const v=String(F.det[k]||'').trim();if(v!==String(old[k]||''))det[k]=v;});
 F.extra.forEach(x=>{const k=String(x.k||'').trim(),v=String(x.v||'').trim();if(k&&v)det[k]=v;});
+if(MM_SRV&&F.parent!==undefined&&String(F.parent||'')!==String(old[MM_KEY]||''))det[MM_KEY]=String(F.parent||'');
 if(Object.keys(det).length)ch.details=det;
 if(!Object.keys(ch).length&&!F.photo){toast('Nothing changed');dbForm=null;dbStack.pop();dbRender();return;}
 dbSetBy(F.by);
@@ -1934,7 +1948,8 @@ el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="c
         <label class="dbf"><span>M-number / tag (optional)</span><input type="text" data-n="tags" value="${esc(F.tags)}" placeholder="e.g. M4106"></label>
         <label class="dbf"><span>Equipment no. (optional)</span><input type="text" inputmode="numeric" data-n="equipNo" value="${esc(F.equipNo)}" placeholder="e.g. 12000000010639"></label></div>
       <div class="dbcard"><div class="dblbl">Your name</div>${dbByChips(F.by)}</div>
-      <button type="button" class="dbbtn save" data-db="savenewm">Add asset</button>`;}
+      <button type="button" class="dbbtn save" data-db="savenewm">Add asset</button>`;
+try{mmPaintEdit();}catch(e){}}
 async function dbSaveNewM(force){
 const F=dbForm;if(!F)return;if(!F.site){toast('Pick the site first');return;}if(!F.name.trim()){toast('Give the asset a name');return;}if(!F.by){toast('Tap your name first');return;}
 if(!await needNet({msg:'Adding an asset needs signal (so it isn\'t added twice). Try again when you have signal.'}))return;
@@ -1943,12 +1958,14 @@ try{const r=await gs('kbAddMachine',{site:F.site,line:F.line.trim(),area:F.area.
 if(r&&r.duplicate){const d=r.duplicate;
 const go=await ask('This looks like “'+dbMName(d)+'”'+(d.line?' on '+d.line:'')+', which is already on the list. Open that one instead?','Open it','Add new anyway');
 if(go){dbForm=null;dbStack.pop();dbOpenMachine(d.id);return;}return dbSaveNewM(true);}
+if(F.parent&&r&&r.machine){try{const pr=await gs('kbSetParent',r.machine.id,F.parent,F.by);if(pr&&pr.machine)r.machine=pr.machine;}catch(x){toast('Asset added, but not linked as a part – '+errMsg(x));}}
 dbForm=null;dbStack.pop();if(dbData&&r&&r.machine)dbData.machines.push(r.machine);toast('Asset added');dbOpenMachine(r.machine.id);}
 catch(e){toast(errMsg(e).replace(/^Error:\s*/,''));if(b){b.disabled=false;b.textContent='Add asset';}}}
 if($('dbRetBtn')){document.body.appendChild($('dbRetBtn'));$('dbRetBtn').addEventListener('click',()=>backToReport());}
 if($('kbPeekView')){
 $('kbPeekView').addEventListener('click',async e=>{const b=e.target.closest('[data-db]');if(!b)return;const a=b.dataset.db;const top=dbStack[dbStack.length-1]||['home'];
 if(a==='fopen'){dbFOpen=!dbFOpen;dbPaintHome();}
+else if(a==='grp'){try{localStorage.setItem(sk('mayday-db-bystage'),b.dataset.k==='stage'?'1':'0');}catch(e){}dbPaintHome();}
 else if(a==='fset'){const k=b.dataset.k,v=b.dataset.v;dbF[k]=v;if(k==='client'){dbF.site='';dbF.line='';}if(k==='site'){dbF.line='';if(v)dbF.client=dbClientOfAny(v)||dbF.client;}dbSaveF();dbOnlyOpen=false;
 const d0=dbData||{machines:[]};const hasLines=(d0.machines||[]).some(m=>dbInF(m.site,'')&&m.line);
 if((k==='line'&&v)||(k==='site'&&v&&!hasLines))dbFOpen=false;
@@ -2327,7 +2344,7 @@ try{if(localStorage.getItem(sk('mayday-dark'))==='1')document.body.classList.add
 $('darkToggle').checked=document.body.classList.contains('dark');
 $('darkToggle').addEventListener('change',e=>{document.body.classList.toggle('dark',e.target.checked);try{localStorage.setItem(sk('mayday-dark'),e.target.checked?'1':'0');}catch(x){}});
 function curForm(){return kind==='ppm'?pform:form;}
-function setMode(m){setTimeout(()=>{try{chkPaint();partPaint();}catch(e){}try{asAfterMode(m);}catch(e){}},0);navGen++;const prevMode=mode,prevKind=kind;mode=m;closeTeams();if(prevMode!==m||prevKind!==kind)unfoldAll();const list=m==='list',edit=m==='edit',ppm=kind==='ppm',home=m==='home';
+function setMode(m){setTimeout(()=>{try{chkPaint();partPaint();}catch(e){}try{asAfterMode(m);}catch(e){}},0);setTimeout(()=>{try{if((m==='new'||m==='edit')&&netOnline()&&Date.now()-(JG.at||0)>6e5)jgFetch();jgRepaint();}catch(e){}},60);navGen++;const prevMode=mode,prevKind=kind;mode=m;closeTeams();if(prevMode!==m||prevKind!==kind)unfoldAll();const list=m==='list',edit=m==='edit',ppm=kind==='ppm',home=m==='home';
 const sett=m==='settings';
 const peek=m==='kbpeek';
 if(!peek&&prevMode==='kbpeek'&&m!==(dbFromReport&&dbFromReport.mode))dbFromReport=null;
@@ -3032,7 +3049,7 @@ else{const a=(r&&r.added)||{};const add=(a.Log||0)+(a.Machines||0)+(a.PartsUsed|
 await dbNightLoad(true);}
 catch(e){toast(errMsg(e).replace(/^Error:\s*/,'')||'Could not check – try again');}finally{b.disabled=false;b.textContent=was;}}
 async function dbLoadSug(){dbSugErr='';try{dbSug=await gs('aiSuggestions',dbF.site||'',adminTok());}catch(e){dbSug=[];const m=errMsg(e);dbSugErr=isNet(m)?'No signal – try again.':/ADMIN_ONLY/.test(m)?'AI review is for the admin only – open Admin settings and unlock first.':m.replace(/^Error:\s*/,'');}if(dbRoot().dataset.scr==='aisug')dbPaintSug();}
-const SUG_ICON={join:'🔗',part:'🔩',tip:'💡',check:'❓'};
+const SUG_ICON={join:'🔗',part:'🔩',tip:'💡',check:'❓',stage:'🏭'};
 const CHK_EDIT=['M-number','Name','Line','Area','Description'];
 var sugTalk={};
 function sugChat(s){const open=sugTalk[s.id]||(s.chat&&s.chat.length);const pend=s.pending;
@@ -3071,7 +3088,7 @@ if(!(await needNet({msg:'This needs signal'})))return;
 const inp=document.querySelector('[data-chk="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');const val=inp?inp.value.trim():'';
 if(yes&&s.type==='check'&&inp&&!val){toast('Type the right '+((s.check&&s.check.field)||'value')+' first');inp.focus();return;}
 try{await gs('aiSuggestAct',id,yes?'accept':'ignore',dbBy()||(form.completedBy&&form.completedBy.value)||'',val,adminTok());dbSug=dbSug.filter(x=>x.id!==id);if(dbNight)dbNight.open=Math.max(0,(dbNight.open||1)-1);
-toast(yes?(s.type==='join'?'Joined':s.type==='check'?(inp?'Saved':'Ticked off'):'Added to the database'):(s.type==='check'?'Left as it is':'Ignored'));if(yes){try{dbLoadSite(true);}catch(e){}}dbPaintSug();}
+toast(yes?(s.type==='join'?'Joined':s.type==='check'?(inp?'Saved':'Ticked off'):s.type==='stage'?'Process stage saved':'Added to the database'):(s.type==='check'?'Left as it is':'Ignored'));if(yes){try{dbLoadSite(true);}catch(e){}}dbPaintSug();}
 catch(e){toast(errMsg(e).replace(/^Error:\s*/,''));}}
 function dbPaintDupes(){const el=dbRoot();el.dataset.scr='dupes';
 el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="back">‹ ${esc(dbFLabel()||'All assets')}</button><b>Saved twice?</b></div>
@@ -3357,6 +3374,8 @@ const tStart=(c.lists.timeChips&&c.lists.timeChips.tStart||[]).join(', ');
 const tFinish=(c.lists.timeChips&&c.lists.timeChips.tFinish||[]).join(', ');
 const pdf=c.pdf||{},st=c.style||{};
 $('adminBody').innerHTML=`<button type="button" class="admairev" id="admAiRev"><span>🤖</span><span><b>AI review</b><small id="admAiN">Saved twice, same numbers and things the AI isn’t sure about – only you see this. You can talk to the AI on each one.</small></span><span class="go">›</span></button>
+      <div class="adminsec shut" id="snSec"><h2>Site notes &amp; AI rules <span class="chev">▾</span></h2><div class="abody" id="snBody"></div></div>
+      <div class="adminsec shut" id="jgSec"><h2>Job guides <span class="chev">▾</span></h2><div class="abody" id="jgBody"></div></div>
       <div class="adminsec"><h2>Features <span class="chev">▾</span></h2><div class="abody">${feats}</div></div>
       <div class="adminsec shut"><h2>Job form fields <span class="chev">▾</span></h2><div class="abody"><p class="shint">Rename a field, hide it, or mark it required. Hiding a box does not delete values already saved.</p>${fld('job',JOB_FLABELS)}</div></div>
       <div class="adminsec shut"><h2>PPM form fields <span class="chev">▾</span></h2><div class="abody">${fld('ppm',PPM_FLABELS)}</div></div>
@@ -3594,7 +3613,7 @@ function asEl(){let v=$('asView');if(!v){v=document.createElement('div');v.id='a
 function asShow(screen){asScreen=screen;const v=asEl();v.hidden=false;document.body.classList.add('asopen');if(asS&&(screen==='board'||screen==='capture')){asS.screen=screen;asS.cur=null;asSave();}
 asPaint(true);v.scrollTop=0;asPillPaint();asStepsPaint();}
 function asHide(){asScreen=null;asLastScr=null;const v=asEl();v.hidden=true;v.innerHTML='';document.body.classList.remove('asopen');asPillPaint();}
-function asPaint(force){if(!asScreen)return;const v=asEl();let h='';
+function asPaint(force){try{jgPaintAssisted();}catch(e){}if(!asScreen)return;const v=asEl();let h='';
 if(asScreen==='choose')h=asChooseHtml();else if(asScreen==='capture')h=asCaptureHtml();else if(asScreen==='board')h=asBoardHtml();
 if(!force&&h===asSig)return;asSig=h;const y=v.scrollTop;const ae=document.activeElement;const keep=ae&&v.contains(ae)&&ae.id;const enter=asLastScr!==asScreen;asLastScr=asScreen;v.innerHTML=`<div class="asin as-${asScreen}${enter?' enter':''}">${h}</div>`;v.scrollTop=y;
 if(keep&&$(keep)){const el=$(keep);el.focus({preventScroll:true});try{const L=el.value.length;el.setSelectionRange(L,L);}catch(e){}}}
@@ -3728,7 +3747,7 @@ ${x.type==='job'&&chkRead((form.elements[(x.n>1?'j'+x.n+'_':'')+'checks']||{}).v
 <h3>Steps to finish this report</h3><ol class="aslist">${list.map(s=>`<li class="${s.done?'on':''}${s.bad?' bad':''}"><div role="button" tabindex="0" class="asstep" data-as="go" data-s="${s.id}"><span class="astk">${s.done?'✓':esc(s.ic||'')}</span><span class="asst"><b>${esc(s.t)}</b><small>${esc(s.s||'')}</small></span><span class="go">›</span></div>${s.tick&&!(s.done&&!((asS.ticks[x.key]||{})[s.id]))?`<button type="button" class="astick${(asS.ticks[x.key]||{})[s.id]?' on':''}" data-as="tick" data-s="${s.id}">${(asS.ticks[x.key]||{})[s.id]?'Undo':esc(s.tick)}</button>`:''}</li>`).join('')}</ol>
 ${more?`<button type="button" class="aslink" data-as="go" data-s="sheetall">…and ${more} more check${more>1?'s':''} – open the check sheet</button>`:''}
 ${x.st==='done'?`<div class="asdone">✓ This ${x.type==='ppm'?'inspection':'job'} is ready${x.next?`<button type="button" data-as="openn" data-k="${x.next.key}">Next: ${esc(x.next.name)} ›</button>`:`<button type="button" data-as="board">Back to the board – Save all ›</button>`}</div>`:''}`;
-if(!force&&html===asStepSig&&!el.hidden)return;asStepSig=html;el.innerHTML=html;el.hidden=false;}
+if(!force&&html===asStepSig&&!el.hidden)return;asStepSig=html;el.innerHTML=html;el.hidden=false;try{jgPaintAssisted();}catch(e){}}
 function asPillPaint(){let p=$('asPill');const on=!!(asS&&mode==='new'&&!asScreen);if(!on){if(p)p.hidden=true;return;}
 if(!p){p=document.createElement('button');p.type='button';p.id='asPill';p.className='aspill no-print';p.dataset.as='board';document.body.appendChild(p);}
 const it=asItems().items;p.innerHTML=`<span>‹</span> Job board <em>${it.filter(x=>x.st==='done').length}/${it.length}</em>`;p.hidden=false;asPillVis();}
@@ -3786,6 +3805,339 @@ setInterval(()=>{if(!asS)return;try{if(asScreen==='board')asPaint();else if(asSc
 window.addEventListener('pagehide',()=>{asFlush();asSave();});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){asFlush();asSave();}});
 if(window.__demo){window.__maydayAssist=()=>({s:asS,screen:asScreen,items:asS?asItems().items.map(x=>({key:x.key,type:x.type,name:x.name,wo:x.wo,st:x.st,done:x.done,total:x.total,steps:x.steps.map(s=>s.id+(s.done?'+':'-'))})):[]});}
+var snData=null,snSel='',snBusy=false,snMissing=false;
+function snSiteList(){const out=[];(clients||[]).forEach(c=>(c[1]||[]).forEach(st=>out.push({client:c[0],site:st})));(snData&&snData.sites||[]).forEach(x=>{if(!out.some(o=>snKey(o.client,o.site)===x.key))out.push({client:x.client,site:x.site});});return out;}
+const snKey=(c,s)=>String(c||'').toLowerCase().replace(/[^a-z0-9]+/g,'')+'|'+String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+function snCur(){const[c,st]=snSel.split('|');const k=snKey(c,st);return(snData&&snData.sites||[]).find(x=>x.key===k||x.key.split('|')[1]===k.split('|')[1])||{client:c,site:st,notes:'',rules:'',stages:[]};}
+function snStagesText(st){return(st||[]).map(x=>(x.n?x.n+'. ':'')+x.name+(x.lines?' | '+x.lines:'')).join('\n');}
+function snStagesParse(t){return String(t||'').split(/\n+/).map(l=>l.trim()).filter(Boolean).map((l,i)=>{const m=l.match(/^(\d{1,3})[.):]?\s*(.*)$/);const rest=m?m[2]:l;const p=rest.split('|');return{n:m?+m[1]:i+1,name:p[0].trim(),lines:(p[1]||'').trim()};});}
+function snHtml(){
+if(snMissing)return`<p class="shint">Site notes need the new server code (V26). Nothing here until that is deployed.</p>`;
+if(!snData)return`<p class="shint"><span class="rspinner" aria-hidden="true"></span> Loading…</p>`;
+const sites=snSiteList();if(!snSel&&sites.length)snSel=sites[0].client+'|'+sites[0].site;const c=snCur();
+const seed=(snData.seedAvailable||[]);
+return`<p class="shint">Tell the AI how a site is laid out, and list rules it must always follow. Only added to AI answers about that site. The ticket or report always wins if they disagree.</p>
+${seed.length?`<button type="button" class="dbbtn" data-sn="seed">＋ Add Josh’s Walkers Leycroft site notes</button>`:''}
+<label>Site</label><select id="snSite">${sites.map(o=>`<option value="${esc(o.client+'|'+o.site)}" ${o.client+'|'+o.site===snSel?'selected':''}>${esc(o.client+' – '+o.site)}</option>`).join('')}</select>
+<label>Site notes – how this site is laid out, line differences, names staff use</label><textarea id="snNotes" style="min-height:170px" maxlength="7000">${esc(c.notes||'')}</textarea>
+<label>Process stages in order (one per line: number. name | which lines)</label><textarea id="snStages" style="min-height:120px">${esc(snStagesText(c.stages))}</textarea>
+<label>AI rules for this site only</label><textarea id="snRules" style="min-height:70px" maxlength="3000">${esc(c.rules||'')}</textarea>
+<button type="button" class="dbbtn primary" data-sn="save">Save site notes</button>
+<label style="margin-top:14px">Standing AI rules – every site</label><textarea id="snAll" style="min-height:70px" maxlength="3000">${esc(snData.allRules||'')}</textarea>
+<button type="button" class="dbbtn primary" data-sn="saveall">Save standing AI rules</button>
+<p class="shint" id="snMsg"></p>`;}
+async function snLoad(){if(!adminTok()||snBusy)return;snBusy=true;try{snData=await gs('aiNotesList',adminTok());snMissing=false;}catch(e){if(/Unknown request|needs updating/i.test(errMsg(e)))snMissing=true;else toast(errMsg(e));}finally{snBusy=false;}const b=$('snBody');if(b)b.innerHTML=snHtml();}
+function snPaint(){const b=$('snBody');if(b)b.innerHTML=snHtml();if(!snData&&!snMissing)snLoad();}
+document.addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('#snSec>h2');if(h)setTimeout(()=>{if(!$('snSec').classList.contains('shut'))snPaint();},0);});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='snSite'){snSel=e.target.value;const b=$('snBody');if(b)b.innerHTML=snHtml();}});
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-sn]');if(!b)return;
+const msg=t=>{const m=$('snMsg');if(m)m.textContent=t;};
+try{
+if(b.dataset.sn==='seed'){if(!await ask('Add Josh’s Walkers Leycroft site notes? Nothing already written for Leycroft is overwritten.','Add','Cancel'))return;const r=await gs('aiNotesSeed',adminTok(),'leycroft');snData=await gs('aiNotesList',adminTok());snSel='Walkers|Leycroft';snPaint();toast(r&&r.added?'Leycroft site notes added':(r&&r.why)||'Nothing changed');return;}
+if(b.dataset.sn==='save'){const[c,st]=snSel.split('|');snData=await gs('aiNotesSave',adminTok(),{client:c,site:st,notes:$('snNotes').value,rules:$('snRules').value,stages:snStagesParse($('snStages').value),by:dbBy?dbBy():''});snPaint();msg('Saved – the AI uses it from the next question.');return;}
+if(b.dataset.sn==='saveall'){snData=await gs('aiNotesSave',adminTok(),{all:true,rules:$('snAll').value,by:dbBy?dbBy():''});snPaint();msg('Saved.');return;}
+}catch(err){msg(errMsg(err).replace(/^Error:\s*/,''));}});
+var JG={list:[],ok:false,loaded:false,loading:null,content:{},files:{},t:0};
+const JG_KEY='jg-guides-v1';
+function jgNorm(s){return String(s||'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim();}
+function jgWords(s){return jgNorm(s).split(' ').filter(Boolean);}
+function jgSiteKey(s){let k=jgNorm(s).replace(/\s+/g,'');const ty={laycroft:'leycroft',leycraft:'leycroft',laycraft:'leycroft'};return ty[k]||k;}
+function jgLineNums(s){const out=[];String(s||'').replace(/\b(?:l|line|lines)\s*\.?\s*0*(\d{1,2})(?:\s*(?:\/|,|&|and|\+)\s*0*(\d{1,2}))?/gi,(m,a,b)=>{out.push(+a);if(b)out.push(+b);return m;});
+String(s||'').replace(/\b0*(\d{1,2})\s*(?:\/|&)\s*0*(\d{1,2})\b/g,(m,a,b)=>{out.push(+a,+b);return m;});return[...new Set(out)];}
+function jgLoadLocal(){try{const o=JSON.parse(localStorage.getItem(sk(JG_KEY))||'null');if(o&&Array.isArray(o.guides)){JG.list=o.guides;JG.ok=true;}}catch(e){}}
+async function jgFetch(force){if(!HAS_GS||!PIN)return;if(JG.loading)return JG.loading;
+JG.loading=(async()=>{try{const r=await gs('guidesList');if(r&&Array.isArray(r.guides)){JG.list=r.guides;JG.ok=true;JG.loaded=true;JG.at=Date.now();mmSrvSet(true);try{localStorage.setItem(sk(JG_KEY),JSON.stringify({guides:r.guides,at:Date.now()}));}catch(e){}
+for(const g of r.guides){if(g.hasSteps)jgContent(g.id).catch(()=>{});}jgRepaint();}}
+catch(e){const m=errMsg(e);if(/Unknown request|Unknown function|needs updating/i.test(m)){JG.ok=false;JG.list=[];try{localStorage.removeItem(sk(JG_KEY));}catch(x){}mmSrvSet(false);}}})();
+try{await JG.loading;}finally{JG.loading=null;}}
+let MM_SRV=(()=>{try{return localStorage.getItem(sk('jg-srv'))==='1';}catch(e){return false;}})();
+function mmSrvSet(v){v=!!v;if(v===MM_SRV)return;MM_SRV=v;try{localStorage.setItem(sk('jg-srv'),v?'1':'0');}catch(e){}
+try{const el=dbRoot();if(el&&(el.dataset.scr==='edit'||el.dataset.scr==='newm'))mmPaintEdit();if(el&&el.dataset.scr==='machine'){mmPaintMachine();mmPaintLog();}if(el&&el.dataset.scr==='home')dbPaintHome();}catch(e){}}
+async function jgContent(id){if(JG.content[id])return JG.content[id];
+try{const c=await dbLoadCache0('jg-content-'+id);if(c)JG.content[id]=c;}catch(e){}
+if(netOnline()&&HAS_GS){try{const r=await gs('guideGet',id);if(r){JG.content[id]=r;dbSaveCache('jg-content-'+id,r);}}catch(e){}}
+return JG.content[id]||null;}
+const JG_PARTS_=[{asset:'fryer',re:/\b(sub ?merg\w*|paddles?|catch box(es)?|oil pumps?|spray ?balls?)\b/}];
+function jgAssetText(text){let t=text;JG_PARTS_.forEach(p=>{if(p.re.test(text))t+=' '+p.asset+' ';});return t;}
+function jgPartText(text){let t=text;const all=(typeof dbData!=='undefined'&&dbData&&dbData.machines)||[];
+all.forEach(m=>{const pid=String(((m.details)||{})['parentId']||'');if(!pid)return;const nm=jgNorm(dbMName(m));if(nm.length<4)return;
+if(text.indexOf(' '+nm+' ')>=0){const par=all.find(x=>String(x.id)===pid);if(par)t+=' '+jgNorm(dbMName(par))+' ';}});
+return t;}
+function jgMatch(job){
+if(!JG.ok||!JG.list.length)return[];
+const text=' '+jgNorm(job.text)+' ',tj=text.split(' ').join('');
+const site=jgSiteKey(job.site),lines=jgLineNums(job.line);
+const res=[];
+JG.list.forEach(g=>{
+const m=g.match||{};const kws=(m.keywords||[]).map(jgNorm).filter(Boolean);
+let kwHit='',kwLen=0;kws.forEach(k=>{if(!k)return;const hit=text.indexOf(' '+k+' ')>=0||(k.split(' ').join('').length>=8&&tj.indexOf(k.split(' ').join(''))>=0);
+if(hit&&k.length>kwLen){kwHit=k;kwLen=k.length;}});
+const src=jgNorm(g.sourceTitle);if(!kwHit&&src&&src.length>=8&&text.indexOf(' '+src+' ')>=0){kwHit=src;kwLen=src.length;}
+if(!kwHit)return;
+if((m.exclude||[]).some(x=>{const e=jgNorm(x);return e&&text.indexOf(' '+e+' ')>=0;}))return;
+let score=10+Math.min(10,kwLen/3),siteOk=true,lineOk=true,siteKnown=false;
+const ap=g.applies||[];
+if(ap.length&&site){siteKnown=true;const hit=ap.filter(a=>jgSiteKey(a.site)===site);
+if(!hit.length)siteOk=false;else{score+=4;const gl=[].concat(...hit.map(a=>jgLineNums((a.lines||[]).join(' '))));
+if(gl.length&&lines.length){if(lines.some(l=>gl.includes(l)))score+=3;else lineOk=false;}}}
+if(!siteOk||!lineOk)return;
+let at=jgAssetText(text);try{at=jgPartText(at);}catch(e){}const assets=(g.assets||[]).map(jgNorm).filter(Boolean);if(assets.some(a=>at.indexOf(' '+a+' ')>=0))score+=2;
+res.push({g,score,siteKnown});});
+res.sort((a,b)=>b.score-a.score);
+return res.slice(0,2).map(x=>x.g);}
+function jgFv(fm,name){try{const el=fm.elements[name];if(!el)return'';if(!el.tagName&&el.length)return String(el[0].value||'');return String(el.value||'');}catch(e){return'';}}
+function jgSiteOf(k){const fm=k==='ppm'?pform:form;const other=k==='ppm'?form:pform;const s=jgFv(fm,'site')||(((form.bundle&&form.bundle.value)||(pform.bundle&&pform.bundle.value)||(typeof asS!=='undefined'&&asS&&asS.bundle))?jgFv(other,'site'):'');return{site:s,client:jgFv(fm,'client')||jgFv(other,'client')};}
+function jgTkText(tk){if(!tk)return'';try{if(typeof tk==='string')tk=JSON.parse(tk);}catch(e){return'';}return[tk.task,tk.planDesc,tk.equipDesc,tk.station].filter(Boolean).join(' ');}
+function jgJobCtx(pre){pre=pre||'';const f=form;const s=jgSiteOf('job');
+const checks=jgFv(f,pre+'checks');let cb='';try{const c=JSON.parse(checks);cb=[c.brief,c.title].filter(Boolean).join(' ');}catch(e){}
+let tx='';if(!pre)tx=jgTkText(jgFv(f,'ticketx'));
+const line=jgFv(f,pre+'line');
+return{key:'job:'+pre,type:'job',client:s.client,site:s.site,line:line,text:[jgFv(f,pre+'requested'),jgFv(f,pre+'machine'),jgFv(f,pre+'asset'),jgFv(f,pre+'area'),tx,cb].join(' ')};}
+function jgPpmCtx(j,i){const s=jgSiteOf('ppm');const c=j.checks||{};
+return{key:'ppm:'+j.k,type:'ppm',client:s.client,site:s.site,line:(String(j.asset||'').match(/\bl(?:ine)?\s*\d{1,2}\b/i)||[''])[0],text:[j.task,j.asset,j.extra,j.note,c.brief,c.title,jgTkText(j.tk)].filter(Boolean).join(' ')};}
+function jgDisGet(){try{return JSON.parse(localStorage.getItem(sk('jg-dismiss'))||'{}')||{};}catch(e){return{};}}
+function jgScope(){let b='';try{b=(asS&&asS.bundle)||(form.bundle&&form.bundle.value)||(pform.bundle&&pform.bundle.value)||'';}catch(e){}
+if(!b){try{b=(viewing&&(viewing.subId||viewing.id))||'';}catch(e){}}return b||'draft';}
+function jgDismissed(jobKey,gid){const d=jgDisGet();return!!(d[jgScope()+'|'+jobKey]||[]).includes(gid);}
+function jgDismiss(jobKey,gid){const d=jgDisGet();const k=jgScope()+'|'+jobKey;d[k]=(d[k]||[]).concat([gid]).filter((x,i,a)=>a.indexOf(x)===i);
+const ks=Object.keys(d);if(ks.length>200)delete d[ks[0]];try{localStorage.setItem(sk('jg-dismiss'),JSON.stringify(d));}catch(e){}}
+function jgFor(ctx){return jgMatch(ctx).filter(g=>!jgDismissed(ctx.key,g.id));}
+function jgCardHtml(ctx,where){const gs_=jgFor(ctx);if(!gs_.length)return'';
+return gs_.map(g=>`<div class="jgcard no-print" data-jg-where="${where}" data-jg-job="${esc(ctx.key)}"><span class="jgic"><svg class="jgbook" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 6.2C10 4.6 7.2 4 3.5 4v14.5c3.7 0 6.5.6 8.5 2.2 2-1.6 4.8-2.2 8.5-2.2V4c-3.7 0-6.5.6-8.5 2.2z" fill="#dbeafe" stroke="#1f5fbf" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6.2v14.5" stroke="#1f5fbf" stroke-width="1.6"/></svg></span><span class="jgtxt"><b>There’s a Mayday guide for this job</b><small>${esc(g.title)}</small></span>
+<button type="button" class="jgopen" data-jg="open" data-id="${esc(g.id)}">Open guide</button><button type="button" class="jgx" data-jg="dismiss" data-id="${esc(g.id)}" data-job="${esc(ctx.key)}" aria-label="Not this job – hide">×</button></div>`).join('');}
+function jgSlot(el,html,cls){if(!el)return;let s=el.querySelector(':scope > .jgsl.'+(cls||'a'));
+if(!html){if(s)s.remove();return;}
+if(!s){s=document.createElement('div');s.className='jgsl '+(cls||'a');el.appendChild(s);}
+if(s.innerHTML!==html)s.innerHTML=html;}
+function jgRepaint(){try{jgPaintForms();}catch(e){}try{jgPaintPpm();}catch(e){}try{jgPaintAssisted();}catch(e){}}
+function jgPaintForms(){
+if(mode!=='new'&&mode!=='edit'&&mode!=='view')return;
+document.querySelectorAll('.chkslot[data-chkfor]').forEach(slot=>{const pre=slot.dataset.chkfor||'';const html=jgCardHtml(jgJobCtx(pre),'form');
+let n=slot.nextElementSibling;if(n&&!(n.classList.contains('jgsl')&&n.classList.contains('f')))n=null;
+if(!html){if(n)n.remove();return;}
+if(!n){n=document.createElement('div');n.className='jgsl f';slot.after(n);}
+if(n.innerHTML!==html)n.innerHTML=html;});
+const ov=$('ovPanel');if(ov&&tabsOn()){const pres=(typeof bfPres==='function')?bfPres():[''];let h='';pres.forEach(pre=>{h+=jgCardHtml(jgJobCtx(pre),'ov');});
+jgSlot(ov,h,'o');}}
+function jgPaintPpm(){const box=$('jobs');if(!box)return;
+[...box.querySelectorAll('.job[data-k]')].forEach(card=>{const j=(pjobs||[]).find(x=>x.k===+card.dataset.k);if(!j)return;jgSlot(card,jgCardHtml(jgPpmCtx(j),'ppm'),'p');});
+const ov=$('pOvPanel');if(ov&&tabsOn()){let h='';(pjobs||[]).filter(jobHas).forEach(j=>{h+=jgCardHtml(jgPpmCtx(j),'ppmov');});jgSlot(ov,h,'o');}}
+function jgAssistedCtx(x,D){const f=D.jf.client||D.jf.site?D.jf:D.pf;const client=String(f.client||'').trim(),site=String(f.site||'').trim();
+if(x.type==='job'){const c=jgJobCtx(x.n>1?'j'+x.n+'_':'');return Object.assign(c,{key:'j'+x.n,client:client||c.client,site:site||c.site});}
+let all=(D&&Array.isArray(D.pl))?D.pl.slice():[];try{const d=partDraft('ppm');if(d&&Array.isArray(d.jobs))d.jobs.forEach(y=>{if(!all.some(z=>String(z.wo||'')===String(y.wo||'')))all.push(y);});}catch(e){}
+const ki=+String(x.key||'').replace(/^\D+/,'');const ix=(x.n!=null&&!isNaN(x.n))?+x.n:ki;
+const j=(x.wo&&all.find(y=>String(y.wo||'').trim()===String(x.wo).trim()))||all[ix]||null;
+const ws=(site&&/\s(L?\d{1,2}(?:\s*[,&+\/]\s*L?\d{1,2})*)\s*$/i.exec(site)||['',''])[1];
+const line=x.line||(String(j&&j.asset||'').match(/\bl(?:ine)?\s*\d{1,2}\b/i)||[ws])[0];
+if(!j)return{key:x.key,text:[x.name,x.want].join(' '),client,site,line};
+const c=j.checks||{};
+return{key:x.key,type:'ppm',client,site:site.replace(/\s+L?\d{1,2}(?:\s*[,&+\/]\s*L?\d{1,2})*\s*$/i,''),line,
+text:[j.task,j.asset,j.extra,j.note,x.name,x.want,c.brief,c.title,jgTkText(j.tk)].filter(Boolean).join(' ')};}
+function jgPaintAssisted(){if(!asS)return;const R=asItems();
+document.querySelectorAll('#asView .ascard[data-k]').forEach(card=>{const x=R.items.find(y=>y.key===card.dataset.k);if(!x)return;const html=jgCardHtml(jgAssistedCtx(x,R.D),'board');const body=card.querySelector('.ascardb');
+let n=card.querySelector(':scope > .jgsl.b');
+if(!html){if(n)n.remove();return;}
+if(!n){n=document.createElement('div');n.className='jgsl b';if(body)body.after(n);else card.appendChild(n);}
+if(n.innerHTML!==html)n.innerHTML=html;});
+const st=$('asSteps');if(st&&!st.hidden){const x=asCurItem();jgSlot(st,x?jgCardHtml(jgAssistedCtx(x,R.D),'steps'):'','s');}}
+function jgViewEl(){let v=$('jgView');if(!v){v=document.createElement('div');v.id='jgView';v.className='jgview no-print';v.hidden=true;document.body.appendChild(v);}return v;}
+var jgCur=null;
+function jgTicks(id){try{return JSON.parse(localStorage.getItem(sk('jg-ticks-'+id))||'{}')||{};}catch(e){return{};}}
+function jgTickSet(id,n,on){const t=jgTicks(id);if(on)t[n]=1;else delete t[n];try{localStorage.setItem(sk('jg-ticks-'+id),JSON.stringify(t));}catch(e){}}
+function jgPhotoRef(c,name){if(!name)return'';const ph=(c&&c.photos)||{};return ph[name]||'';}
+async function jgFileUrl(ref){if(!ref)return'';if(JG.files[ref])return JG.files[ref];
+try{const c=await dbLoadCache0('jg-file-'+ref);if(c){JG.files[ref]=c;return c;}}catch(e){}
+if(!netOnline()||!HAS_GS)return'';
+try{const r=await gs('guideFile',ref);if(r&&r.b64){const u='data:'+(r.mime||'image/jpeg')+';base64,'+r.b64;JG.files[ref]=u;if(u.length<1500000)dbSaveCache('jg-file-'+ref,u);return u;}}catch(e){}
+return'';}
+async function jgOpen(id){const g=JG.list.find(x=>x.id===id)||{id,title:'Job guide'};jgCur=id;const v=jgViewEl();v.hidden=false;document.body.classList.add('jgopen');
+v.innerHTML=`<div class="jgvhd"><button type="button" class="jgvback" data-jg="close">‹ Back</button><b>Job guide</b><span></span></div><div class="jgvbody"><p class="jgload">Loading the guide…</p></div>`;
+const r=await jgContent(id);if(jgCur!==id)return;jgPaintView(g,r);}
+function jgClose(){jgCur=null;const v=$('jgView');if(v){v.hidden=true;v.innerHTML='';}document.body.classList.remove('jgopen');}
+function jgPaintView(g,r){const v=jgViewEl();const c=(r&&r.content)||null;const t=jgTicks(g.id);
+const pdf=g.pdfFileId?`<button type="button" class="jgvpdf" data-jg="pdf" data-id="${esc(g.id)}">📄 Open PDF</button>`:`<span class="jgnopdf">PDF not added yet</span>`;
+let body='';
+if(c&&Array.isArray(c.steps)&&c.steps.length){const info=c.info||{};const done=c.steps.filter(s=>t[s.n]).length;
+body=`<div class="jgvhero">${c.coverPhoto&&jgPhotoRef(c,c.coverPhoto)?`<img class="jgcover" data-jgimg="${esc(jgPhotoRef(c,c.coverPhoto))}" alt="">`:''}<div class="jgvtag">MAYDAY MAINTENANCE · JOB GUIDE</div><h1>${esc(c.title||g.title)}</h1>
+<div class="jgvinfo">${[['Asset',info.asset],['Site',info.site],['Time',info.time],['People',info.people]].filter(x=>x[1]).map(x=>`<span><small>${esc(x[0])}</small>${esc(x[1])}</span>`).join('')}</div>${pdf}</div>
+${c.where?`<section class="jgvsec"><h3>📍 Where it is</h3><p>${esc(c.where)}</p>${(c.flow||[]).length?`<div class="jgflow">${c.flow.map(esc).join('<i>›</i>')}</div>`:''}</section>`:''}
+${(c.ppe||[]).length||(c.tools||[]).length?`<section class="jgvsec jgvtwo">${(c.ppe||[]).length?`<div><h3>🦺 PPE</h3><ul>${c.ppe.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}${(c.tools||[]).length?`<div><h3>🔧 Tools</h3><ul>${c.tools.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}</section>`:''}
+${(c.safety||[]).length?`<section class="jgvsec jgvsafe"><h3>⚠️ Safety – before you start</h3><ul>${c.safety.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${(c.hazards||[]).length?`<div class="jghz">${c.hazards.map(x=>`<em>${esc(x)}</em>`).join('')}</div>`:''}</section>`:''}
+${c.confined&&(c.confined.text||(c.confined.requires||[]).length)?`<section class="jgvsec jgvconf"><h3>⛔ ${esc(c.confined.heading||'Confined space')}</h3>${c.confined.text?`<p>${esc(c.confined.text)}</p>`:''}${(c.confined.requires||[]).length?`<ul>${c.confined.requires.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</section>`:''}
+${(c.lookFor||[]).length||(c.standards||[]).length?`<section class="jgvsec jgvtwo">${(c.lookFor||[]).length?`<div><h3>🔎 Things to look for</h3><ul>${c.lookFor.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}${(c.standards||[]).length?`<div><h3>✨ Cleaning standards</h3><ul>${c.standards.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}</section>`:''}
+<section class="jgvsec"><div class="jgvsh"><h3>🪜 Steps</h3><span class="jgvprog">${done}/${c.steps.length} ticked</span></div><p class="jgfine">Ticks are just for you on this phone – they never stop you saving the report.</p>
+<ol class="jgvsteps">${c.steps.map(s=>{const ref=jgPhotoRef(c,s.photo);return`<li class="${t[s.n]?'on':''}"><div class="jgvstep"><button type="button" class="jgvtick" data-jg="tick" data-n="${s.n}" aria-label="Tick step ${s.n}">${t[s.n]?'✓':esc(s.n)}</button>
+<div class="jgvst"><b>${esc(s.title)}</b>${s.time?`<small class="jgtime">⏱ ${esc(s.time)}</small>`:''}${s.addedByMayday?'<small class="jgadded">Added by Mayday</small>':''}${s.confinedSpace?'<small class="jgconf">⛔ Confined space</small>':''}
+${(s.text||[]).length?`<ul>${s.text.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${ref?`<img class="jgvimg" data-jgimg="${esc(ref)}" alt="">`:''}${s.caption?`<small class="jgcap">${esc(s.caption)}</small>`:''}</div></div></li>`;}).join('')}</ol></section>${(c.closeOut||[]).length?`<section class="jgvsec"><h3>✅ When you’ve finished</h3><ul>${c.closeOut.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></section>`:''}`;
+}else{body=`<div class="jgvhero"><div class="jgvtag">MAYDAY MAINTENANCE · JOB GUIDE</div><h1>${esc(g.title)}</h1>${g.sourceTitle?`<p class="jgfine">Walkers task: ${esc(g.sourceTitle)}</p>`:''}${pdf}</div>
+<section class="jgvsec"><p>${g.pdfFileId?'Open the PDF to follow the guide.':'This guide has no steps or PDF in the app yet. The admin can add them in Admin → Job guides.'}</p></section>`;}
+v.querySelector('.jgvbody').innerHTML=body;
+v.querySelectorAll('[data-jgimg]').forEach(async img=>{const u=await jgFileUrl(img.dataset.jgimg);if(u)img.src=u;else img.remove();});}
+async function jgOpenPdf(id){const g=JG.list.find(x=>x.id===id);if(!g||!g.pdfFileId)return;
+let u=JG.files['pdf-'+g.pdfFileId];if(!u){try{u=await dbLoadCache0('jg-file-'+g.pdfFileId);}catch(e){}}
+if(!u){if(!netOnline()){toast('The PDF needs signal the first time – the steps above work with no signal');return;}
+toast('Getting the PDF…');try{const r=await gs('guideFile',g.pdfFileId);if(r&&r.tooBig){toast('That PDF is too big to open on the phone');return;}if(r&&r.b64){u='data:application/pdf;base64,'+r.b64;JG.files['pdf-'+g.pdfFileId]=u;if(u.length<6000000)dbSaveCache('jg-file-'+g.pdfFileId,u);}}catch(e){toast('Couldn’t get the PDF – '+errMsg(e));return;}}
+if(!u)return;try{saveFile({name:g.pdfName||g.title+'.pdf',b64:u.split(',')[1]});}catch(e){}}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-jg]');if(!b)return;e.preventDefault();e.stopPropagation();const a=b.dataset.jg;
+if(a==='open')jgOpen(b.dataset.id);
+else if(a==='dismiss'){jgDismiss(b.dataset.job,b.dataset.id);jgRepaint();toast('Guide hidden for this job');}
+else if(a==='close')jgClose();
+else if(a==='pdf')jgOpenPdf(b.dataset.id);
+else if(a==='tick'){const t=jgTicks(jgCur);jgTickSet(jgCur,b.dataset.n,!t[b.dataset.n]);const g=JG.list.find(x=>x.id===jgCur)||{id:jgCur,title:'Job guide'};jgPaintView(g,JG.content[jgCur]);}
+},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&jgCur)jgClose();});
+['input','change'].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(!t||!t.name)return;if(/^(client|site|line|requested|machine|asset|area|j\d_(line|requested|machine|asset|area)|checks|j\d_checks)$/.test(t.name)||/jtask|jasset/.test(t.className||'')){clearTimeout(JG.t);JG.t=setTimeout(jgRepaint,350);}},true));
+jgLoadLocal();
+setTimeout(()=>{jgFetch();jgRepaint();},1500);
+window.__jgTest={cached:async id=>{const c=await dbLoadCache0('jg-content-'+id);const g=c&&(c.content||c);return g&&Array.isArray(g.steps)?g.steps.length:0;},match:j=>{return jgMatch(j).map(g=>g.id);},repaint:()=>jgRepaint(),state:()=>({ok:JG.ok,n:JG.list.length}),fetch:()=>jgFetch(true)};
+var jgAdm=null,jgAdmMissing=false,jgAdmBusy=false,jgAdmEdit=null;
+function jgAdmAppliesText(ap){return(ap||[]).map(a=>[a.client,a.site].filter(Boolean).join(' ')+(a.lines&&a.lines.length?' | '+a.lines.join(', '):'')).join('\n');}
+function jgAdmAppliesParse(t){return String(t||'').split(/\n+/).map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split('|');const cs=p[0].trim();const m=cs.match(/^(.*?)\s+(\S+)$/);
+return{client:m?m[1].trim():'',site:m?m[2].trim():cs,lines:(p[1]||'').split(/[,;]+/).map(x=>x.trim()).filter(Boolean)};});}
+function jgAdmHtml(){const b=$('jgBody');if(!b)return;
+if(jgAdmMissing){b.innerHTML='<p class="shint">Job guides need the new server code (V27). Nothing here until that is deployed.</p>';return;}
+if(!jgAdm){b.innerHTML='<p class="shint">Loading…</p>';return;}
+const list=jgAdm.guides||[];
+let h=`<p class="shint">Mayday job guides (PDFs) for jobs that come round again. When a job’s ticket, work requested, asset or task matches a guide’s keywords (and site / line), the phone shows “There’s a Mayday guide for this job”.</p>`;
+if((jgAdm.seedAvailable||[]).length)h+=`<button type="button" class="dbbtn" data-jga="seed">＋ Add Josh’s job guides (${jgAdm.seedAvailable.map(esc).join(' · ')})</button>`;
+h+=list.map(g=>`<div class="jgarow${g.status==='hidden'?' hid':''}"><div><b>${esc(g.title)}</b><small>${esc([(g.match.keywords||[]).length+' keyword'+((g.match.keywords||[]).length===1?'':'s'),g.pdfFileId?'PDF ✓':'no PDF yet',g.hasSteps?'steps ✓':'no steps',g.status==='hidden'?'removed':''].filter(Boolean).join(' · '))}</small></div>
+<button type="button" class="dbbtn ghost small" data-jga="edit" data-id="${esc(g.id)}">Edit</button></div>`).join('')||'<p class="shint">No job guides yet.</p>';
+h+=`<button type="button" class="dbbtn ghost" data-jga="new">＋ New guide</button><p class="shint" id="jgAdmMsg"></p>`;
+if(jgAdmEdit){const g=jgAdmEdit;
+h+=`<div class="jgaedit"><h3>${g.id?'Edit guide':'New guide'}</h3>
+<label>Title</label><input type="text" id="jgaTitle" value="${esc(g.title||'')}">
+<label>Original task title (Walkers)</label><input type="text" id="jgaSrc" value="${esc(g.sourceTitle||'')}">
+<label>Match keywords – one per line (e.g. SPRAY BALL). Any one of them in the ticket / work requested / task / asset = this guide</label><textarea id="jgaKw" rows="3">${esc(((g.match||{}).keywords||[]).join('\n'))}</textarea>
+<label>Don’t show if the job says – one per line (optional)</label><textarea id="jgaEx" rows="2">${esc(((g.match||{}).exclude||[]).join('\n'))}</textarea>
+<label>Sites and lines – one per line: “Walkers Leycroft | Line 1, Line 2” (no lines = all lines)</label><textarea id="jgaAp" rows="3">${esc(jgAdmAppliesText(g.applies))}</textarea>
+<label>Assets – one per line (optional)</label><textarea id="jgaAs" rows="2">${esc((g.assets||[]).join('\n'))}</textarea>
+<label>Structured steps (guide.json) – optional</label><textarea id="jgaJson" rows="6" spellcheck="false">${esc(g.guide?JSON.stringify(g.guide,null,1):'')}</textarea>
+<div class="jgapdf"><b>PDF:</b> ${g.pdfFileId?esc(g.pdfName||'attached'):'none yet'} ${g.id?`<label class="dbbtn ghost small dbfilebtn">📄 ${g.pdfFileId?'Replace':'Upload'} PDF<input type="file" id="jgaPdf" accept="application/pdf,.pdf" hidden></label>`:'<small>Save the guide first, then upload the PDF.</small>'}</div>
+<div class="jgabtns"><button type="button" class="dbbtn" data-jga="save">Save guide</button><button type="button" class="dbbtn ghost" data-jga="cancel">Cancel</button>${g.id&&g.status!=='hidden'?`<button type="button" class="dbbtn ghost rm" data-jga="remove" data-id="${esc(g.id)}">Remove guide</button>`:''}</div></div>`;}
+b.innerHTML=h;}
+async function jgAdmLoad(){if(!adminTok()||jgAdmBusy)return;jgAdmBusy=true;try{jgAdm=await gs('guidesAdminList',adminTok());jgAdmMissing=false;}catch(e){if(/Unknown request|Unknown function|needs updating/i.test(errMsg(e)))jgAdmMissing=true;else toast(errMsg(e));}finally{jgAdmBusy=false;}jgAdmHtml();}
+document.addEventListener('click',async e=>{const h=e.target.closest&&e.target.closest('#jgSec>h2');if(h){setTimeout(()=>{if(!$('jgSec').classList.contains('shut')){jgAdmHtml();jgAdmLoad();}},0);return;}
+const b=e.target.closest&&e.target.closest('[data-jga]');if(!b)return;const a=b.dataset.jga;
+const msg=t=>{const m=$('jgAdmMsg');if(m)m.textContent=t;};
+try{
+if(a==='seed'){if(!await ask('Add Josh’s job guides (De-oiler sensor pipes, Fryer CIP spray ball)? Guides already there are not changed.','Add','Cancel'))return;jgAdm=await gs('guidesSeed',adminTok());jgAdmHtml();toast('Job guides added');jgFetch(true);}
+else if(a==='new'){jgAdmEdit={id:'',title:'',match:{keywords:[],exclude:[]},applies:[],assets:[]};jgAdmHtml();}
+else if(a==='edit'){const g=(jgAdm.guides||[]).find(x=>x.id===b.dataset.id);jgAdmEdit=JSON.parse(JSON.stringify(g||{}));jgAdmHtml();}
+else if(a==='cancel'){jgAdmEdit=null;jgAdmHtml();}
+else if(a==='save'){const g=jgAdmEdit||{};let guide=$('jgaJson').value.trim();if(guide){try{guide=JSON.parse(guide);}catch(x){msg('The structured steps are not valid JSON – check the brackets and commas.');return;}}
+const o={id:g.id||'',title:$('jgaTitle').value,sourceTitle:$('jgaSrc').value,match:{keywords:$('jgaKw').value.split(/\n+/).map(x=>x.trim()).filter(Boolean),exclude:$('jgaEx').value.split(/\n+/).map(x=>x.trim()).filter(Boolean)},
+applies:jgAdmAppliesParse($('jgaAp').value),assets:$('jgaAs').value.split(/\n+/).map(x=>x.trim()).filter(Boolean),guide:guide||null,pdfFileId:g.pdfFileId||'',pdfName:g.pdfName||'',status:g.status||''};
+jgAdm=await gs('guidesSave',adminTok(),o,'admin');jgAdmEdit=null;jgAdmHtml();toast('Guide saved');jgFetch(true);}
+else if(a==='remove'){if(!await ask('Remove this guide? It stops popping up. Nothing is deleted from Drive.','Remove','Cancel'))return;jgAdm=await gs('guidesRemove',adminTok(),b.dataset.id);jgAdmEdit=null;jgAdmHtml();jgFetch(true);}
+}catch(x){toast(errMsg(x));}});
+document.addEventListener('change',async e=>{if(!e.target||e.target.id!=='jgaPdf')return;const f=e.target.files[0];e.target.value='';if(!f||!jgAdmEdit||!jgAdmEdit.id)return;
+try{const raw=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(f);});
+const data='data:application/pdf;base64,'+String(raw).split(',')[1];
+toast('Uploading the PDF…');const keep=jgAdmEdit.id;jgAdm=await gs('guidesSetPdf',adminTok(),keep,{dataUrl:data,name:f.name});
+const g=(jgAdm.guides||[]).find(x=>x.id===keep);jgAdmEdit=JSON.parse(JSON.stringify(g||jgAdmEdit));jgAdmHtml();toast('PDF added to the guide');jgFetch(true);}catch(x){toast('PDF not added – '+errMsg(x));}});
+const MM_KEY='parentId';
+function mmAll(){const a=((dbData&&dbData.machines)||[]).slice();if(dbM&&dbM.machine&&!a.some(x=>x.id===dbM.machine.id))a.push(dbM.machine);return a;}
+function mmParentId(m){return String(((m&&m.details)||{})[MM_KEY]||'').trim();}
+function mmFind(id){return id?mmAll().find(x=>String(x.id)===String(id))||null:null;}
+function mmParentOf(m){const p=mmFind(mmParentId(m));return p&&String(p.id)!==String(m.id)?p:null;}
+function mmPartsOf(m){if(!m)return[];return((dbData&&dbData.machines)||[]).filter(x=>mmParentId(x)===String(m.id)&&String(x.id)!==String(m.id))
+.sort((a,b)=>dbMName(a).localeCompare(dbMName(b),undefined,{numeric:true}));}
+function mmLabel(m){return m?dbMName(m)+(m.line?' – '+m.line:''):'';}
+const mmOpen=(()=>{try{return JSON.parse(localStorage.getItem(sk('mm-open'))||'{}')||{};}catch(e){return{};}})();
+function mmOpenSave(){try{localStorage.setItem(sk('mm-open'),JSON.stringify(mmOpen));}catch(e){}}
+let mmInclParts=false;try{mmInclParts=localStorage.getItem(sk('mm-incl'))==='1';}catch(e){}
+function mmPaintMachine(){
+const el=dbRoot();if(!el||el.dataset.scr!=='machine'||!dbM||!dbM.machine)return;
+if(!MM_SRV){el.querySelectorAll(':scope > .mmup, :scope > .mmparts').forEach(x=>x.remove());return;}
+const m=dbM.machine;const par=mmParentOf(m);const parts=mmPartsOf(m);
+let up=el.querySelector(':scope > .mmup');
+if(par){const h=`<button type="button" class="mmupbtn" data-mm="open" data-id="${esc(par.id)}">⬆ Part of: <b>${esc(mmLabel(par))}</b> ›</button>`;
+if(!up){up=document.createElement('div');up.className='mmup';const hero=el.querySelector('.aohero');if(hero)hero.after(up);else el.prepend(up);}
+if(up.innerHTML!==h)up.innerHTML=h;}else if(up)up.remove();
+let box=el.querySelector(':scope > .mmparts');
+const isPart=!!par;
+if(isPart&&!parts.length){if(box)box.remove();return;}
+const h=`<div class="dbline mmhead"><h3>Parts of this machine <span>${parts.length}</span></h3></div>
+<div class="dbcard mmlist">${parts.length?parts.map(p=>`<button type="button" class="mmrow" data-mm="open" data-id="${esc(p.id)}"><span><b>${esc(dbMName(p))}</b>${p.line&&p.line!==m.line?`<small>${esc(p.line)}</small>`:''}</span><span class="dbgo">›</span></button>`).join(''):'<p class="dbempty">No parts linked yet. Add the bits of this machine (e.g. paddles, submerger belt, sensors) as parts.</p>'}
+<button type="button" class="dbbtn ghost small" data-mm="addpart" data-id="${esc(m.id)}">＋ Add part</button></div>`;
+if(!box){box=document.createElement('div');box.className='mmparts';const a=el.querySelector('.aoacts');if(a)a.after(box);else el.appendChild(box);}
+if(box.innerHTML!==h)box.innerHTML=h;}
+async function mmPaintLog(){
+const el=dbRoot();if(!el||el.dataset.scr!=='machine'||!dbM||!dbM.machine||dbTab!=='log')return;
+const parts=MM_SRV?mmPartsOf(dbM.machine):[];let t=el.querySelector(':scope > .mmincl');
+if(!parts.length){if(t)t.remove();const old=el.querySelector(':scope > .mmpartlog');if(old)old.remove();return;}
+const h=`<label class="mmincllbl"><input type="checkbox" data-mm="incl" ${mmInclParts?'checked':''}> Include parts’ entries (${parts.length} part${parts.length===1?'':'s'})</label>`;
+if(!t){t=document.createElement('div');t.className='mmincl';const tabs=el.querySelector('.dbtabsrow');if(tabs)tabs.after(t);else el.appendChild(t);}
+if(t.innerHTML!==h)t.innerHTML=h;
+let pl=el.querySelector(':scope > .mmpartlog');
+if(!mmInclParts){if(pl)pl.remove();return;}
+const rows=[];
+for(const p of parts){let d=null;try{d=await dbLoadCache('db-m-'+p.id);}catch(e){}
+if(!d&&HAS_GS&&PIN&&netOnline()){try{d=await gsDb('kbMachine',p.id);dbSaveCache('db-m-'+p.id,d);}catch(e){}}
+((d&&d.log)||[]).forEach(e=>rows.push(Object.assign({},e,{_part:dbMName(p),_partId:p.id})));}
+rows.sort((a,b)=>((b.date||'')+(b.at||'')).localeCompare((a.date||'')+(a.at||'')));
+const html=`<div class="dbline mmhead"><h3>From the parts</h3></div><div class="dbcard">${rows.length?rows.slice(0,30).map(e=>`<div class="mmpartof">↳ ${esc(e._part)}</div>${dbEntry(e)}`).join(''):'<p class="dbempty">Nothing recorded on the parts yet'+(netOnline()?'':', or not kept on this phone')+'.</p>'}</div>`;
+if(!pl){pl=document.createElement('div');pl.className='mmpartlog';t.after(pl);}
+if(pl.innerHTML!==html)pl.innerHTML=html;}
+function mmPaintEdit(){
+const el=dbRoot();if(!el||!dbForm)return;const scr=el.dataset.scr;if(scr!=='edit'&&scr!=='newm')return;
+if(!MM_SRV){const w=el.querySelector(':scope > .mmpar');if(w)w.remove();el.querySelectorAll('input[data-d="'+MM_KEY+'"]').forEach(i=>{const l=i.closest('label');if(l)l.hidden=true;});return;}
+el.querySelectorAll('input[data-d="'+MM_KEY+'"]').forEach(i=>{const l=i.closest('label');if(l)l.hidden=true;});
+const top=dbStack[dbStack.length-1];
+let m,site,line,cur;
+if(scr==='edit'){m=dbMach(top[1])||{};site=m.site;line=dbForm.ident&&dbForm.ident.line||m.line;if(dbForm.parent===undefined)dbForm.parent=mmParentId(m);cur=dbForm.parent;}
+else{site=dbForm.site;line=dbForm.line;if(dbForm.parent===undefined)dbForm.parent=dbForm.parentPreset||'';cur=dbForm.parent;m={id:''};}
+if(scr==='edit'&&mmPartsOf(m).length){
+let w=el.querySelector(':scope > .mmpar');if(w)w.remove();return;}
+const cands=((dbData&&dbData.machines)||[]).filter(x=>String(x.id)!==String(m.id)&&(!site||x.site===site)&&!mmParentId(x))
+.sort((a,b)=>((String(a.line||'')===String(line||''))?0:1)-((String(b.line||'')===String(line||''))?0:1)||dbMName(a).localeCompare(dbMName(b),undefined,{numeric:true}));
+const curP=mmFind(cur);
+const h=`<div class="dblbl">Part of (main machine) – optional</div>
+<select class="mmsel" data-mm="pick"><option value="">Not a part – this is its own machine</option>${cands.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(cur)?'selected':''}>${esc(mmLabel(x))}${x.site&&x.site!==site?' ('+esc(x.site)+')':''}</option>`).join('')}${cur&&!cands.some(x=>String(x.id)===String(cur))?`<option value="${esc(cur)}" selected>${esc(curP?mmLabel(curP):'Current main machine')}</option>`:''}</select>
+<p class="dbhint">E.g. the submerger belt, paddles, catch boxes and oil pumps are parts of the Fryer. Same site only; machines on the same line are listed first.</p>`;
+let box=el.querySelector(':scope > .mmpar');
+if(!box){box=document.createElement('div');box.className='dbcard mmpar';const cards=el.querySelectorAll(':scope > .dbcard');const last=cards[cards.length-1];if(last)last.before(box);else el.appendChild(box);}
+if(box.dataset.sig!==h){box.innerHTML=h;box.dataset.sig=h;}}
+function mmListHtml(list){if(!MM_SRV)return list.map(m=>dbMachCard(m)).join('');
+const ids=new Set(list.map(m=>String(m.id)));const partsOf={};const placed=new Set();
+list.forEach(m=>{const p=mmParentId(m);if(p&&ids.has(p)&&p!==String(m.id)){(partsOf[p]=partsOf[p]||[]).push(m);}});
+let out='';
+list.forEach(m=>{const id=String(m.id);if(placed.has(id))return;
+const p=mmParentId(m);if(p&&ids.has(p)&&p!==id)return;
+placed.add(id);out+=dbMachCard(m);
+const kids=partsOf[id]||[];
+if(kids.length){const open=!!mmOpen[id];
+out+=`<div class="mmkids"><button type="button" class="mmktoggle" data-mm="ktoggle" data-id="${esc(id)}">${open?'▾':'▸'} ${kids.length} part${kids.length===1?'':'s'}</button>${open?`<div class="mmklist">${kids.map(k=>{placed.add(String(k.id));return dbMachCard(k);}).join('')}</div>`:''}</div>`;}});
+return out;}
+let mmSug=null,mmSugBusy=false;
+async function mmSugLoad(){if(mmSugBusy)return;mmSugBusy=true;try{mmSug=await gs('kbGroupSuggest',dbF.site||'Leycroft',adminTok());}catch(e){mmSug={err:errMsg(e)};}finally{mmSugBusy=false;mmSugPaint();}}
+function mmSugPaint(){
+const el=dbRoot();const host=el&&el.querySelector('details.dbmore');if(!host||!adminTok())return;
+let box=host.querySelector('.mmsug');
+if(!box){box=document.createElement('div');box.className='mmsug';host.appendChild(box);}
+let h=`<button type="button" class="dbbtn ghost" data-mm="sug">🧩 Suggest grouping under Fryer / De-oiler (preview)</button><p class="dbmuted">Looks at asset names on each line and suggests which ones are parts of the Fryer or De-oiler. Nothing changes until you tick and apply.</p>`;
+if(mmSug){if(mmSug.err)h+=`<p class="dbnote">${/Unknown/i.test(mmSug.err)?'This needs the new server code (V27).':esc(mmSug.err)}</p>`;
+else{const gs_=(mmSug.groups||[]);
+h+=gs_.map((g,i)=>`<div class="mmsugg"><b>${esc(mmSug.site)} · ${esc(g.line)} · ${esc(g.mainName)}</b>${g.note?`<small class="mmwarn">${esc(g.note)}</small>`:''}
+${g.main?`<label class="mmck"><input type="checkbox" data-mm="gall" data-i="${i}" checked> Parts to put under <b>${esc(g.main.name)}</b>:</label>`:''}
+${g.parts.map((p,j)=>`<label class="mmck sub"><input type="checkbox" data-mm="gp" data-i="${i}" data-j="${j}" ${g.main?'checked':''} ${g.main?'':'disabled'}> ${esc(p.name)}</label>`).join('')||'<small>No parts found by name.</small>'}</div>`).join('')||'<p class="dbmuted">Nothing to suggest.</p>';
+if(gs_.some(g=>g.main&&g.parts.length))h+=`<button type="button" class="dbbtn" data-mm="sapply">Apply ticked groupings</button>`;}}
+if(box.innerHTML!==h)box.innerHTML=h;}
+document.addEventListener('change',e=>{const s=e.target&&e.target.closest&&e.target.closest('[data-mm]');if(!s)return;const a=s.dataset.mm;
+if(a==='pick'&&dbForm){dbForm.parent=s.value;}
+else if(a==='incl'){mmInclParts=s.checked;try{localStorage.setItem(sk('mm-incl'),mmInclParts?'1':'0');}catch(x){}mmPaintLog();}});
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-mm]');if(!b)return;const a=b.dataset.mm;
+if(b.tagName==='INPUT'||b.tagName==='SELECT')return;
+e.preventDefault();
+if(a==='open'){dbOpenMachine(b.dataset.id);}
+else if(a==='ktoggle'){const id=b.dataset.id;mmOpen[id]=!mmOpen[id];mmOpenSave();dbPaintHome();}
+else if(a==='addpart'){const p=mmFind(b.dataset.id);dbForm={site:p?p.site:dbF.site,line:p?p.line:dbF.line,area:'',name:'',tags:'',equipNo:'',by:dbBy(),parentPreset:b.dataset.id};dbGo(['newm']);}
+else if(a==='sug'){mmSug={loading:true};mmSugLoad();}
+else if(a==='sapply'){const groups=[];(mmSug.groups||[]).forEach((g,i)=>{if(!g.main)return;const parts=g.parts.filter((p,j)=>{const c=dbRoot().querySelector(`[data-mm="gp"][data-i="${i}"][data-j="${j}"]`);return c&&c.checked;}).map(p=>p.id);if(parts.length)groups.push({mainId:g.main.id,parts});});
+if(!groups.length){toast('Nothing ticked');return;}
+if(!await ask('Link '+groups.reduce((n,g)=>n+g.parts.length,0)+' asset(s) as parts? You can unlink them later in Edit details.','Link','Cancel'))return;
+try{const r=await gs('kbGroupApply',groups,dbBy()||'admin',adminTok());toast(r.linked+' linked'+(r.errors&&r.errors.length?' · '+r.errors[0]:''));mmSug=null;dbLoadHome&&dbLoadHome(true);}catch(x){toast(errMsg(x));}}
+});
 applyAppConfig();
 const flush=()=>{if(mode==='edit'){if(editT||editDirty)editSave(true);return;}if(mode!=='new')return;if(kind==='ppm'){if(psaveT)psave(true);}else if(saveT)save(true);};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush();});
