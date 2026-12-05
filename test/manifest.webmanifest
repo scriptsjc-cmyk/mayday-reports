@@ -1,6 +1,6 @@
 {
- "name": "Mayday Job Reports",
- "short_name": "Mayday Reports",
+ "name": "Mayday Reports TEST",
+ "short_name": "Mayday TEST",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
