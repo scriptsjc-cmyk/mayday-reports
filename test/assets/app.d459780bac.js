@@ -618,13 +618,64 @@ function grow(){document.querySelectorAll('form textarea').forEach(t=>{t.style.h
 form.addEventListener('input',e=>{if(e.target.tagName==='TEXTAREA'){e.target.style.height='auto';e.target.style.height=(e.target.scrollHeight+2)+'px';}});
 let saveT;
 const newSubId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
-function save(now){if(mode!=='new'||kind!=='job')return;clearTimeout(saveT);saveT=null;const doSave=()=>{saveT=null;const data={fields:collect(),photos:state.photos,photoOrig:state.photoOrig||[],parts:partsBody.children.length,subId:state.subId};
+function jsonHasUser_(v){if(v==null||v===false||v==='')return false;if(typeof v==='object'){if(Array.isArray(v))return v.some(jsonHasUser_);return Object.keys(v).some(k=>jsonHasUser_(v[k]));}const s=String(v).trim();if(!s||s==='{}'||s==='[]'||s==='null')return false;if(s.charAt(0)==='{'||s.charAt(0)==='['){try{return jsonHasUser_(JSON.parse(s));}catch(e){return true;}}return true;}
+function customHasUser_(c){if(!c||typeof c!=='object')return false;return Object.keys(c).some(id=>{const x=c[id];const val=x&&typeof x==='object'&&'value'in x?x.value:x;if(val==null||val===''||val===false)return false;if(x&&x.type==='yesno'&&/^no$/i.test(String(val)))return false;return jsonHasUser_(val);});}
+function lastCompletedBy_(){const names=[];try{['job','ppm'].forEach(k=>{const L=typeof lastOf==='function'?lastOf(k):null;if(L&&L.completedBy)names.push(String(L.completedBy));});}catch(e){}return names;}
+function onlyDefaultType_(f,pre){pre=pre||'';const types=['type_breakdown','type_pm','type_project','type_fab','type_other'];const on=types.filter(t=>!!f[pre+t]);return!on.length||(on.length===1&&on[0]==='type_pm');}
+function fieldHasUser_(k,v,f){
+if(v==null||v===false||v==='')return false;
+if(k==='custom')return customHasUser_(v);
+if(k==='safeToStart')return typeof safeStartHas==='function'?safeStartHas(v):jsonHasUser_(v);
+if(/^(ticketx|dbx|checks|permitExtra|permitUrl|safeHazards|safeControls)$/.test(k)||/^j[2-4]_checks$/.test(k))return jsonHasUser_(v);
+if(/^(pDesc|pNo|pQty)\d+$/.test(k)||/^j[2-4]_p[dnq]\d+$/.test(k))return String(v).trim()!=='';
+if(k==='completedBy'){const n=String(v).trim();return!!n&&lastCompletedBy_().indexOf(n)<0;}
+if(k==='reportNo'){const n=String(v).trim();return!!n&&n.toLowerCase()!=='auto';}
+if(/^(j[2-4]_)?date$/.test(k))return false;
+if(/^(j[2-4]_)?sameTeam$/.test(k))return v===false||v==='false';
+if(/^(j[2-4]_)?type_/.test(k)){if(onlyDefaultType_(f,String(k).replace(/type_.*$/,'')))return false;return!!v;}
+if(/^(bundle|subId|parts|kind)$/.test(k))return false;
+if(/^(gps|lat|lng|lon|latitude|longitude|geo|geolat|geolng|geolon|accuracy|coords)$/i.test(k))return false;
+if(/^pj\d+$/.test(k))return false;
+if(typeof v==='boolean')return v===true;
+if(typeof v==='object')return jsonHasUser_(v);
+return String(v).trim()!=='';}
+function hasUserData(d){
+if(!d||typeof d!=='object')return false;
+const fromDraft='fields'in d||'photos'in d||'photoOrig'in d||'jobs'in d||'videos'in d||'subId'in d;
+const f=(fromDraft?(d.fields||{}):d)||{};
+if((d.photos||[]).some(Boolean))return true;
+if((d.photoOrig||[]).some(Boolean))return true;
+if((d.videos||[]).some(v=>v&&(v.file||v.id||v.url||v.name)))return true;
+if((d.jobs||[]).some(j=>j&&(j.wo||j.asset||j.motor||(j.issues||[]).some(x=>x&&(String(x.text||'').trim()||(x.photos||[])[0]||(x.photos||[])[1]))||(j.parts||[]).some(p=>p&&(String(p.name||'').trim()||String(p.partNo||p.no||'').trim()||String(p.qty||'').trim()))||j.ticketPhoto||j.tk||jsonHasUser_(j.checks))))return true;
+if(d.sigs&&Object.keys(d.sigs).some(k=>d.sigs[k]))return true;
+return Object.keys(f).some(k=>fieldHasUser_(k,f[k],f));}
+function mergeDraftPhotos_(d,x){d=d?Object.assign({},d):{fields:{}};
+if(x){d.photos=(d.photos||[]).map((p,i)=>p||(x.photos||[])[i]||null);if((x.photos||[]).length>(d.photos||[]).length)d.photos=(d.photos||[]).concat(x.photos.slice((d.photos||[]).length));
+if(x.photoOrig){d.photoOrig=(d.photoOrig||[]).map((p,i)=>p||(x.photoOrig||[])[i]||null);}
+if(x.videos&&x.videos.length)d.videos=x.videos;
+if(x.tickets&&d.jobs)x.tickets.forEach((tp,i)=>{if(d.jobs[i]&&tp&&!d.jobs[i].ticketPhoto)d.jobs[i].ticketPhoto=tp;});
+if(x.photos&&d.jobs&&Array.isArray(x.photos[0]))x.photos.forEach((ps,i)=>{const j=d.jobs[i];if(!j||!ps)return;(j.issues||[]).forEach((iss,q)=>{const pp=ps[q];if(!iss||!pp)return;iss.photos=[0,1].map(p=>(iss.photos&&iss.photos[p])||pp[p]||null);});});}
+return d;}
+async function sweepEmptyDrafts(){let changed=false;
+try{const d=(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){return null;}})();
+const x=await IDB.get('draft-job').catch(()=>null);
+if((d||x)&&!hasUserData(mergeDraftPhotos_(d,x))){clearDraft();changed=true;}}catch(e){}
+try{const p=(()=>{try{return JSON.parse(localStorage.getItem(PPMKEY)||'null');}catch(e){return null;}})();
+const y=await IDB.get('draft-ppm').catch(()=>null);
+if((p||y)&&!hasUserData(mergeDraftPhotos_(p,y))){clearPpmDraft();changed=true;}}catch(e){}
+try{const all=await parkedAll();const keep=all.filter(e=>hasUserData(e.data||e));
+if(keep.length!==all.length){await IDB.set('parked',keep);parked=keep.map(p=>({id:p.id,kind:p.kind,label:p.label,at:p.at}));parkIndex();changed=true;}}catch(e){}
+if(changed&&typeof renderHome==='function')try{renderHome();}catch(e){}
+return changed;}
+function save(now){if(mode!=='new'||kind!=='job')return;clearTimeout(saveT);saveT=null;const doSave=()=>{saveT=null;const data={fields:collect(),photos:state.photos,photoOrig:state.photoOrig||[],parts:partsBody.children.length,subId:state.subId,videos:(videos||[]).filter(v=>v&&(v.file||v.id||v.url))};
+if(!hasUserData(data)){clearDraft();return;}
 IDB.set('draft-job',{subId:state.subId,photos:state.photos,photoOrig:state.photoOrig||[],videos:videos.filter(v=>v.file).map(v=>({file:v.file,name:v.name,size:v.size,cap:v.cap||''}))}).catch(()=>{});
-try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){try{localStorage.setItem(KEY,JSON.stringify({...data,photos:Array(N).fill(null)}));}catch(e2){}}};if(now===true)doSave();else saveT=setTimeout(doSave,300);}
+try{const store={fields:data.fields,photos:data.photos,photoOrig:data.photoOrig,parts:data.parts,subId:data.subId};localStorage.setItem(KEY,JSON.stringify(store));}catch(e){try{localStorage.setItem(KEY,JSON.stringify({fields:data.fields,photos:Array(N).fill(null),parts:data.parts,subId:data.subId}));}catch(e2){}}};if(now===true)doSave();else saveT=setTimeout(doSave,300);}
 function loadDraft(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){}
-state={photos:(d&&d.photos)||Array(N).fill(null),photoOrig:(d&&d.photoOrig)||Array(N).fill(null),sigs:(d&&d.sigs)||{},parts:5,subId:(d&&d.subId)||newSubId()};
-setParts(d&&d.parts);
-hubNotes.job='';if(d)fill(d.fields);else{const L=lastOf('job');fill(L&&L.completedBy?{completedBy:L.completedBy}:{});form.date.value=todayISO();
+const keep=!!(d&&hasUserData(d));
+state={photos:(keep&&d.photos)||Array(N).fill(null),photoOrig:(keep&&d.photoOrig)||Array(N).fill(null),sigs:(keep&&d.sigs)||{},parts:5,subId:(d&&d.subId)||newSubId()};
+setParts(keep?d.parts:undefined);
+hubNotes.job='';if(keep)fill(d.fields);else{const L=lastOf('job');fill(L&&L.completedBy?{completedBy:L.completedBy}:{});form.date.value=todayISO();
 if(!form.type_breakdown.checked&&!form.type_pm.checked&&!form.type_project.checked&&!form.type_fab.checked&&!form.type_other.checked)form.type_pm.checked=true;if(typeof syncJobTypePick==='function')syncJobTypePick();}
 trimParts();showPhotos();
 const sid=state.subId;
@@ -795,12 +846,14 @@ let psaveT;
 function psave(now){if(mode!=='new'||kind!=='ppm')return;clearTimeout(psaveT);psaveT=null;const doSave=()=>{psaveT=null;
 const d={fields:collectP(),jobs:pjobs.filter(jobHas).map(j=>({wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,
 parts:cleanParts(j.parts),issues:j.issues.map(x=>({text:x.text,status:x.status,photos:x.photos,orig:x.orig||null})),ticketPhoto:j.ticketPhoto,ticketPhotoId:j.ticketPhotoId,tk:j.tk||null,checks:j.checks||null})),subId:psubId};
+if(!hasUserData(d)){clearPpmDraft();return;}
 IDB.set('draft-ppm',{subId:psubId,photos:d.jobs.map(j=>j.issues.map(x=>x.photos)),tickets:d.jobs.map(j=>j.ticketPhoto||null)}).catch(()=>{});
 try{localStorage.setItem(PPMKEY,JSON.stringify(d));}catch(e){try{d.jobs.forEach(j=>{j.issues.forEach(x=>x.photos=[null,null]);j.ticketPhoto=null;});localStorage.setItem(PPMKEY,JSON.stringify(d));}catch(e2){}}};if(now===true)doSave();else psaveT=setTimeout(doSave,250);}
 function clearPpmDraft(){markDraft('ppm',false);clearTimeout(psaveT);try{localStorage.removeItem(PPMKEY);}catch(e){}IDB.del('draft-ppm').catch(()=>{});}
 function loadPpmDraft(){let d=null;try{d=JSON.parse(localStorage.getItem(PPMKEY)||'null');}catch(e){}
+const keep=!!(d&&hasUserData(d));
 psubId=(d&&d.subId)||newSubId();openK=null;hubNotes.ppm='';
-if(d){fillP(d.fields);pjobs=(d.jobs||[]).map(newJob);}
+if(keep){fillP(d.fields);pjobs=(d.jobs||[]).map(newJob);}
 else{const L=lastOf('ppm');fillP(L&&L.completedBy?{completedBy:L.completedBy}:{});pform.date.value=todayISO();pjobs=[];}
 renderJobs();
 const sid=psubId;
@@ -1645,9 +1698,9 @@ toast('Filled from today’s last report – change anything that’s different'
 function showSameDayBtns(){document.querySelectorAll('.sameday').forEach(b=>{
 const k=b.dataset.same||kind,L=lastToday(k);b.hidden=!(mode==='new'&&L&&(L.client||L.site||L.teamTicked||L.permit));});}
 function renderHome(){let d=null,p=null;try{d=JSON.parse(localStorage.getItem(KEY)||'null');p=JSON.parse(localStorage.getItem(PPMKEY)||'null');}catch(e){}
-const jf=d&&d.fields||{},jh=!!d&&(DRAFTED('job')||!!(jf.workDone||jf.jobNo||jf.requested||jf.status||(d&&d.photos||[]).some(Boolean)));
+const jf=d&&d.fields||{},jh=hasUserData(d);
 const jd=$('homeJobDraft');jd.textContent='Planned maintenance and repairs';jd.classList.remove('draft');
-const pn=p&&p.jobs?p.jobs.length:0,pdr=!!p&&DRAFTED('ppm')&&!pn,pd=$('homePpmDraft');pd.textContent='A round of quick inspections';pd.classList.toggle('draft',!!pn);
+const pn=p&&p.jobs?p.jobs.length:0,pdr=hasUserData(p)&&!pn,pd=$('homePpmDraft');pd.textContent='A round of quick inspections';pd.classList.toggle('draft',!!pn||pdr);
 const tm=x=>new Date(x).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 let loc='';
 if(jh)loc+=`<div class="obrow"><button type="button" class="hrow" data-open="job"><span><b>🔧 Job report</b><small>${esc(jobLabel(jf))} · in progress</small></span><span class="tagd">On phone</span></button></div>`;
@@ -2506,9 +2559,8 @@ videos=[];newVideos=[];setMode('new');renderVideos();grow();save(true);}
 markDraft(k,true);scrollTo(0,0);}
 function ask(text,yes,no){return new Promise(res=>{const m=$('askModal');$('askText').textContent=text;$('askYes').textContent=yes||'OK';$('askNo').textContent=no||'Cancel';
 const done=v=>{m.classList.remove('show');$('askYes').onclick=$('askNo').onclick=null;res(v);};$('askYes').onclick=()=>done(true);$('askNo').onclick=()=>done(false);m.classList.add('show');});}
-const jobDraftHas=()=>{let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){}if(!d)return false;const f=d.fields||{};
-return DRAFTED('job')||!!(f.workDone||f.jobNo||f.requested||f.status||f.cause||f.fault)||(d.photos||[]).some(Boolean);};
-const ppmDraftHas=()=>{let p=null;try{p=JSON.parse(localStorage.getItem(PPMKEY)||'null');}catch(e){}return!!p&&(DRAFTED('ppm')||(p.jobs||[]).length>0);};
+const jobDraftHas=()=>{let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){}return hasUserData(d);};
+const ppmDraftHas=()=>{let p=null;try{p=JSON.parse(localStorage.getItem(PPMKEY)||'null');}catch(e){}return hasUserData(p);};
 async function okToReplaceDraft(k){if(!(k==='ppm'?ppmDraftHas():jobDraftHas()))return true;
 return ask('You already have a '+(k==='ppm'?'PPM sheet':'job report')+' draft on this phone that hasn\'t been saved. Replace it? The draft will be lost.','Replace draft','Keep my draft');}
 function editSnapshot(){if(mode!=='edit'||!viewing)return null;const no=(viewData&&viewData.fields&&viewData.fields.reportNo)||'report';
@@ -3655,7 +3707,7 @@ pvScale=1;pvX=0;pvY=0;$('photoViewer').hidden=false;showPv();
 }
 function showPv(){const it=pvList[pvI];if(!it)return;$('pvTitle').textContent='Photo '+(pvI+1)+' of '+pvList.length;$('pvCap').textContent=it.cap||'';const img=$('pvImg');img.src=it.src;img.style.transform='translate(-50%,-50%) scale(1)';pvScale=1;pvX=0;pvY=0;}
 function closePhotoViewer(){$('photoViewer').hidden=true;pvList=[];}
-window.__maydayTest={openPhotoViewer,viewPhotosOf,closePhotoViewer,openReport,refresh,getMode:()=>mode,setMode,openMarkup,closeMarkup,saveMarkup,setJobPhoto(i,src){state.photos[i]=src;if(typeof showPhotos==='function')showPhotos();},kbRenderPeek,STORE_PFX,sk,IS_TEST_PAGE};
+window.__maydayTest={openPhotoViewer,viewPhotosOf,closePhotoViewer,openReport,refresh,getMode:()=>mode,setMode,openMarkup,closeMarkup,saveMarkup,setJobPhoto(i,src){state.photos[i]=src;if(typeof showPhotos==='function')showPhotos();},kbRenderPeek,STORE_PFX,sk,IS_TEST_PAGE,hasUserData,sweepEmptyDrafts,jobDraftHas,ppmDraftHas,KEY,PPMKEY,PARKKEY,todayISO,IDB};
 function applyPv(){const img=$('pvImg');img.style.transform='translate(calc(-50% + '+pvX+'px), calc(-50% + '+pvY+'px)) scale('+pvScale+')';}
 ['gesturestart','gesturechange','gestureend'].forEach(ev=>document.addEventListener(ev,e=>{if($('photoViewer')&&!$('photoViewer').hidden)return;e.preventDefault();},{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1&&!($('photoViewer')&&!$('photoViewer').hidden))e.preventDefault();},{passive:false});
@@ -4475,7 +4527,7 @@ el.innerHTML=`<div class="htcard"><div class="htcount">${howtoI+1} of ${HOWTO.le
       <div class="htbtns">${howtoI?'<button type="button" class="htprev" data-ht="prev">‹ Back</button>':'<button type="button" class="htprev" data-ht="skip">Skip</button>'}<button type="button" class="htnext" data-ht="next">${last?'Start using the app':'Next ›'}</button></div></div>`;}
 window.__maydayHowto=()=>showHowto(true);
 if($('showHowto'))$('showHowto').addEventListener('click',()=>showHowto(true));
-function startData(){setTimeout(()=>showHowto(false),600);refresh();loadWorkers();loadOutbox().then(()=>{if(obItems.length)runOutbox();kbFlush();});checkAppVer();afterUnlocked();renderNetStatus();syncTimePh();setTimeout(()=>{try{asBoot();}catch(e){}},60);}
+function startData(){setTimeout(()=>showHowto(false),600);refresh();loadWorkers();loadOutbox().then(()=>{if(obItems.length)runOutbox();kbFlush();});checkAppVer();afterUnlocked();renderNetStatus();syncTimePh();sweepEmptyDrafts();setTimeout(()=>{try{asBoot();}catch(e){}},60);}
 function showVerBanner(){const b=$('verBanner');if(!b)return;b.hidden=false;b.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',window.MAYDAY_VER||Date.now());location.replace(u.href);};}
 window.__maydayShowVerBanner=showVerBanner;
 async function checkAppVer(){
@@ -4500,7 +4552,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.matches&&e.target.m
 if($('slowWait'))$('slowWait').addEventListener('click',hideSlowModal);
 if($('slowPhone'))$('slowPhone').addEventListener('click',async()=>{hideSlowModal();submitWaiting=false;const k=kind==='ppm'?'ppm':'job';markDraft(k,true);await parkStored(k);viewing=null;setMode('home');toast('Saved to phone – it will send when you have signal.');});
 $('pinForm').addEventListener('submit',e=>{e.preventDefault();const p=$('pinInput').value.trim();if(p)tryPin(p);});
-readCachedReports();loadPpmDraft();loadDraft();setMode('home');loadOutbox();
+readCachedReports();loadPpmDraft();loadDraft();setMode('home');loadOutbox();sweepEmptyDrafts();
 if(!HAS_GS)$('offline').hidden=false;
 else if(!PIN)showPin('');
 else gsRaw('checkPin',PIN).then(()=>{startData();admPaint();}).catch(e=>{if(/WRONG_PIN/.test(errMsg(e))){try{localStorage.removeItem(PKEY);}catch(x){}setAdminTok('');showPin('The team PIN has changed. Enter the new one.');}else{startData();admPaint();}});
