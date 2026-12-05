@@ -279,7 +279,8 @@ let a=[];try{a=(await IDB.get('kb-retry'))||[];}catch(e){a=[];}if(!Array.isArray
 const left=[];
 for(const id of a){try{await gs('kbRetryReport',id);}catch(e){left.push(id);}}
 try{await IDB.set('kb-retry',left);}catch(e){}}
-function noteKb(res){if(!res)return res;try{if(res.id&&res.pdf!==false&&typeof pdfPrefetch==='function')pdfPrefetch(res.id,true);}catch(e){}try{if(res.kbOk===false&&res.id)kbQueue(res.id).then(()=>kbFlush()).catch(()=>{});else kbFlush();}catch(e){}return res;}
+async function kbFlushAll(){try{await kbFlush();}catch(e){}try{if(typeof hvFlush==='function')await hvFlush();}catch(e){}}
+function noteKb(res){if(!res)return res;try{if(res.id&&res.pdf!==false&&typeof pdfPrefetch==='function')pdfPrefetch(res.id,true);}catch(e){}try{if(res.kbOk===false&&res.id)kbQueue(res.id).then(()=>kbFlushAll()).catch(()=>{});else kbFlushAll();}catch(e){}return res;}
 function scheduleRetry(){clearTimeout(retryT);retryT=setTimeout(()=>runOutbox(),retryDelay);retryDelay=Math.min(retryDelay*2,300000);}
 async function loadOutbox(){try{obItems=((await IDB.all())||[]).sort((a,b)=>a.created-b.created);}catch(e){obItems=[];}renderOutbox();}
 function renderOutbox(){const el=$('outbox');if(!el)return;const n=obItems.length;el.hidden=!n||mode==='home';if(mode==='home')renderHome();if(!n){el.classList.remove('openp');return;}
@@ -1085,6 +1086,7 @@ const doIns=async()=>{if(!io.length)return;if(kind!=='ppm')await partSwitch('ppm
 const doJobs=async()=>{if(!jo.length&&!S.fromQueue)return;if(kind!=='job')await partSwitch('job',{quiet:true});
 let free=jobFree();const use=jo.slice(0,free.room),rest=jo.slice(free.room);nu=use.length;nw=rest.length;
 const q=tqGet().filter(x=>!S.fromQueue||!S.jobs.some(j=>j.qid&&j.qid===x.qid));
+rest.forEach(j=>{try{hvOthers(ticketD(j.parsed,null),j.parsed,form.site&&form.site.value,0);}catch(e){}});
 rest.forEach(j=>q.push({qid:j.qid||('q'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),parsed:j.parsed,thumb:j.thumb||null,pages:j.pages||[]}));tqSet(q);
 use.forEach(j=>{free=jobFree();let slot=free.empty[0];if(!slot){$('addJobBtn')&&$('addJobBtn').click();slot=1+document.querySelectorAll('#moreJobs .xjob').length;}
 scanJob=slot;jobTicketApply(ticketD(j.parsed,null),j.parsed,false);});scanJob=1;chkPaint();};
@@ -1116,6 +1118,7 @@ const pa=(parsed&&parsed.assets)||[];
 const cs0=chkFromParsed(parsed||{});
 const jobs=d.assets.map((a,i)=>newJob({wo:d.wo,asset:a.flocName,motor:a.motor,task:d.task,extra:a.extra,ticketPhoto:d.photo,itype:'full',checks:cs0&&(i===0||d.assets.length<=4)?JSON.parse(JSON.stringify(cs0)):null,
 tk:ticketDbData(d,Object.assign({},pa[i]||{},a),mo,parsed||{})}));
+try{jobs.forEach((j,i)=>hvAdd(j.tk,{multi:jobs.length>1,tag:(pa[i]&&pa[i].tag)||j.motor||'',site:pform.site&&pform.site.value,line:pform.line&&pform.line.value,machine:(pa[i]&&pa[i].machineName)||j.asset}));}catch(e){}
 pjobs=pjobs.filter(j=>jobHas(j));
 const room=Math.max(0,40-pjobs.length);const dropped=jobs.length-room;if(dropped>0)jobs.length=room;
 pjobs=pjobs.concat(jobs);psave(true);openK=null;renderJobs();
@@ -1129,7 +1132,43 @@ let scanFor='ppm';
 function ticketDbData(d,a,mo,parsed){const h=(parsed&&parsed.header)||{};const tags=(mo.tags||[]).slice();
 assetCodes(a&&a.equipDesc).reverse().forEach(c=>{if(!tags.some(x=>codeKey(x)===codeKey(c)))tags.unshift(c);});if(a&&a.tag){const i=tags.indexOf(a.tag);if(i>0)tags.splice(i,1);if(i!==0)tags.unshift(a.tag);}
 return{wo:d.wo||'',task:d.task||'',freqDays:mo.freqDays||'',tags,equipNo:(a&&a.equipNo)||((a&&/^\d{6,}$/.test(String(a.motor||'').replace(/\s/g,'')))?String(a.motor).replace(/\s/g,''):''),funcLoc:(a&&a.floc)||'',station:(a&&a.flocName)||'',equipDesc:(a&&a.equipDesc)||'',
-plan:h.plan||'',planDesc:h.planDesc||'',activity:h.activity||'',priority:h.priority||'',parts:mo.parts||[],safety:mo.safety||[],tools:mo.tools||[],steps:mo.steps||[]};}
+plan:h.plan||'',planDesc:h.planDesc||'',activity:h.activity||'',parts:mo.parts||[],safety:mo.safety||[],tools:mo.tools||[],steps:mo.steps||[],
+item:String(h.item||'').replace(/\s/g,''),motor:tkMotor([a&&a.tag].concat(tags)),area:tkArea((a&&a.flocName)||tkAreaFromText(parsed&&parsed._text)),machineName:(a&&a.machineName)||''};}
+function tkArea(s){const a=String(s||'').replace(/\s+/g,' ').trim().replace(/\s*\b(area|zone)\b\s*$/i,'').trim();return a?a.charAt(0).toUpperCase()+a.slice(1).toLowerCase():'';}
+function tkAreaFromText(t){const m=String(t||'').match(/\b([A-Z]{3,20})\s+AREA\b/);return m&&!/^(WORK|THE|CONFINED|SAFE|ISOLATION|DANGER|HAZARD)$/.test(m[1])?m[0]:'';}
+function tkMotor(list){const t=[];(list||[]).forEach(x=>assetCodes(x).forEach(c=>{if(!t.some(o=>codeKey(o)===codeKey(c)))t.push(c);}));return t.find(x=>/^M\d{4}$/.test(x))||t[0]||'';}
+function tkPartsOk(parts){return(parts||[]).filter(p=>p&&(String(p.material||'').trim()||String(p.bin||'').trim()));}
+function tkAddParts(pre,parts){const L=tkPartsOk(parts);if(!L.length)return 0;
+const rows=()=>{const out=[];if(!pre){for(let i=0;form.elements['pDesc'+i];i++)out.push([form.elements['pDesc'+i],form.elements['pNo'+i],form.elements['pQty'+i]]);}
+else{for(let k=0;form.elements[pre+'pd'+k];k++)out.push([form.elements[pre+'pd'+k],form.elements[pre+'pn'+k],form.elements[pre+'pq'+k]]);}return out;};
+const nk=x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const val=el=>String((el&&el.value)||'').trim();let n=0;
+for(const p of L){const no=String(p.material||'').replace(/\s/g,'');const bin=[p.plantStore,p.bin].filter(Boolean).join(' ').trim();const d0=String(p.desc||'').trim();
+const desc=(d0&&bin?d0+' – bin '+bin:d0||(bin?'Bin '+bin:'')).slice(0,160);
+if(rows().some(r=>(no&&nk(val(r[1]))===nk(no))||(!no&&d0&&nk(val(r[0])).indexOf(nk(d0))===0)||(!no&&!d0&&nk(val(r[0]))===nk(desc))))continue;
+let r=rows().find(r=>!val(r[0])&&!val(r[1])&&!val(r[2]));
+if(!r){if(!pre)addPartRow();else{const nn=Number(pre.slice(1,-1));const box=document.querySelector(`[data-xjparts="${nn}"]`);const k=rows().length;if(!box||k>=12)break;box.insertAdjacentHTML('beforeend',xjPartRow(nn,k));}r=rows().pop();}
+const put=(el,v)=>{if(el&&v){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}};
+put(r[0],desc);put(r[1],no);put(r[2],(String(p.qty||'').match(/\d+(?:\.\d+)?/)||[''])[0]);n++;}
+return n;}
+function hvOthers(d,parsed,site,from){const pa=(parsed&&parsed.assets)||[];for(let i=from||0;i<pa.length&&i<12;i++){const a=Object.assign({},pa[i],(d.assets||[])[i]||{});
+hvAdd(ticketDbData(d,a,(parsed&&parsed.more)||{},parsed),{multi:pa.length>1,tag:pa[i].tag||'',site,line:pa[i].line||'',machine:pa[i].machineName||tidyMachineName(d.task,pa[i].equipDesc)});}}
+const HV_KEY='mayday-harvest-q';let hvOld=false,hvBusy=false;
+function hvGet(){try{const a=JSON.parse(localStorage.getItem(sk(HV_KEY))||'[]');return Array.isArray(a)?a:[];}catch(e){return[];}}
+function hvSet(a){try{if(a.length)localStorage.setItem(sk(HV_KEY),JSON.stringify(a.slice(-40)));else localStorage.removeItem(sk(HV_KEY));}catch(e){}}
+function hvBy(){try{return String((kind==='ppm'?pform:form).completedBy.value||'').trim();}catch(e){return'';}}
+function hvAdd(tk,ctx){try{if(!tk||typeof tk!=='object')return;ctx=ctx||{};const t=JSON.parse(JSON.stringify(tk));['priority','finish','finishDate','warranty','start'].forEach(k=>delete t[k]);
+if(ctx.multi){const own=assetCodes(ctx.tag||'')[0]||'';t.motor=own;t.tags=own?[own]:[];}
+const machine=String(ctx.machine||'').trim();if(!t.equipNo&&!t.funcLoc&&!t.motor&&!(t.tags||[]).length&&!machine)return;
+const date=todayISO();const key=[t.equipNo||t.funcLoc||t.motor||machine,t.item||'',t.wo||'',date].join('|');
+const it={hid:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),key,site:String(ctx.site||'').trim(),line:String(ctx.line||'').trim(),machine,date,by:hvBy(),tk:t,tries:0};
+const q=hvGet().filter(x=>x.key!==key);q.push(it);hvSet(q);setTimeout(hvFlush,50);}catch(e){}}
+async function hvFlush(){if(hvBusy||hvOld||!HAS_GS||!PIN||!netOnline())return;if(!hvGet().length)return;hvBusy=true;
+try{for(const it of hvGet()){try{const r=await gs('kbHarvestTicket',{site:it.site,line:it.line,machine:it.machine,date:it.date,by:it.by,tk:it.tk});hvSet(hvGet().filter(x=>x.hid!==it.hid));
+if(r&&r.ok&&r.machineId){try{dbIns&&delete dbIns[r.machineId];}catch(e){}}}
+catch(e){const m=errMsg(e);if(/Unknown request|Unknown function|needs updating|Script function not found/i.test(m)){hvOld=true;break;}if(isNet(m))break;
+const q=hvGet();const x=q.find(y=>y.hid===it.hid);if(x){x.tries=(x.tries||0)+1;hvSet(x.tries>=5?q.filter(y=>y.hid!==it.hid):q);}}}}
+finally{hvBusy=false;}}
+window.addEventListener('online',()=>{hvFlush();});setTimeout(()=>{try{hvFlush();}catch(e){}},6000);
 const SAP_WORDS={OILR:'OILER',OUTFD:'OUTFEED',INFD:'INFEED',CONVR:'CONVEYOR',CONV:'CONVEYOR',BLT:'BELT',BELT:'BELT',ARLK:'AIRLOCK',AUGR:'AUGER',FLTR:'FILTER',GBOX:'GEARBOX',MTR:'MOTOR',PCKR:'PACKER',SEALR:'SEALER',CONVBEL:'CONVEYOR BELT'};
 function sapWords(x){return String(x||'').split(/[\s-]+/).map(w=>{const u=w.toUpperCase();return SAP_WORDS[u]||(u.length>2&&SAP_WORDS[u.replace(/^DE/,'')]?'DE-'+SAP_WORDS[u.replace(/^DE/,'')]:w);}).join(' ').replace(/DE OILER|DE-OILER/gi,'DE-OILER');}
 function tidyMachineName(task,desc){let t=String(task||'').replace(/^\s*\d{1,3}\s?D(AY)?S?\s*[-,]?\s*/i,'').replace(/^[A-Z]{2,4}\s*,\s*/,'').replace(/\b[A-Z]{4,8}\s*,\s*/g,'').replace(/\bM\s?-?\s?\d{3,6}\b/gi,'').replace(/[,;]+/g,' ').replace(/\s+/g,' ').trim();
@@ -1147,6 +1186,8 @@ set('workedOn',d.task);
 set('requested',d.requested);
 if(!form.client.value.trim()&&/PEPSICO|WALKERS|GB-5052|PM-GB-/i.test(String(parsed._text||'')+' '+(a.floc||''))){const w=(clients||[]).find(c=>/walkers/i.test(c[0]));if(w){form.client.value=w[0];form.client.dispatchEvent(new Event('input',{bubbles:true}));}}
 if(!pre){form.ticketx.value=JSON.stringify(tk);form.ticketx.dispatchEvent(new Event('input',{bubbles:true}));}
+try{tkAddParts(pre,mo.parts);}catch(e){}
+try{hvAdd(tk,{multi:((parsed.assets||[]).length>1),tag:a.tag||'',site:form.site&&form.site.value,line:(form[pre+'line']||{}).value,machine:(form[pre+'machine']||{}).value});hvOthers(d,parsed,form.site&&form.site.value,1);}catch(e){}
 renderChips(form);if(pre&&typeof xjSync==='function')xjSync();if(typeof save==='function')save(true);
 if(typeof dbxPaint==='function')dbxPaint();
 toast((pre?'Job '+scanJob+' filled in':'Filled in')+' from the ticket – check it, then carry on');scanJob=1;
@@ -1161,7 +1202,7 @@ function aiPaint(){AI_KEYS.forEach(k=>document.body.classList.toggle('ai-'+k,aiO
 async function aiOk(k){await aiRefresh();return netOnline()&&aiOkNow(k);}
 async function aiAvailable(){return aiOk('aiTicket');}
 function fromAi(ai){const A=(ai&&ai.assets)||[];const tags=assetCodes(A.map(a=>a.mNumber||'').concat(ai.mNumbers||[]).join(' ')+' '+[ai.shortText,ai.handwrittenNotes].concat(ai.safety||[],ai.steps||[],A.map(a=>a.equipmentText||'')).join(' '));
-const h={priority:ai.priority||'',workType:ai.workType||'',activity:ai.activityType||'',plan:ai.maintenancePlan||'',planDesc:'',start:ai.startDate||'',finish:ai.finishDate||''};
+const h={priority:ai.priority||'',workType:ai.workType||'',activity:ai.activityType||'',plan:ai.maintenancePlan||'',planDesc:'',item:String(ai.maintenanceItem||'').replace(/\s/g,''),start:ai.startDate||'',finish:ai.finishDate||''};
 const assets=A.map(a=>{const t=assetCodes(a.mNumber)[0]||'';return{floc:a.functionalLocation||'',flocName:a.area||'',motor:String(a.equipmentNo||'').replace(/\s/g,''),equipDesc:a.equipmentText||'',
 tag:t,equipNo:String(a.equipmentNo||'').replace(/\s/g,''),line:a.line||'',machineName:a.machineName||'',
 extra:[a.functionalLocation&&('Functional Location: '+a.functionalLocation),a.equipmentText&&('Equipment: '+a.equipmentText),h.workType&&('Work Type: '+h.workType),h.priority&&('Priority: '+h.priority),h.activity&&('Maint. Activity Type: '+h.activity),h.plan&&('Maintenance Plan: '+h.plan),h.start&&('Basic Start Date: '+h.start),ai.handwrittenNotes&&('Handwritten: '+ai.handwrittenNotes)].filter(Boolean).join('\n')};});
@@ -1926,15 +1967,26 @@ function aoKind(m){const s=String([m.name,m.type,m.area].join(' ')).toLowerCase(
 return/pump|fan|blower|compress|gearbox/.test(s)?'pump':/conv|belt|elevat|auger|vibrat|outfeed|infeed|spoiler/.test(s)?'conv':/fryer|oil|heat|seasoning|drum|oven/.test(s)?'fryer':/motor/.test(s)?'pump':/pack|bag|seal|weigh|case|wrap|label|palleti/.test(s)?'pack':'gear';}
 function aoDesc(m){const d=(m&&m.details)||{};return String(d.Description||[d.Make,d.Model].filter(Boolean).join(' ')||m.type||'').trim();}
 function aoTag(m){return String(m.tags||'').split(/[,|]/).map(x=>x.trim()).filter(Boolean)[0]||'';}
+function dbDueTag(m){try{const ds=((dbData&&dbData.plans)||[]).filter(p=>String(p.machineId)===String(m.id)).map(aoDue).filter(Boolean).sort((a,b)=>a.days-b.days);const d=ds[0];if(!d||d.days>14)return'';
+return d.days<0?` <b class="aoduetag late">· overdue</b>`:` <b class="aoduetag soon">· due ${d.days===0?'today':'in '+d.days+'d'}</b>`;}catch(e){return'';}}
 function dbMachCard(m){const pend=dbQueue.filter(x=>x.machineId===m.id).length;const tag=aoTag(m);const desc=aoDesc(m);
 return`<button type="button" class="dbm aocard" data-db="open" data-id="${esc(m.id)}">
       <span class="aothumb${m.photo?' has':''}">${m.photo?`<img alt="" data-fid="${esc(m.photo)}">`:AO_ICON[aoKind(m)]}</span>
-      <span class="aotxt"><b>${esc(dbMName(m))}</b>${tag&&dbMName(m).indexOf(tag)<0?`<span class="aotag">${esc(tag)}</span>`:''}<span class="aodesc">${esc(desc||m.area||'')}${pend?' <b>· '+pend+' waiting to send</b>':''}</span></span>
+      <span class="aotxt"><b>${esc(dbMName(m))}</b>${tag&&dbMName(m).indexOf(tag)<0?`<span class="aotag">${esc(tag)}</span>`:''}<span class="aodesc">${esc(desc||m.area||'')}${dbDueTag(m)}${pend?' <b>· '+pend+' waiting to send</b>':''}</span></span>
       <span class="dbgo">›</span></button>`;}
 function aoDate(d){const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):null;}
 function aoDue(p){const f=Number(p.freqDays)||0;const last=aoDate(p.lastDone);if(!f||!last)return null;const next=new Date(last.getTime()+f*864e5);const t=new Date();t.setHours(0,0,0,0);
 const days=Math.round((next-t)/864e5);return{p,f,last,next,days};}
 function aoPlanName(p){const f=Number(p.freqDays)||0;const t=String(p.title||'').trim();return f?(f+'-day PM'):(t.length>40?t.slice(0,38)+'…':t||'Planned job');}
+function aoTicketItems(plans){const L=plans.filter(p=>p.maintItem||(p.parts||[]).length||(p.history||[]).length);if(!L.length)return'';const many=L.length>1;
+return`<div class="aodue quiet aotk"><div class="aoph"><b>FROM THE JOB TICKETS</b><span>${L.length} maintenance item${L.length===1?'':'s'}</span></div>${L.slice(0,8).map(p=>{const d=aoDue(p);
+const st=d?(d.days<0?`<em class="aotkb late">Overdue ${-d.days}d</em>`:d.days<=14?`<em class="aotkb soon">Due in ${d.days}d</em>`:`<em class="aotkb">Due ${esc(aoNice(d.next))}</em>`):'';
+const steps=(p.steps||[]),parts=(p.parts||[]),hist=(p.history||[]);
+return`<div class="aotki"><div class="aotkh"><b>${esc(String(p.title||aoPlanName(p)).slice(0,80))}</b>${st}</div>
+<small>${esc([p.maintItem&&('Maint. item '+p.maintItem),p.freqDays&&('every '+p.freqDays+' days'),p.lastDone&&('last done '+dbDate(p.lastDone)),d&&('next due '+aoNice(d.next)),p.lastWO&&('WO '+p.lastWO)].filter(Boolean).join(' · '))}</small>
+${steps.length&&many?`<details><summary>📋 What to do (${steps.length} step${steps.length===1?'':'s'})</summary><ol>${steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details>`:''}
+${parts.length?`<details><summary>🔩 Parts on the ticket (${parts.length})</summary><ul>${parts.map(x=>`<li>${esc([x.material,x.desc,(x.plantStore||x.bin)&&('bin '+[x.plantStore,x.bin].filter(Boolean).join(' ')),x.qty&&('qty '+x.qty+(x.unit?' '+x.unit:''))].filter(Boolean).join(' · '))}</li>`).join('')}</ul></details>`:''}
+${hist.length>1?`<details><summary>🕘 Ticket history (${hist.length})</summary><ul>${hist.map(x=>`<li>${esc([x.date&&dbDate(x.date),x.wo&&('WO '+x.wo),x.freqDays&&('every '+x.freqDays+'d'),x.freqWas&&('was '+x.freqWas+'d'),x.by].filter(Boolean).join(' · '))}</li>`).join('')}</ul></details>`:''}</div>`;}).join('')}</div>`;}
 function aoNice(d){return d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});}
 function aoKey(s){return String(s||'').toLowerCase().replace(/[^a-z ]+/g,' ').replace(/\b(the|a|an|on|of|and|to|was|is|found|job report|ppm inspection|work done|root cause|issues)\b/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,4).join(' ');}
 function aoFallback(dm){const log=dm.log||[];const prob={},jobs={};
@@ -1953,7 +2005,7 @@ const sugg=ins&&ins.description&&!det.Description?ins.description:'';
 const copy=(lab,v)=>v?`<button type="button" class="aoid" data-db="aocopy" data-v="${esc(v)}"><b>${lab}</b>${esc(v)}</button>`:'';
 let h=`<div class="aoplate"><i></i><i></i><i></i><i></i><div class="aoph"><b>IDENTIFICATION</b><span>tap a number to copy</span></div>
 ${tags.length?`<div class="aobig"><button type="button" class="aom" data-db="aocopy" data-v="${esc(tags[0])}">${esc(tags[0])}</button><span>${det['Isolation point']?esc(det['Isolation point']):'Isolator / motor no.'}${tags.length>1?'<br>also '+esc(tags.slice(1,4).join(', ')):''}</span></div>`:`<div class="aobig"><span class="aonone">No M-number yet</span><button type="button" class="aolink" data-db="edit">Add it</button></div>`}
-<div class="aoids">${copy('SAP EQUIPMENT',m.equipNo)}${copy('FUNC. LOCATION',m.funcLoc)}${copy('MAKE',[det.Make,det.Model].filter(Boolean).join(' · '))}${copy('ALSO CALLED',m.aliases&&String(m.aliases).split(/\s*\|\s*/).slice(0,3).join(', '))}</div></div>`;
+<div class="aoids">${copy('SAP EQUIPMENT',m.equipNo)}${copy('FUNC. LOCATION',m.funcLoc)}${m.area?`<span class="aoid aoarea"><b>AREA</b>${esc(m.area)}</span>`:''}${copy('MAKE',[det.Make,det.Model].filter(Boolean).join(' · '))}${copy('ALSO CALLED',m.aliases&&String(m.aliases).split(/\s*\|\s*/).slice(0,3).join(', '))}</div></div>`;
 const dues=(dm.plans||[]).map(aoDue).filter(Boolean).sort((a,b)=>a.days-b.days);
 if(dues.length){const d=dues[0];const over=d.days<0,soon=d.days<=14;const col=over?'#e23a52':soon?'#f5a524':'#2fb35c';const C=2*Math.PI*28;const frac=Math.min(1,Math.max(0.03,1-d.days/d.f));
 const marks=[];dues.forEach((x,i)=>{for(let k=0;k<6;k++){const dd=x.days+k*x.f;if(dd>90)break;if(dd>=0)marks.push({pct:Math.min(96,dd/90*100),c:i===0?col:'#8fb4ff',dim:k>0});}});
@@ -1963,6 +2015,7 @@ h+=`<div class="aodue"><div class="aoph"><b>COMING UP</b><span>from Walkers' pla
 <div class="aotl"><span class="aotl-l"></span><span class="aotl-now"></span>${marks.map(x=>`<span class="aotl-m" style="left:${x.pct}%;background:${x.c};opacity:${x.dim?.5:1}"></span>`).join('')}</div><div class="aotl-k"><span>Today</span><span>next 90 days</span></div>
 ${dues.slice(1,4).map(x=>`<div class="aodue2"><i style="background:${x.days<0?'#e23a52':'#8fb4ff'}"></i><b>${esc(aoPlanName(x.p))}</b><span>${x.days<0?'overdue':esc(aoNice(x.next))} · every ${x.f}d</span></div>`).join('')}</div>`;}
 else if((dm.plans||[]).length)h+=`<div class="aodue quiet"><div class="aoph"><b>PLANNED JOBS</b></div>${(dm.plans||[]).slice(0,3).map(p=>`<div class="aodue2"><i></i><b>${esc(aoPlanName(p))}</b><span>${p.freqDays?'every '+esc(p.freqDays)+'d':''}</span></div>`).join('')}<small>Scan a ticket on this asset to work out when it's next due.</small></div>`;
+h+=aoTicketItems(dm.plans||[]);
 const nJ=reps.filter(e=>!/^PPM/i.test(e.title)).length,nI=reps.filter(e=>/^PPM/i.test(e.title)).length;
 h+=`<div class="aostats"><span><b>${nJ}</b>job${nJ===1?'':'s'}</span><span><b>${nI}</b>inspection${nI===1?'':'s'}</span><span><b>${reps[0]?esc(dbDate(reps[0].date)):'–'}</b>last visit</span></div>`;
 if(sugg)h+=`<div class="aosugg"><span><small>✨ Suggested description</small>${esc(sugg)}</span><button type="button" data-db="aodesc" data-v="${esc(sugg)}">Use this</button></div>`;
@@ -4527,7 +4580,7 @@ el.innerHTML=`<div class="htcard"><div class="htcount">${howtoI+1} of ${HOWTO.le
       <div class="htbtns">${howtoI?'<button type="button" class="htprev" data-ht="prev">‹ Back</button>':'<button type="button" class="htprev" data-ht="skip">Skip</button>'}<button type="button" class="htnext" data-ht="next">${last?'Start using the app':'Next ›'}</button></div></div>`;}
 window.__maydayHowto=()=>showHowto(true);
 if($('showHowto'))$('showHowto').addEventListener('click',()=>showHowto(true));
-function startData(){setTimeout(()=>showHowto(false),600);refresh();loadWorkers();loadOutbox().then(()=>{if(obItems.length)runOutbox();kbFlush();});checkAppVer();afterUnlocked();renderNetStatus();syncTimePh();sweepEmptyDrafts();setTimeout(()=>{try{asBoot();}catch(e){}},60);}
+function startData(){setTimeout(()=>showHowto(false),600);refresh();loadWorkers();loadOutbox().then(()=>{if(obItems.length)runOutbox();kbFlushAll();});checkAppVer();afterUnlocked();renderNetStatus();syncTimePh();sweepEmptyDrafts();setTimeout(()=>{try{asBoot();}catch(e){}},60);}
 function showVerBanner(){const b=$('verBanner');if(!b)return;b.hidden=false;b.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',window.MAYDAY_VER||Date.now());location.replace(u.href);};}
 window.__maydayShowVerBanner=showVerBanner;
 async function checkAppVer(){
