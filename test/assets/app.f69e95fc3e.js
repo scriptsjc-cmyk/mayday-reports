@@ -195,8 +195,12 @@ function renderCompleted(v){renderSel(compSel,v);}
 function applyExtras(f){jobTeam.render(String(f.teamTicked||'').split('|').filter(Boolean));renderCompleted(f.completedBy||'');if(typeof renderChips==='function')renderChips(form);
 $('notTestedBox').hidden=(f.tested!=='no');setTimeout(xjNtwSync,0);}
 form.addEventListener('change',e=>{if(e.target.name==='status')$('statusBox').classList.remove('missing');});
-form.addEventListener('change',e=>{if(e.target.name==='tested'){$('notTestedBox').hidden=(e.target.value!=='no');grow();}else if(/^j\d_tested$/.test(e.target.name||''))xjNtwSync();});
-function xjNtwSync(){document.querySelectorAll('[data-ntw]').forEach(b=>{const r=[...document.querySelectorAll('#form [name="j'+b.dataset.ntw+'_tested"]')].find(x=>x.checked);b.hidden=!(r&&r.value==='no');});}
+form.addEventListener('change',e=>{if(e.target.name==='tested'){$('notTestedBox').hidden=(e.target.value!=='no');try{thowPaint();}catch(x){}grow();}else if(/^j\d_tested$/.test(e.target.name||''))xjNtwSync();});
+function thowPaint(){document.querySelectorAll('#form [data-thow]').forEach(b=>{const pre=b.dataset.thow||'';const r=[...document.querySelectorAll('#form [name="'+pre+'tested"]')].find(x=>x.checked);b.hidden=!(r&&r.value==='yes');
+const h=form.elements[pre+'testedHow'];const v=String(h&&h.value||'').toLowerCase().split(/[,|+&\/]/).map(x=>x.trim());b.querySelectorAll('[data-thv]').forEach(c=>{c.checked=v.includes(c.dataset.thv.toLowerCase());});});}
+form.addEventListener('change',e=>{const c=e.target.closest&&e.target.closest('[data-thv]');if(!c)return;e.stopPropagation();const b=c.closest('[data-thow]');const h=form.elements[(b.dataset.thow||'')+'testedHow'];if(!h)return;
+h.value=[...b.querySelectorAll('[data-thv]')].filter(x=>x.checked).map(x=>x.dataset.thv).join(', ');h.dispatchEvent(new Event('input',{bubbles:true}));if(typeof save==='function')save();},true);
+function xjNtwSync(){try{thowPaint();}catch(e){}document.querySelectorAll('[data-ntw]').forEach(b=>{const r=[...document.querySelectorAll('#form [name="j'+b.dataset.ntw+'_tested"]')].find(x=>x.checked);b.hidden=!(r&&r.value==='no');});}
 async function loadWorkers(){if(!HAS_GS)return;
 gs('getClients').then(x=>{if(Array.isArray(x)&&x.length){clients=x;try{localStorage.setItem(sk('mayday-clients'),JSON.stringify(x));}catch(e){}renderChips(form);renderChips(pform);}}).catch(()=>{});try{const w=await gs('getWorkers');if(Array.isArray(w)&&w.length){
 workers=w;try{localStorage.setItem(WKEY,JSON.stringify(w));}catch(e){}
@@ -374,7 +378,7 @@ return`<div class="xjob" data-xj="${n}"><button type="button" class="xjhead"><sp
 <div class="xjbody">
 <div data-xpart="job">
 <div class="xjsub">Job details</div>
-<button type="button" class="xjscan no-print" data-scan="job" data-scanjob="${n}">📷 Scan this job's ticket <small>fills the boxes below</small></button>
+<button type="button" class="xjscan no-print" data-scan="job" data-scanjob="${n}">📷 Scan this job's ticket <small>every sheet for this job (up to 6) – fills the boxes below</small></button><input type="hidden" name="${nm('tkScanned')}"><div class="tkdone no-print" data-tkdone="j${n}_" hidden></div>
 <input type="hidden" name="${nm('checks')}"><div class="chkslot no-print" data-chkfor="j${n}_"></div>
 <div class="grid">
 <div class="f"><label>Job / WO no.</label><input type="text" name="${nm('jobNo')}"></div><div class="f"><label>Date</label><input type="date" name="${nm('date')}"></div>
@@ -392,7 +396,7 @@ return`<div class="xjob" data-xj="${n}"><button type="button" class="xjhead"><sp
 <div class="grid">${ta('requested','Work Requested')}${ta('workDone','Work Carried Out','tall')}${ta('cause','Root Cause / Issues Found')}</div>
 <div class="xjfin"><div class="xjsub">Job status <span class="req">* required</span></div>
 <div class="grid"><div class="f full"><div class="checks">${st}</div></div>
-<div class="f full hovrow"><label>Handover</label><div class="checks"><label><input type="checkbox" name="${nm('handback')}">Asset handed back</label></div></div><div class="f full hovrow"><label>Tested?</label><div class="checks seg2"><label><input type="radio" name="${nm('tested')}" value="yes">Asset tested</label><label class="negopt"><input type="radio" name="${nm('tested')}" value="no">Asset unable to test</label></div><div class="xjntw" data-ntw="${n}" hidden><label style="margin-top:6px">Reason not tested</label><textarea name="${nm('notTestedWhy')}" style="min-height:50px"></textarea></div></div>
+<div class="f full hovrow"><label>Handover</label><div class="checks"><label><input type="checkbox" name="${nm('handback')}">Asset handed back</label></div></div><div class="f full hovrow"><label>Tested?</label><div class="checks seg2"><label><input type="radio" name="${nm('tested')}" value="yes">Asset tested</label><label class="negopt"><input type="radio" name="${nm('tested')}" value="no">Asset unable to test</label></div><div class="thow" data-thow="j${n}_" hidden><label style="margin-top:6px">How was it tested? <small>tick either or both</small></label><div class="checks"><label><input type="checkbox" data-thv="Motor">Motor</label><label><input type="checkbox" data-thv="Drill">Drill</label></div><input type="hidden" name="${nm('testedHow')}"></div><div class="xjntw" data-ntw="${n}" hidden><label style="margin-top:6px">Reason not tested</label><textarea name="${nm('notTestedWhy')}" style="min-height:50px"></textarea></div></div>
 ${ta('further','Further Work / Recommendations')}</div></div>
 </div>
 <div data-xpart="pics">
@@ -780,7 +784,6 @@ const showMotor=!more&&!!String(j.motor||'').trim();
 const showTask=!more&&!!String(j.task||'').trim();
 const issuesHtml=res==='notdone'?'':j.issues.map((x,q)=>`<div class="jprobbox" data-q="${q}"><div class="plbl"><span>${many?'Issue '+(q+1):'Issue found'}</span><button type="button" class="jissdel">Remove</button></div>
         <div class="micwrap"><textarea class="jnotes" placeholder="What's the issue?">${esc(x.text)}</textarea><button type="button" class="micbtn no-print" data-mic="jnotes" aria-label="Dictate">🎤</button></div>
-        <div class="qchips no-print" data-snippets="jnotes"><button type="button" data-s="Belt worn">Belt worn</button><button type="button" data-s="Sprockets worn">Sprockets worn</button><button type="button" data-s="Belt slack">Belt slack</button><button type="button" data-s="Wear strips worn">Wear strips worn</button></div>
         <div class="istatus" role="radiogroup" aria-label="Issue status"><button type="button" class="st fixed${x.status==='fixed'?' on':''}" data-s="fixed" aria-pressed="${x.status==='fixed'}">Fixed</button><button type="button" class="st temp${x.status==='temp'?' on':''}" data-s="temp" aria-pressed="${x.status==='temp'}">Temporary fix</button><button type="button" class="st open${x.status==='open'?' on':''}" data-s="open" aria-pressed="${x.status==='open'}">Not fixed</button></div>
         <div class="jph">${ph(x)}</div></div>`).join('');
 return`<div class="job open ${pick==='notdone'?'r-notdone':pick==='issue'?'r-issue':'r-ok'}" data-k="${j.k}"><div class="jhead"><b>Inspection ${i+1}</b>
@@ -992,7 +995,7 @@ function chkRead(v){if(!v)return null;let o=v;if(typeof v!=='object'){try{o=JSON
 function chkCount(c){const it=((c&&c.items)||[]).filter(x=>x.kind!=='note');const done=it.filter(x=>x.kind==='reading'?(String(x.r||'').trim()||x.v):x.v).length;return{done,all:it.length,bad:it.filter(x=>x.v==='bad').length};}
 function chkBtnHtml(c,attr){const k=chkCount(c);const full=k.done>=k.all;
 return`<div role="button" tabindex="0" class="chkbtn${full?' full':''}${k.bad?' bad':''}" ${attr}><span class="chkic">📋</span><span class="chkt"><b>Check sheet</b><small>${esc(c.title||'')}</small></span><span class="chkn">${k.done}/${k.all}${k.bad?`<em>${k.bad} not OK</em>`:''}</span><span class="go">›</span></div>`;}
-function chkPaint(){document.querySelectorAll('.chkslot').forEach(s=>{const pre=s.dataset.chkfor||'';const el=form.elements[pre+'checks'];const c=chkRead(el&&el.value);
+function chkPaint(){try{tkScanPaint();}catch(e){}document.querySelectorAll('.chkslot').forEach(s=>{const pre=s.dataset.chkfor||'';const el=form.elements[pre+'checks'];const c=chkRead(el&&el.value);
 s.innerHTML=(!pre&&!tabsOn()?tqBanner():'')+(c?(`<div role="button" tabindex="0" class="bfbtn" data-bopen="${pre}"><span class="chkic">🧭</span><span class="chkt"><b>Job briefing</b><small>${esc(c.brief||'What the ticket asks for')}</small></span>${(c.steps||[]).length?`<span class="chkn">${c.steps.filter(x=>x.done).length}/${c.steps.length}</span>`:''}<span class="go">›</span></div>`+((c.items||[]).length?chkBtnHtml(c,`data-chkopen="${pre}"`):'')):'');});try{jgPaintForms();}catch(e){}}
 function tqBanner(){if(mode==='view'||kind==='ppm')return'';const q=tqGet();if(!q.length)return'';return`<div role="button" tabindex="0" class="tqbar" data-tqopen><span>📚</span><span><b>${q.length} sorted ticket${q.length>1?'s':''} waiting</b><small>${esc(q.slice(0,3).map(x=>(x.parsed&&((x.parsed.assets||[])[0]||{}).machineName)||x.parsed.task||'Job').join(' · '))}</small></span><span class="go">›</span></div>`;}
 document.addEventListener('click',e=>{if(e.target.closest('[data-tqopen]')){e.preventDefault();tqOpen();}},true);
@@ -1091,7 +1094,7 @@ $('tAccept').textContent='Use for this report';$('tAddAsset').hidden=true;}else 
 {const br=parsed.brief||parsed.requested||'';const kp=parsed.keyPoints||[];const sf=((parsed.more||{}).safety||[]).slice(0,4);
 $('tBrief').hidden=!(br||kp.length);$('tBrief').innerHTML=(br||kp.length)?`<b>🧭 What this job wants you to do</b>${br?`<p>${esc(br)}</p>`:''}${kp.length?`<ol>${kp.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${sf.length?`<div class="tbsafe">⚠️ ${sf.map(esc).join(' · ')}</div>`:''}`:'';
 const cs=parsed.checkSheet;$('tChk').hidden=!cs;$('tChk').innerHTML=cs?`<b>📋 This job has a check sheet – ${cs.items.length} checks</b><span>${esc(cs.title||'')}</span><ul>${cs.items.slice(0,5).map(x=>`<li>${esc(x.t)}${x.kind==='reading'?` <small>(${esc(chkExp(x)||'reading')})</small>`:''}</li>`).join('')}${cs.items.length>5?`<li class="more">…and ${cs.items.length-5} more</li>`:''}</ul><small>It opens as soon as you tap <i>${scanFor==='job'?'Use for this report':'Add inspection'}</i> – tick each one off as you go.</small>`:'';}
-{const want=scanForcePpm?'ppm':parsed.ticketType==='inspection'?'ppm':parsed.ticketType==='job'?'job':scanFor;scanForcePpm=false;if(ticketDraft)ticketDraft.route=want;tRoutePaint();}
+{const want=scanForcePpm?'ppm':(parsed.ticketSure===false)?scanFor:parsed.ticketType==='inspection'?'ppm':parsed.ticketType==='job'?'job':scanFor;scanForcePpm=false;if(ticketDraft)ticketDraft.route=want;tRoutePaint();}
 $('ticketModal').classList.add('show');}
 function tRoutePaint(){let el=$('tRoute');if(!el){el=document.createElement('div');el.id='tRoute';el.className='troute';$('tBrief').before(el);}
 const r=ticketDraft&&ticketDraft.route||scanFor;const insp=r==='ppm';
@@ -1099,10 +1102,11 @@ el.innerHTML=`<span>${insp?'📋':'🔧'}</span><span><b>${insp?'This is an insp
 const n=((ticketDraft&&ticketDraft.parsed&&ticketDraft.parsed.assets)||[]).length;const acc=$('tAccept');if(acc)acc.textContent=insp?(n>1?'Add '+n+' inspections':'Add inspection'):'Use for this report';$('tAddAsset').hidden=!insp;}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-troute]');if(!b||!ticketDraft)return;ticketDraft.route=b.dataset.troute;tRoutePaint();});
 function jobTicketApply(d,parsed,show){const pre=(typeof scanJob!=='undefined'&&scanJob>1)?'j'+scanJob+'_':'';const cs=chkFromParsed(parsed);
+{const m=form.elements[pre+'tkScanned'];if(m){m.value='1';m.dispatchEvent(new Event('input',{bubbles:true}));}}
 fillJobFromTicket(d,parsed);
 if(cs){const el=form.elements[pre+'checks'];if(el){el.value=JSON.stringify(cs);el.dispatchEvent(new Event('input',{bubbles:true}));if(typeof save==='function')save(true);}chkPaint();
 if(show){const n=pre?Number(pre.slice(1,-1)):1;if(tabsOn())setTimeout(()=>tabGo('job','ov',n),200);if(cs.items.length)setTimeout(()=>chkOpen(pre),450);else if(!tabsOn())setTimeout(()=>{const s=document.querySelector(`.chkslot[data-chkfor="${pre}"] .bfbtn`);if(s){s.scrollIntoView({block:'center',behavior:'smooth'});s.classList.add('pulse');setTimeout(()=>s.classList.remove('pulse'),2400);}},300);}}
-else chkPaint();}
+else chkPaint();try{tkScanPaint();}catch(e){}}
 function ticketD(parsed,photo){motorFix(parsed);return{wo:parsed.wo||'',task:parsed.task||'',requested:parsed.requested||'',assets:(parsed.assets||[]).map(a=>({flocName:a.flocName||'',motor:a.motor||a.tag||'',extra:a.extra||''})),photo};}
 const TQ_KEY='mayday-ticket-queue';
 function tqGet(){try{return JSON.parse(localStorage.getItem(TQ_KEY)||'[]')||[];}catch(e){return[];}}
@@ -1259,6 +1263,16 @@ try{const r=await gs('aiStatus');const v={on:!!(r&&r.on),feats:(r&&r.feats)||nul
 function aiPaint(){AI_KEYS.forEach(k=>document.body.classList.toggle('ai-'+k,aiOkNow(k)&&HAS_GS));}
 async function aiOk(k){await aiRefresh();return netOnline()&&aiOkNow(k);}
 async function aiAvailable(){return aiOk('aiTicket');}
+function ticketKind(p,sure){p=p||{};const t0=String(p.ticketType||'').toLowerCase();if(/insp|ppm|check|prevent|planned/.test(t0))return'inspection';if(/job|repair|break|correct|fault/.test(t0))return'job';
+const h=p.header||{},mo=p.more||{};const head=[h.workType,h.activity,h.plan].join(' ');const words=[p.task,p.requested,head,p._text].join(' ');let ins=0,job=0;
+if(/\bPM0?2\b|\bPM0?6\b|prevent|routine|inspection|\bPPM\b|planned\s*maint|condition\s*monitor|lubric/i.test(head))ins+=2;
+if(/\bPM0?1\b|break\s*down|corrective|repair|emergency|\bfault\b|urgent|defect/i.test(head))job+=2;
+if(/\binspect(ion)?s?\b|\bPPM\b|check\s*-?sheet|checklist|\bservice\b|routine|\bweekly\b|\bmonthly\b|\bquarterly\b|\bannual\b|\b\d{1,3}[\s-]?(D|DAY|DAYS|W|WK|WEEK|M|MTH|MONTH)\b(?![a-z])/i.test(String(p.task||'')+' '+String(p.requested||'')))ins+=2;
+if(/\bbroken\b|break\s*down|not working|\bfault(y)?\b|\brepair\b|\breplace\b|\bfix\b|\bleak(ing)?\b|\bjammed?\b|\btripp(ing|ed)\b|\bnoisy\b|\bdamaged?\b/i.test(String(p.task||'')+' '+String(p.requested||'')))job+=2;
+if(mo.freqDays||h.plan)ins+=1;
+if(p.checkSheet)ins+=2;
+const st=(mo.steps||[]).map(String);if(st.length>=3&&st.filter(x=>/\b(check|inspect|measure|record|verify|examine|grease|lubricate)\b/i.test(x)).length>=Math.ceil(st.length*0.6))ins+=1;
+const need=sure?3:2;if(ins-job>=need)return'inspection';if(job-ins>=need)return'job';return'';}
 function fromAi(ai){const A=(ai&&ai.assets)||[];const tags=assetCodes(A.map(a=>a.mNumber||'').concat(ai.mNumbers||[]).join(' ')+' '+[ai.shortText,ai.handwrittenNotes].concat(ai.safety||[],ai.steps||[],A.map(a=>a.equipmentText||'')).join(' '));
 const h={priority:ai.priority||'',workType:ai.workType||'',activity:ai.activityType||'',plan:ai.maintenancePlan||'',planDesc:'',item:String(ai.maintenanceItem||'').replace(/\s/g,''),start:ai.startDate||'',finish:ai.finishDate||''};
 const assets=A.map(a=>{const t=assetCodes(a.mNumber)[0]||'';return{floc:a.functionalLocation||'',flocName:a.area||'',motor:String(a.equipmentNo||'').replace(/\s/g,''),equipDesc:a.equipmentText||'',
@@ -1266,7 +1280,8 @@ tag:t,equipNo:String(a.equipmentNo||'').replace(/\s/g,''),line:a.line||'',machin
 extra:[a.functionalLocation&&('Functional Location: '+a.functionalLocation),a.equipmentText&&('Equipment: '+a.equipmentText),h.workType&&('Work Type: '+h.workType),h.priority&&('Priority: '+h.priority),h.activity&&('Maint. Activity Type: '+h.activity),h.plan&&('Maintenance Plan: '+h.plan),h.start&&('Basic Start Date: '+h.start),ai.handwrittenNotes&&('Handwritten: '+ai.handwrittenNotes)].filter(Boolean).join('\n')};});
 const fq=String(ai.frequencyDays||'').match(/\d+/);
 const cs=ai.checkSheet||{};const csItems=(cs.items||[]).filter(x=>x&&String(x.text||'').trim()).slice(0,80).map(x=>({t:String(x.text).trim().slice(0,200),kind:/read/i.test(x.kind||'')?'reading':/note/i.test(x.kind||'')?'note':'check',unit:String(x.unit||'').slice(0,12),exp:String(x.expected||'').slice(0,40)}));
-return{wo:String(ai.workOrder||'').replace(/\s/g,''),task:ai.shortText||'',requested:String(ai.workRequested||'').trim(),assets,header:h,extra:'',ok:!!(ai.workOrder||assets.length),ai:true,ticketType:/insp|ppm|check/i.test(String(ai.ticketType||''))?'inspection':(ai.ticketType?'job':''),simpleSteps:(ai.simpleSteps||[]).map(x=>String(x||'').trim()).filter(Boolean).slice(0,15),brief:String(ai.brief||'').trim().slice(0,600),keyPoints:(ai.keyPoints||[]).map(x=>String(x||'').trim()).filter(Boolean).slice(0,6),checkSheet:(cs.present!==false&&csItems.length>=2)?{title:String(cs.title||'Check sheet').slice(0,80),items:csItems}:null,_text:JSON.stringify(ai),
+const tkArgs={ticketType:ai.ticketType,header:h,task:ai.shortText,requested:ai.workRequested,more:{freqDays:fq?fq[0]:'',steps:ai.steps||[]},checkSheet:csItems.length>=2,_text:[ai.workType,ai.activityType,ai.maintenancePlan,ai.shortText,ai.workRequested].join(' ')};
+return{wo:String(ai.workOrder||'').replace(/\s/g,''),task:ai.shortText||'',requested:String(ai.workRequested||'').trim(),assets,header:h,extra:'',ok:!!(ai.workOrder||assets.length),ai:true,ticketType:ticketKind(tkArgs),ticketSure:!!ticketKind(tkArgs,true),simpleSteps:(ai.simpleSteps||[]).map(x=>String(x||'').trim()).filter(Boolean).slice(0,15),brief:String(ai.brief||'').trim().slice(0,600),keyPoints:(ai.keyPoints||[]).map(x=>String(x||'').trim()).filter(Boolean).slice(0,6),checkSheet:(cs.present!==false&&csItems.length>=2)?{title:String(cs.title||'Check sheet').slice(0,80),items:csItems}:null,_text:JSON.stringify(ai),
 more:{tags,freqDays:fq?fq[0]:'',shortText:ai.shortText||'',safety:(ai.safety||[]).slice(0,8),tools:(ai.tools||[]).slice(0,12),steps:(ai.steps||[]).slice(0,20),
 parts:(ai.parts||[]).map(p=>({material:String(p.material||'').replace(/\s/g,''),desc:p.description||'',bin:p.bin||'',plantStore:p.storeLocation||'',nonStock:!!p.nonStock,qty:String(p.qtyRequired||'').trim(),unit:String(p.unit||'').trim()})).filter(p=>p.material||p.desc).slice(0,20)}};}
 function scanPrep(f){return readFile(f).then(raw=>shrinkURL(raw,1400,.78));}
@@ -1275,7 +1290,7 @@ try{const raw=await readFile(file);const photo=(preps&&preps[0])?await preps[0].
 if(await aiAvailable()){try{const big=(more||[]).length>=10;let pics=[];
 if(preps&&preps.length){pics=(await Promise.all(preps.map(p=>p.catch(()=>null)))).filter(Boolean);if(big)pics=await Promise.all(pics.map(d=>shrinkURL(d,1280,.72).catch(()=>d)));}
 if(!pics.length){pics=[await shrinkURL(raw,big?1280:1400,big?.72:.78)];for(const f2 of(more||[]).slice(0,SCAN_MAX-1)){try{pics.push(await shrinkURL(await readFile(f2),big?1280:1400,big?.72:.78));}catch(e){}}}
-if(pics.length>1){toast('Reading '+pics.length+' pages and sorting them into jobs…');const r=await gs('aiSortTickets',pics,scanSiteCtx());const jobs=(r.jobs||[]).filter(j=>j.pages&&j.pages.length);
+if(pics.length>1&&asCapturing){toast('Reading '+pics.length+' pages and sorting them into jobs…');const r=await gs('aiSortTickets',pics,scanSiteCtx());const jobs=(r.jobs||[]).filter(j=>j.pages&&j.pages.length);
 const sk=(r.skipped||[]);if(jobs.length===1){const pg=pics[jobs[0].pages[0]-1]||photo;if(asCapturing){asScanned([{parsed:fromAi(jobs[0].ticket),photo:pg,pages:jobs[0].pages}],sk);return;}if(sk.length)setTimeout(()=>toast('Left out page '+sk.map(s=>s.page).join(', ')+(sk[0].why?' – '+sk[0].why:'')),1200);showTicketModal(fromAi(jobs[0].ticket),pg);return;}
 if(jobs.length>1){const out=[];for(const j of jobs){const pg=pics[j.pages[0]-1];let th=null;try{th=pg?await shrinkURL(pg,520,.7):null;}catch(e){}out.push({parsed:fromAi(j.ticket),photo:pg,thumb:th,pages:j.pages});}if(asCapturing){asScanned(out,sk);return;}sortShow(out,sk,false);return;}}
 const ai=await gs('aiReadTicket',pics,scanSiteCtx());if(asCapturing){asScanned([{parsed:fromAi(ai),photo}],[]);return;}showTicketModal(fromAi(ai),photo);return;}
@@ -1288,30 +1303,37 @@ try{const im=await loadImage(await readFile(extra[i]));const c=regionCanvas(im,c
 const all=MaydayTicket.parseJobTicket(text);
 ['wo','task','client','site','line'].forEach(k=>{if(!all[k]&&parsed[k])all[k]=parsed[k];});if(!(all.assets||[]).length)all.assets=parsed.assets;
 all.ok=all.ok||parsed.ok;all._text=text;try{all.more=ticketExtras(text);}catch(e){all.more=parsed.more||{};}parsed=all;}
+if(!parsed.ticketType)try{const ta={header:parsed.header,task:parsed.task,requested:parsed.requested,more:parsed.more,checkSheet:!!parsed.checkSheet,_text:''};parsed.ticketType=ticketKind(ta);parsed.ticketSure=!!ticketKind(ta,true);}catch(e){}
 if(asCapturing){asScanned([{parsed,photo}],[]);return;}showTicketModal(parsed,photo);}
 catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');if(asCapturing)asScanFailed('');toast(/load|scanner|ocr|tesseract|failed to fetch|network/i.test(m)?'Could not load the ticket scanner. Try again when you have signal (it is saved on the phone after the first time).':(m||'Could not read that photo'));}}
 $('scanTicket').addEventListener('click',()=>{scanFor='ppm';scanForcePpm=true;if(qsCan())qsOpen();else $('ticketFile').click();});
 let scanJob=1,scanForcePpm=false;
-document.addEventListener('click',e=>{const b=e.target.closest('[data-scan]');if(!b)return;scanForcePpm=false;scanFor=b.dataset.scan==='job'?'job':'ppm';scanJob=+(b.dataset.scanjob||1);if(qsCan())qsOpen();else $('ticketFile').click();});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-scan]');if(!b)return;scanForcePpm=false;scanFor=b.dataset.scan==='job'?'job':'ppm';scanJob=+(b.dataset.scanjob||1);if(scanFor==='job'&&tkScanned(scanJob>1?'j'+scanJob+'_':'')){toast('This job already has its ticket – add a new job for the next one');tkScanPaint();return;}if(scanPages.length>SCAN_MAX_JOB&&!asCapturing){toast('Finish or cancel the pages already waiting first');scanTray();scanPaint();scanTray().classList.add('show');return;}if(qsCan())qsOpen();else $('ticketFile').click();});
 const SCAN_MAX=24;let scanPages=[];
+const SCAN_MAX_JOB=6,SCAN_JOB_MSG="Scan every sheet for this job (up to 6). Only this job's ticket: add a new job for the next one. Reading isn't 100% accurate, so check it over.";
+function scanMaxNow(){return(typeof asCapturing!=='undefined'&&asCapturing)?SCAN_MAX:SCAN_MAX_JOB;}
+function tkScanned(pre){const m=form.elements[(pre||'')+'tkScanned'];return!!(m&&m.value);}
+function tkScanPaint(){const h=document.querySelector('#form [data-scanhero="job"]');const one=tkScanned('');if(h)h.hidden=one;
+document.querySelectorAll('#form .xjscan[data-scanjob]').forEach(b=>{b.hidden=tkScanned('j'+b.dataset.scanjob+'_');});
+document.querySelectorAll('#form [data-tkdone]').forEach(d=>{const on=tkScanned(d.dataset.tkdone);d.hidden=!on;if(on&&!d.innerHTML)d.innerHTML='<b>✓ Ticket scanned for this job</b><span>Got another job? Add a new job for its ticket.</span>';});}
 function scanSiteCtx(){try{const f=(typeof kind!=='undefined'&&kind==='ppm'&&typeof pform!=='undefined')?pform:form;return{client:String((f.client&&f.client.value)||'').trim(),site:String((f.site&&f.site.value)||'').trim()};}catch(e){return{};}}
 function scanTray(){let s=$('scanTray');if(!s){s=document.createElement('div');s.id='scanTray';s.className='helpsheet no-print';s.innerHTML='<div class="hsin" role="dialog" aria-modal="true"></div>';document.body.appendChild(s);
 const cam=document.createElement('input');cam.type='file';cam.accept='image/*';cam.setAttribute('capture','environment');cam.id='ticketCam';cam.hidden=true;document.body.appendChild(cam);
 cam.addEventListener('change',e=>{const fl=[...(e.target.files||[])];e.target.value='';scanAdd(fl);});
 s.addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;const a=b.dataset.st;
-if(a==='cam'){if(scanPages.length>=SCAN_MAX){toast(SCAN_MAX+' pages is the most');return;}if(qsCan()){s.classList.remove('show');qsOpen();}else $('ticketCam').click();}
+if(a==='cam'){if(scanPages.length>=scanMaxNow()){toast(scanMaxNow()+' pages is the most');return;}if(qsCan()){s.classList.remove('show');qsOpen();}else $('ticketCam').click();}
 else if(a==='lib'){$('ticketFile').click();}
 else if(a==='rm'){const gone=scanPages.splice(+b.dataset.i,1);scanDrop(gone.map(x=>x.id));scanPaint();if(!scanPages.length)s.classList.remove('show');}
 else if(a==='cancel'){const gone=scanPages;scanPages=[];scanDrop(gone.map(x=>x.id));s.classList.remove('show');asScanCancel();}
 else if(a==='read'){if(scanPages.length)scanReadNow();}});}
 return s;}
-function scanAdd(files){const room=SCAN_MAX-scanPages.length;if(files.length>room)toast('Only '+SCAN_MAX+' pages – the first '+room+' were added');
+function scanAdd(files){const mx=scanMaxNow(),room=mx-scanPages.length;if(files.length>room)toast('Only '+mx+' pages – the first '+Math.max(0,room)+' were added');
 files.slice(0,Math.max(0,room)).forEach(f=>{const x={id:qsId(),file:f,url:URL.createObjectURL(f)};x.prep=scanPrep(f);x.prep.catch(()=>{});scanPages.push(x);scanKeep(x);});if(!scanPages.length)return;if(qs&&$('qsView')&&$('qsView').classList.contains('show')){qsPaint();return;}scanPaint();scanTray().classList.add('show');}
 function scanPaint(){const s=scanTray();const n=scanPages.length;
-s.querySelector('.hsin').innerHTML=`<h3>📄 Job ticket – ${n} page${n===1?'':'s'}</h3>
-      <p class="hsb">Photograph <b>every page</b> (up to ${SCAN_MAX}). <b>Got a pile of tickets?</b> Add them all, in any order – even mixed with other paperwork. The AI sorts them into jobs.</p>
+s.querySelector('.hsin').innerHTML=`<h3>📄 Job ticket – ${n} of ${scanMaxNow()} page${scanMaxNow()===1?'':'s'}</h3>
+      ${scanMaxNow()===SCAN_MAX?`<p class="hsb">Photograph <b>every page</b> (up to ${SCAN_MAX}). <b>Got a pile of tickets?</b> Add them all, in any order – even mixed with other paperwork. The AI sorts them into jobs.</p>`:`<p class="scanjobmsg">${esc(SCAN_JOB_MSG)}</p>`}
       <div class="scanpages">${scanPages.map((p,i)=>`<div class="scanpg"><img src="${safeSrc(p.url)}" alt=""><span>${i+1}</span><button type="button" data-st="rm" data-i="${i}" aria-label="Remove page ${i+1}">×</button></div>`).join('')}</div>
-      <div class="aibtns"><button type="button" class="hsok ghost" data-st="cam" ${n>=SCAN_MAX?'disabled':''}>📷 Next page</button><button type="button" class="hsok ghost" data-st="lib" ${n>=SCAN_MAX?'disabled':''}>🖼 From photos</button></div>
+      <div class="aibtns"><button type="button" class="hsok ghost" data-st="cam" ${n>=scanMaxNow()?'disabled':''}>📷 Next page</button><button type="button" class="hsok ghost" data-st="lib" ${n>=scanMaxNow()?'disabled':''}>🖼 From photos</button></div>
       <div class="aibtns"><button type="button" class="hsok ghost" data-st="cancel">Cancel</button><button type="button" class="hsok" data-st="read" ${n?'':'disabled'}>Read ${n} page${n===1?'':'s'}</button></div>`;}
 $('ticketFile').addEventListener('change',e=>{const fl=[...(e.target.files||[])];e.target.value='';if(fl.length)scanAdd(fl);});
 function qsOtsu(hist,n){let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sB=0,wB=0,best=-1,t=128;
@@ -1380,6 +1402,7 @@ function qsEl(){let v=$('qsView');if(v)return v;v=document.createElement('div');
 v.innerHTML=`<canvas id="qsPrev" aria-hidden="true"></canvas><canvas id="qsOver" aria-hidden="true"></canvas><div class="qsflash" id="qsFlash"></div>
 <div class="qstop"><button type="button" class="qsx" data-qs="close" aria-label="Close quick scan">✕</button><button type="button" class="qstorch" data-qs="torch" id="qsTorch" hidden aria-pressed="false" aria-label="Turn the torch on">🔦</button><div class="qsmode" id="qsMode" role="radiogroup" aria-label="How photos are taken"><span class="qsknob" aria-hidden="true"></span><button type="button" role="radio" data-qs="mode" data-m="auto" aria-checked="true">Auto</button><button type="button" role="radio" data-qs="mode" data-m="manual" aria-checked="false">Manual</button></div></div>
 <span class="qscount" id="qsCount" aria-live="polite">0</span>
+<div class="qsjobmsg" id="qsJobMsg" hidden></div>
 <div class="qshint" id="qsHint" aria-live="polite">Starting the camera…</div>
 <div class="qsstrip" id="qsStrip"></div>
 <div class="qsbar"><button type="button" class="qsside" data-qs="undo" id="qsUndo">↶ Undo</button><button type="button" class="qsshoot" data-qs="shoot" aria-label="Take the photo now"><span></span></button><button type="button" class="qsside qsdone" data-qs="done" id="qsDone">Done</button></div>
@@ -1440,8 +1463,8 @@ function qsLayout(){qsPrevT=-1;qsDrawPrev(true);const o=$('qsOver');if(o&&qs)qsO
 ['resize','orientationchange'].forEach(ev=>window.addEventListener(ev,()=>{if(qs)setTimeout(qsLayout,60);}));
 if(window.visualViewport)window.visualViewport.addEventListener('resize',()=>{if(qs)setTimeout(qsLayout,60);});
 function qsHint(t,cls){const h=$('qsHint');if(h&&h.textContent!==t){h.textContent=t;}if(h)h.className='qshint'+(cls?' '+cls:'');}
-function qsPaint(){if(!qs)return;const n=scanPages.length;$('qsCount').textContent=n?(n+' saved'+(n>=SCAN_MAX?' (full)':'')):'No pages yet';
-$('qsView').classList.toggle('man',!qs.auto);$('qsMode').querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-checked',String((b.dataset.m==='auto')===qs.auto)));
+function qsPaint(){if(!qs)return;const n=scanPages.length;$('qsCount').textContent=n?(n+' of '+scanMaxNow()+' saved'+(n>=scanMaxNow()?' (full)':'')):'No pages yet';
+$('qsView').classList.toggle('man',!qs.auto);{const jm=$('qsJobMsg');if(jm){const on=scanMaxNow()===SCAN_MAX_JOB;jm.hidden=!on;if(on)jm.textContent=SCAN_JOB_MSG;}}$('qsMode').querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-checked',String((b.dataset.m==='auto')===qs.auto)));
 $('qsUndo').disabled=!n;$('qsDone').textContent=n?'Done ('+n+')':'Done';
 $('qsStrip').innerHTML=scanPages.map((p,i)=>`<img src="${safeSrc(p.url)}" alt="Page ${i+1}">`).join('');const st=$('qsStrip');st.scrollLeft=st.scrollWidth;}
 function qsOutline(q,col){const c=$('qsOver'),vid=$('qsVid');if(!c||!vid)return;if(qs){if(col)qs.col=col;col=col||qs.col;}col=col||'rgba(255,200,0,1)';const{cw,ch,dpr}=qsFitCanvas(c);
@@ -1461,20 +1484,20 @@ for(let y=1;y<S-1;y++)for(let X=1;X<S-1;X++){const i=y*S+X,l=4*g[i]-g[i-1]-g[i+1
 function qsLoop(){if(!qs||!qs.stream)return;qs.timer=setTimeout(qsLoop,95);if(qs.busy||document.visibilityState==='hidden')return;
 let f;try{f=qsFrame();}catch(e){return;}if(!f)return;const now=Date.now();const q=qsDetect(f.g,f.W,f.H);if(q){q.W=f.W;q.H=f.H;}qs.quad=q;qs.frame=f;
 if(!q){qs.hist=[];if(!qs.goneAt)qs.goneAt=now;if(now-qs.goneAt>QS_GONE){qs.armed=true;}qsOutline(null);
-qsHint(scanPages.length>=SCAN_MAX?SCAN_MAX+' pages is the most – tap Done':(scanPages.length?'Put the next ticket in view':'Point the camera at a ticket')+(qs.auto?'':', then tap the big button'));return;}
-qs.goneAt=0;if(!qs.auto){qsOutline(q,'rgba(255,255,255,1)');if(now>=qs.holdUntil)qsHint(scanPages.length>=SCAN_MAX?SCAN_MAX+' pages is the most – tap Done':'Ticket found – tap the big button to take it');qs.hist=[];return;}
+qsHint(scanPages.length>=scanMaxNow()?scanMaxNow()+' pages is the most – tap Done':(scanPages.length?'Put the next ticket in view':'Point the camera at a ticket')+(qs.auto?'':', then tap the big button'));return;}
+qs.goneAt=0;if(!qs.auto){qsOutline(q,'rgba(255,255,255,1)');if(now>=qs.holdUntil)qsHint(scanPages.length>=scanMaxNow()?scanMaxNow()+' pages is the most – tap Done':'Ticket found – tap the big button to take it');qs.hist=[];return;}
 qs.hist.push({t:now,pts:q.pts});qs.hist=qs.hist.filter(h=>now-h.t<=QS_STEADY+200);
 const tol=f.W*0.025,old=qs.hist.filter(h=>now-h.t>=QS_STEADY);const moved=qs.hist.some(h=>h.pts.some((p,i)=>Math.hypot(p[0]-q.pts[i][0],p[1]-q.pts[i][1])>tol));
 const steady=!!old.length&&!moved;const sig=qsSig(f.g,f.W,f.H,q.pts);
 if(!qs.armed&&steady&&qsSigDiff(sig,qs.lastSig)>QS_DUP)qs.armed=true;
 const seen=scanPages.some(p=>p.sig&&qsSigDiff(p.sig,sig)<=QS_DUP);
 if(!qs.armed||seen){qsOutline(q,'rgba(46,160,67,1)');qsHint(seen&&qs.armed?'Already got this one – put the next ticket down (or tap the button to add it again)':'✓ Saved – put the next ticket down','ok');return;}
-if(scanPages.length>=SCAN_MAX){qsOutline(q,'rgba(255,255,255,1)');qsHint(SCAN_MAX+' pages is the most – tap Done');return;}
+if(scanPages.length>=scanMaxNow()){qsOutline(q,'rgba(255,255,255,1)');qsHint(scanMaxNow()+' pages is the most – tap Done');return;}
 if(!steady||now<qs.holdUntil){qsOutline(q,'rgba(255,200,0,1)');qsHint('Hold still…');return;}
 let sh=0;try{sh=qsSharp(q);}catch(e){sh=999;}qs.sharpMax=Math.max(qs.sharpMax*0.97,sh);
 if(sh<Math.max(20,qs.sharpMax*0.45)){qsOutline(q,'rgba(255,200,0,1)');qsHint('Hold still – focusing…');return;}
 qsShoot(false,q,sig);}
-async function qsShoot(manual,q,sig){if(!qs||qs.busy)return;if(scanPages.length>=SCAN_MAX){toast(SCAN_MAX+' pages is the most');return;}const vid=$('qsVid');if(!vid||!vid.videoWidth)return;
+async function qsShoot(manual,q,sig){if(!qs||qs.busy)return;if(scanPages.length>=scanMaxNow()){toast(scanMaxNow()+' pages is the most');return;}const vid=$('qsVid');if(!vid||!vid.videoWidth)return;
 qs.busy=true;try{q=q||qs.quad;const f=qs.frame;if(q&&!sig&&f)sig=qsSig(f.g,f.W,f.H,q.pts);
 const url=q?qsWarp(vid,q):qsWhole(vid);qsCue();const file=dataFile(url,'ticket-'+qsId()+'.jpg');
 const x={id:qsId(),file,url:URL.createObjectURL(file),sig:sig||null,qs:1};x.prep=Promise.resolve(url);scanPages.push(x);scanKeep(x);
@@ -1512,11 +1535,21 @@ function isWalkersForm(fm){if(!fm||!fm.client)return false;const c=fm.client.val
 function tidyPermitFields(f){if(!f)return f;if(typeof f.permitExtra==='string'){const s=f.permitExtra.trim();if(!s)delete f.permitExtra;else{try{f.permitExtra=JSON.parse(s);}catch(e){delete f.permitExtra;}}}if(f.permitExtra&&typeof f.permitExtra==='object'&&!Object.keys(f.permitExtra).length)delete f.permitExtra;if(!String(f.permitUrl||'').trim())delete f.permitUrl;else f.permitUrl=String(f.permitUrl).trim();return f;}
 function writePermitFields(fm,f){if(!fm||!fm.permitExtra)return;setTimeout(()=>{if(typeof xjSync==='function')xjSync();if(typeof startPaint==='function'&&startOn)startPaint();},0);const ex=f&&f.permitExtra;fm.permitExtra.value=ex?(typeof ex==='string'?ex:JSON.stringify(ex)):'';if(fm.permitUrl)fm.permitUrl.value=(f&&f.permitUrl)||'';renderPermitDetails(fm);syncPermitScan(fm);}
 function syncPermitScan(fm){if(!fm)return;fm.classList.remove('nowalkers');}
+const PERMIT_KINDS=[['confined',/confined/i,'A confined space permit was also used on this job.'],['hotwork',/\bhot\s*-?\s*work/i,'A hot work permit was also used on this job.'],['height',/work(ing)?\s+at\s+height|\bwah\b|\bheight/i,'A working at height permit was also used on this job.'],['roof',/\broof/i,'A roof access permit was also used on this job.']];
+const PERMIT_LOTO=/\bloto\b|lock\s*-?\s*out|tag\s*-?\s*out|isolation/i;
+function permitSentences(ex,withType){if(!ex||typeof ex!=='object')return[];const out=[],seen={};
+const iso=(Array.isArray(ex.isolations)?ex.isolations:[]).map(x=>String(x||'').trim()).filter(Boolean),hz=(Array.isArray(ex.hazards)?ex.hazards:[]).map(x=>String(x||'').trim()).filter(Boolean),sf=Array.isArray(ex.safety)?ex.safety.map(String):[];
+if(withType&&String(ex.permitType||'').trim())out.push('Permit type: '+String(ex.permitType).trim().replace(/\.$/,'')+'.');
+if(iso.length||hz.some(h=>PERMIT_LOTO.test(h)))out.push('LOTO was applied to this job'+(iso.length?' (isolations: '+iso.join(', ')+')':'')+'.');
+hz.forEach(h=>{if(/authority to work|permit to work/i.test(h)||PERMIT_LOTO.test(h))return;const k=PERMIT_KINDS.find(x=>x[1].test(h));if(k){if(!seen[k[0]]){seen[k[0]]=1;out.push(k[2]);}return;}
+const nm=h.replace(/\s*certificate\s*$/i,'').trim();if(nm&&!seen['c:'+nm.toLowerCase()]){seen['c:'+nm.toLowerCase()]=1;out.push((/^[aeiou]/i.test(nm)?'An ':'A ')+nm+' certificate was also used on this job.');}});
+PERMIT_KINDS.forEach(k=>{if(sf.includes(k[0])&&!seen[k[0]]){seen[k[0]]=1;out.push(k[2]);}});return out;}
+function permitSentHtml(ex){const ps=permitSentences(ex,false);return ps.length?'<div class="psent"><b>From the permit</b><ul>'+ps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'';}
 function renderPermitDetails(fm){const box=fm.querySelector('.pdetails');if(!box)return;let ex=null;try{ex=fm.permitExtra&&fm.permitExtra.value?JSON.parse(fm.permitExtra.value):null;}catch(e){ex=null;}const url=(fm.permitUrl&&fm.permitUrl.value)||(ex&&ex.url)||'';if(!ex&&!url){box.hidden=true;box.querySelector('.pdetbody').innerHTML='';return;}
 const rows=[['Type',ex&&ex.permitType],['Valid from',ex&&ex.startsOn],['Valid to',ex&&ex.expiresOn],['Supervisor',ex&&ex.supervisor],['Job',ex&&ex.jobDetails],['Workers',ex&&ex.workers&&ex.workers.length&&ex.workers.join(', ')],['Isolations',ex&&ex.isolations&&ex.isolations.length&&ex.isolations.join(', ')],['Certificates',ex&&ex.hazards&&ex.hazards.length&&ex.hazards.join(', ')]]
-.filter(x=>x[1]);
+.filter(x=>x[1]).filter(x=>!(permitSentences(ex).length&&(x[0]==='Isolations'||x[0]==='Certificates')));
 const href=url?esc(url):'';
-box.querySelector('.pdetbody').innerHTML='<div class="psummary">'+rows.map(([l,v],i)=>'<div class="psrow'+(String(v).length>42||l==='Job'||l==='Isolations'||l==='Certificates'?' full':'')+'"><span>'+esc(l)+'</span><b>'+esc(v)+'</b></div>').join('')+(href?'<div class="psrow full"><a href="'+href+'" target="_blank" rel="noopener">Open e-PTW permit</a></div>':'')+'</div>';
+box.querySelector('.pdetbody').innerHTML=permitSentHtml(ex)+'<div class="psummary">'+rows.map(([l,v],i)=>'<div class="psrow'+(String(v).length>42||l==='Job'||l==='Isolations'||l==='Certificates'?' full':'')+'"><span>'+esc(l)+'</span><b>'+esc(v)+'</b></div>').join('')+(href?'<div class="psrow full"><a href="'+href+'" target="_blank" rel="noopener">Open e-PTW permit</a></div>':'')+'</div>';
 box.hidden=false;box.classList.remove('shut');}
 document.addEventListener('click',e=>{
 const b=e.target.closest('[data-permit-scan]');if(!b)return;const fm=b.closest('form');openPermitScan(fm);});
@@ -1597,7 +1630,7 @@ if(typeof renderChips==='function')renderChips(fm);
 closePermitModal();
 if(kind==='ppm'&&fm===pform)psave(true);else if(fm===form)save(true);
 toast('Permit '+no+' added'+(ticked.length?' · ticked '+ticked.join(', '):''));});
-if(window.__demo){window.__maydayOpenPermitScan=openPermitScan;window.__maydayShowPermitConfirm=showPermitConfirm;window.__maydayLookupPermitUrl=lookupPermitUrl;window.__maydayDecodeQr=decodeQrSource;}
+if(window.__demo){window.__maydayPermitSentences=permitSentences;window.__maydayRenderPermit=renderPermitDetails;window.__maydayTicketKind=ticketKind;window.__maydayOpenAssetFromReport=(inp,m)=>openAssetFromReport(inp,m);window.__maydayNav=()=>({hist:navHist.slice(),mode});window.__maydayOpenPermitScan=openPermitScan;window.__maydayShowPermitConfirm=showPermitConfirm;window.__maydayLookupPermitUrl=lookupPermitUrl;window.__maydayDecodeQr=decodeQrSource;}
 async function ppmSubmit(){if(busy)return;
 const f=collectP(),jobs=pjobs.filter(jobHas);
 jobsEl.querySelectorAll('.job.missing').forEach(x=>x.classList.remove('missing'));
@@ -1644,9 +1677,9 @@ asset:['Asset No. / Motor','The tag or number on the asset – the M-number is b
 jobNo:['Job / WO no.','The work-order number from the job ticket or SAP. Scanning the ticket fills it in.',['42001406735','WO 42001422523']],
 date:['Date','The day the work was done. It is today unless you change it.',['Night shift finishing after midnight? Use the date you started.']],
 engineers:['Team on job','Everyone from Mayday who worked on it. Tap names, add anyone else at the bottom.',['Joshua C, Clive P','Joshua C + agency fitter (type their name)']],
-tStart:['Times','When you started and finished on this job. Use the quick picks or tap the box.',['07:00 – 14:00','22:15 – 03:40 (nights)']],
+tStart:['Times','When you started and finished on this job. Tap the box to set the time.',['07:00 – 14:00','22:15 – 03:40 (nights)']],
 type_breakdown:['Job type','Pick what kind of job it was. You can pick more than one.',['Breakdown – line stopped, called out','Planned maint. – PPM / SAP work order','Project / install – new kit or modification','Fabrication / welding – made or repaired a part']],
-requested:['Work requested','What you were asked to do (or the fault you were called to), before you touched it. Scanning the job ticket fills this in.',['Belt tracking off to the drive side, tripping on overload','84-day PM – inspect and grease bearings']],
+requested:['Work requested','What work you were asked to do, before you touched it. Scanning the job ticket fills this in.',['Belt tracking off to the drive side, tripping on overload','84-day PM – inspect and grease bearings']],
 workDone:['Work carried out','What you actually did, step by step, in short lines. Tap a quick chip or the 🎤 to talk instead of typing.',['Isolated and locked off. Removed guard, replaced 2× UCF208 bearings, re-tensioned belt, refitted guard. Ran on test 15 min, no noise.','Visual inspection only – line running, no access to drive end.']],
 cause:['Root cause / issues found','Why it went wrong, and anything else you noticed that the client should know.',['Bearing ran dry – grease line blocked','Belt worn on edges from misaligned return roller','Guard bolt missing on LHS']],
 permit:['Permit','The site permit number and who issued it. On Walkers sites tap "Scan permit QR" on the permit plaque and it fills everything in – including confined space, hot works, working at height and roof access.',['PEP17575 – Mark Coyles','McCain hot-work permit HW-1032']],
@@ -1838,6 +1871,28 @@ $('homeAll').addEventListener('click',()=>{setMode('list');refresh();});
 $('tabHome').addEventListener('click',async()=>{if(mode==='admin'||mode==='adminlock'){closeAdmin();return;}if(mode==='settings'&&sDirty&&!await ask('You haven\'t saved your changes to the lists. Leave without saving?','Leave','Stay'))return;
 if(mode==='edit'){editSave(true);toast('Your changes are kept on this phone – carry on from Home');}
 if(selecting)endSelect();if(mode==='new'&&kind==='job')keepCaps();viewing=null;setMode('home');refresh();});
+let navHist=[],navBacking=false,navBackAt=0;
+function navTrack(from,fromKind,to){if(navBacking||Date.now()-navBackAt<1200)return;if(to==='home'){navHist=[];return;}if(!from||from===to&&from!=='view')return;
+if(from==='home'||from==='adminlock'){navHist=[];return;}
+const e={m:from,k:fromKind,id:from==='view'?viewing:null};const t=navHist[navHist.length-1];if(t&&t.m===e.m&&t.k===e.k&&t.id===e.id)return;navHist.push(e);if(navHist.length>20)navHist.shift();}
+async function navLeaveOk(){if(mode==='settings'&&sDirty&&!await ask('You haven\'t saved your changes to the lists. Leave without saving?','Leave','Stay'))return false;
+if(mode==='edit'){editSave(true);toast('Your changes are kept on this phone');}if(selecting)endSelect();if(mode==='new'&&kind==='job')keepCaps();return true;}
+async function navBack(){
+if(mode==='kbpeek'&&typeof dbStack!=='undefined'&&dbStack.length>1){dbBack();return;}
+if(mode==='kbpeek'&&typeof dbFromReport!=='undefined'&&dbFromReport){backToReport();return;}
+if(mode==='admin'||mode==='adminlock'){closeAdmin();return;}
+let t=navHist.pop();while(t&&t.m===mode&&t.m!=='view')t=navHist.pop();
+if(!t){$('tabHome').click();return;}
+if(!await navLeaveOk()){navHist.push(t);return;}
+navBacking=true;navBackAt=Date.now();try{
+if(t.m==='list'){viewing=null;setMode('list');refresh();}
+else if(t.m==='kbpeek'){viewing=null;setMode('kbpeek');}
+else if(t.m==='settings'){openSettings();}
+else if(t.m==='new'){openWorking(t.k==='ppm'?'ppm':'job');}
+else if(t.m==='view'&&t.id&&netOnline()){openReport(t.id);}
+else{navBacking=false;navHist=[];viewing=null;setMode('home');refresh();}
+}finally{navBacking=false;}}
+if($('tabBack'))$('tabBack').addEventListener('click',()=>{navBack();});
 let sWork=[],sCli=[],sDirty=false;
 function setDirty(d){sDirty=d;$('setSave').disabled=!d;$('setSave').textContent=d?'Save changes':'Saved';}
 function openSettings(){try{admPaint();}catch(e){}if(selecting)endSelect();viewing=null;sWork=workers.slice();sCli=clients.map(c=>[c[0],c[1].slice()]);
@@ -1882,7 +1937,7 @@ else toast(isNet(m)?'No signal – could not save the lists. Try again when you 
 $('tabSet').addEventListener('click',openSettings);
 if($('tabKb')){
 $('tabKb').hidden=false;
-$('tabKb').addEventListener('click',()=>{dbStack=[['home']];dbForm=null;setMode('kbpeek');});
+$('tabKb').addEventListener('click',()=>{dbStack=[['home']];dbForm=null;dbQ='';dbOnlyOpen=false;setMode('kbpeek');});
 }
 const DB_TYPES=[
 {k:'problem',ic:'⚠️',t:'Problem',ph:'e.g. Belt edge fraying'},
@@ -2136,7 +2191,7 @@ dbRoot().innerHTML=`
       <div id="dbQueueBar" class="dbqueue" hidden></div>
       <div class="dbfrow"><button type="button" class="dbfbtn ${fl?'on':''}" data-db="fopen">⚙︎ ${fl?'Filter: '+esc(fl):'Set filter'}</button>${fl?'<button type="button" class="dbfx" data-db="fclear" aria-label="Clear filter">✕</button>':''}<button type="button" class="ihelp" data-help="d:filter" aria-label="What is this?">i</button></div>
       ${dbFOpen?dbFilterPanel(d0):''}
-      <div class="dbsearch"><input type="search" id="dbSearch" placeholder="Search assets, M-numbers, part numbers…" value="${esc(dbQ)}" autocomplete="off" autocorrect="off" enterkeyhint="search"></div>
+      <div class="dbsearch"><input type="search" id="dbSearch" placeholder="Search assets, M-numbers, part numbers…" value="${esc(dbQ)}" autocomplete="off" autocorrect="off" enterkeyhint="search"><button type="button" class="dbqx" data-db="qclear" aria-label="Clear the search"${dbQ.trim()?'':' hidden'}>✕</button></div>
       ${adminTok()?'<div id="dbSugBar"></div>':''}
       <div id="dbHomeList"></div>
       <button type="button" class="dbbtn" data-db="newm">＋ Add an asset${dbF.site?' to '+esc(dbF.site):''}</button>
@@ -2152,11 +2207,13 @@ dbRoot().innerHTML=`
         <p class="dbmuted">Reads every saved report again and adds anything missing. Safe to run more than once.</p>
         <button type="button" class="dbbtn ghost" data-db="tidy">▦ Tidy the Google Sheet</button>
         <p class="dbmuted">Colours, column widths and sorting on the database tabs. Doesn't change any data.</p></details>`;
-const s=$('dbSearch');if(s)s.addEventListener('input',()=>{dbQ=s.value;dbPaintHome.typing=true;try{dbPaintHome();}finally{dbPaintHome.typing=false;}});{const dm=dbRoot().querySelector('details.dbmore');if(dm)dm.addEventListener('toggle',()=>{dbMoreOpen=dm.open;});}dbNightLoad();}
+const s=$('dbSearch');if(s)s.addEventListener('input',()=>{dbQ=s.value;{const x=dbRoot().querySelector('.dbqx');if(x)x.hidden=!dbQ.trim();}dbPaintHome.typing=true;try{dbPaintHome();}finally{dbPaintHome.typing=false;}});{const dm=dbRoot().querySelector('details.dbmore');if(dm)dm.addEventListener('toggle',()=>{dbMoreOpen=dm.open;});}dbNightLoad();}
 let list='';
 if(loading)list='<p class="dbempty"><span class="rspinner" aria-hidden="true"></span> Loading…</p>';
 else if(dbList==='machines'){
 list=(dbOnlyOpen?`<div class="dbfilter">Showing assets with an open problem <button type="button" data-db="allassets">Show all</button></div>`:'')+
+(q?`<div class="dbfilter on">Showing ${mach.length} asset${mach.length===1?'':'s'} matching “${esc(q)}” <button type="button" data-db="qclear">Show all ${(d0.machines||[]).length}</button></div>`:'')+
+(fl?`<div class="dbfilter on">Filter on: ${esc(fl)} <button type="button" data-db="fclear">Show all</button></div>`:'')+
 (lines.length?lines.map(l=>`<div class="dbline"><h3>${esc(l[0]==='~'?l.slice(1):l)} <span>${byLine[l].length}</span></h3>${lineHtml(l)}</div>`).join(''):
 `<p class="dbempty">${dbOnlyOpen?'No open problems'+(fl?' for '+esc(fl):'')+'.':q?'No assets match “'+esc(q)+'”.':'No assets'+(fl?' for '+esc(fl):'')+' yet. Save a report, or add one below.'}</p>`);
 if(q&&parts.length)list+=`<div class="dbline"><h3>Parts matching “${esc(q)}”</h3>${parts.slice(0,20).map(dbPartRow).join('')}</div>`;
@@ -2167,8 +2224,8 @@ list=tips.length?`<div class="dbcard">${tips.map(t=>`<div class="dbrow"><b>${esc
 }
 $('dbHomeList').innerHTML=`
       <div class="dbstats">
-        <button type="button" data-db="list" data-k="machines" class="${dbList==='machines'&&!dbOnlyOpen?'on':''}"><b>${(d.machines||[]).length}</b><span>Assets</span></button>
-        <button type="button" data-db="list" data-k="parts" class="${dbList==='parts'?'on':''}"><b>${(d.parts||[]).length}</b><span>Parts</span></button>
+        <button type="button" data-db="list" data-k="machines" class="${dbList==='machines'&&!dbOnlyOpen?'on':''}"><b>${mach.length}</b><span>Assets${mach.length!==(d0.machines||[]).length?' <i class="dbof">of '+(d0.machines||[]).length+'</i>':''}</span></button>
+        <button type="button" data-db="list" data-k="parts" class="${dbList==='parts'?'on':''}"><b>${parts.length}</b><span>Parts${parts.length!==(d0.parts||[]).length?' <i class="dbof">of '+(d0.parts||[]).length+'</i>':''}</span></button>
         <button type="button" data-db="list" data-k="tips" class="${dbList==='tips'?'on':''}"><b>${tips.length}</b><span>Tips</span></button></div>
       <div class="dbtabs" hidden>${[['machines','Assets',(d.machines||[]).length],['parts','Parts',(d.parts||[]).length],['tips','Tips',tips.length]].map(t=>`<button type="button" data-db="list" data-k="${t[0]}" class="${dbList===t[0]?'on':''}">${t[1]} <span>${t[2]}</span></button>`).join('')}</div>
       ${msg?`<p class="dbnote">${esc(msg)}</p>`:''}
@@ -2484,6 +2541,7 @@ if(navigator.share){navigator.share({title:'Open problems',text:txt}).catch(()=>
 else if(navigator.clipboard){navigator.clipboard.writeText(txt).then(()=>toast('Copied – paste it into WhatsApp or an email'),()=>toast('Could not copy'));}
 else toast('Sharing is not available on this phone');}
 else if(a==='allassets'){dbOnlyOpen=false;dbPaintHome();}
+else if(a==='qclear'){dbQ='';dbOnlyOpen=false;dbList='machines';dbPaintHome();}
 else if(a==='tidy'){b.disabled=true;b.textContent='Tidying the Google Sheet…';try{await gs('kbTidySheet');toast('Google Sheet tidied');}catch(x){toast(errMsg(x).replace(/^Error:\s*/,''));}finally{b.disabled=false;b.textContent='▦ Tidy the Google Sheet';}}
 else if(a==='open'){dbTab='log';dbFilter='all';dbOpenMachine(b.dataset.id);}
 else if(a==='back'){dbBack();if((dbStack[dbStack.length-1]||[])[0]==='home')dbLoadSite(true);}
@@ -2832,7 +2890,7 @@ try{if(localStorage.getItem(sk('mayday-dark'))==='1')document.body.classList.add
 $('darkToggle').checked=document.body.classList.contains('dark');
 $('darkToggle').addEventListener('change',e=>{document.body.classList.toggle('dark',e.target.checked);try{localStorage.setItem(sk('mayday-dark'),e.target.checked?'1':'0');}catch(x){}});
 function curForm(){return kind==='ppm'?pform:form;}
-function setMode(m){setTimeout(()=>{try{chkPaint();partPaint();}catch(e){}try{asAfterMode(m);}catch(e){}try{opInit();}catch(e){}try{pvInit();}catch(e){}},0);setTimeout(()=>{try{if((m==='new'||m==='edit')&&netOnline()&&Date.now()-(JG.at||0)>6e5)jgFetch();jgRepaint();}catch(e){}},60);navGen++;const prevMode=mode,prevKind=kind;mode=m;closeTeams();if(prevMode!==m||prevKind!==kind)unfoldAll();const list=m==='list',edit=m==='edit',ppm=kind==='ppm',home=m==='home';
+function setMode(m){setTimeout(()=>{try{chkPaint();partPaint();}catch(e){}try{asAfterMode(m);}catch(e){}try{opInit();}catch(e){}try{pvInit();}catch(e){}},0);setTimeout(()=>{try{if((m==='new'||m==='edit')&&netOnline()&&Date.now()-(JG.at||0)>6e5)jgFetch();jgRepaint();}catch(e){}},60);navGen++;const prevMode=mode,prevKind=kind;try{navTrack(prevMode,prevKind,m);}catch(e){}mode=m;closeTeams();if(prevMode!==m||prevKind!==kind)unfoldAll();const list=m==='list',edit=m==='edit',ppm=kind==='ppm',home=m==='home';
 const sett=m==='settings';
 const peek=m==='kbpeek';
 if(!peek&&prevMode==='kbpeek'&&m!==(dbFromReport&&dbFromReport.mode))dbFromReport=null;
@@ -2840,7 +2898,7 @@ if($('dbRetBtn'))$('dbRetBtn').hidden=!(peek&&dbFromReport);document.body.classL
 const admin=m==='admin',alock=m==='adminlock',adminish=admin||alock;
 if($('adminLock'))$('adminLock').hidden=!alock;if($('adminView'))$('adminView').hidden=!admin;if($('missBox')&&m!=='new'&&m!=='edit')hideMissing();
 $('listView').hidden=!list;$('homeView').hidden=!home;$('setView').hidden=!sett;if($('kbPeekView'))$('kbPeekView').hidden=!peek;form.hidden=list||home||sett||ppm||adminish||peek;pform.hidden=list||home||sett||adminish||!ppm||peek;document.querySelector('.bar').hidden=list||home||sett||adminish||peek;
-$('tabHome').hidden=home;renderOutbox();document.body.classList.toggle('offhome',!home);if(!(m==='new'||m==='edit'||m==='view'))document.body.classList.remove('tabsui');
+$('tabHome').hidden=home;if($('tabBack'))$('tabBack').hidden=home;renderOutbox();document.body.classList.toggle('offhome',!home);if(!(m==='new'||m==='edit'||m==='view'))document.body.classList.remove('tabsui');
 document.body.classList.remove('hubmode');document.body.classList.toggle('editing',edit);
 if(m==='new'||edit)showStep(0,true);else document.body.classList.remove('athub');
 if((m!==prevMode||kind!==prevKind)&&typeof tabSt!=='undefined'){tabSt[kind==='ppm'?'ppm':'job']={tab:'ov',j:1};}
@@ -3251,7 +3309,7 @@ const FEAT_DEFAULTS={suggestions:true,sameDayPrefill:true,timeChips:true,faultSn
 function featOn(k){if(k==='safeToStart')return false;if(k==='permitQr')return true;const f=(APP_CFG&&APP_CFG.features)||{};if(f[k]===false)return false;if(f[k]===true)return true;return FEAT_DEFAULTS[k]!==false;}
 const JOB_FLABELS={notTestedWhy:'Reason not tested',client:'Client',site:'Site',contact:'Requested by',area:'Area',line:'Line',machine:'Asset',asset:'Asset No. / Motor',jobNo:'Job / WO no.',date:'Date',engineers:'Team on Job',tStart:'Time start',tFinish:'Time finish',jobType:'Job type',requested:'Work requested',workDone:'Work carried out',cause:'Root cause',permit:'Permit no.',permitWriter:'Permit writer',safety:'Safety',status:'Job status',handover:'Handover',further:'Further work',photos:'Photos',videos:'Videos',parts:'Parts & materials',completedBy:'Completed by',clientEmail:'Email PDF to'};
 const PPM_FLABELS={client:'Client',site:'Site',area:'Area / department',date:'Date',permit:'Permit no.',permitWriter:'Permit writer',engineers:'Team on Job',completedBy:'Completed by',clientEmail:'Email PDF to'};
-const FEAT_LABELS={suggestions:'Tap-to-pick suggestions',sameDayPrefill:'Same as last job today',timeChips:'Time quick picks',faultSnippets:'Fault snippets',photoMarkup:'Photo markup',assetHistory:'Asset / site history',requiredChecks:'Required-field checks before save',micButton:'Dictate button on long text',permitQr:'Scan permit QR',ticketScanner:'Scan job ticket',compactPpmView:'Compact PPM read view',requestedBy:'Show “Requested by” on the form',aiTicket:'AI: read job tickets',aiVoice:'AI: talk-to-type (🎤 on text boxes)',aiTidy:'AI: “Tidy up” button on text boxes',aiPlate:'AI: read nameplate photos',aiPart:'AI: read part labels',aiSummary:'AI: short summary on each asset',aiAsk:'AI: ask a question about an asset',aiDupes:'AI: find assets saved twice',aiParts:'AI: parts used before on this asset',aiNightly:'AI: nightly database check (job reports + PPM sheets)',tabLayout:'Tabs + overview layout (pictures along the top)'};
+const FEAT_LABELS={suggestions:'Tap-to-pick suggestions',sameDayPrefill:'Same as last job today',photoMarkup:'Photo markup',assetHistory:'Asset / site history',requiredChecks:'Required-field checks before save',micButton:'Dictate button on long text',permitQr:'Scan permit QR',ticketScanner:'Scan job ticket',compactPpmView:'Compact PPM read view',requestedBy:'Show “Requested by” on the form',aiTicket:'AI: read job tickets',aiVoice:'AI: talk-to-type (🎤 on text boxes)',aiTidy:'AI: “Tidy up” button on text boxes',aiPlate:'AI: read nameplate photos',aiPart:'AI: read part labels',aiSummary:'AI: short summary on each asset',aiAsk:'AI: ask a question about an asset',aiDupes:'AI: find assets saved twice',aiParts:'AI: parts used before on this asset',aiNightly:'AI: nightly database check (job reports + PPM sheets)',tabLayout:'Tabs + overview layout (pictures along the top)'};
 function defaultCfgClient(){return{v:1,features:Object.assign({},FEAT_DEFAULTS),fields:{job:{},ppm:{}},required:{job:['workDone','status','completedBy','tStart','tFinish'],ppm:[]},customBoxes:[],lists:{jobTypes:[{id:'type_breakdown',label:'Breakdown'},{id:'type_pm',label:'Planned maint.'},{id:'type_project',label:'Project / install'},{id:'type_fab',label:'Fabrication / welding'},{id:'type_other',label:'Other'}],partsCatalogue:[],faultSnippets:['Belt worn','Sprockets worn','Belt slack','Replace bearings','Wear strips worn'],timeChips:{tStart:['07:00','08:00','09:00'],tFinish:['14:00','16:00','16:30']}},pdf:{density:'comfortable',photoSize:'medium',photoCols:3,showSafety:true,showParts:true,showPermit:true,showSignatures:false,headerText:'',accent:'#c8102e'},style:{accent:'#c8102e',density:'comfortable',theme:'system',fontSize:'medium'}};}
 if(!APP_CFG)APP_CFG=defaultCfgClient();
 function isAdminUrl(){try{const q=new URLSearchParams(location.search);if(q.has('admin'))return true;const h=(location.hash||'').replace(/^#/,'').split('?')[0].split('/')[0];return h==='admin';}catch(e){return false;}}
@@ -3611,6 +3669,7 @@ function aiFieldOf(ta){if(!ta)return'note';if(ta.name&&AI_FIELD[ta.name])return 
 function addAiBars(root){if(!root)return;root.querySelectorAll('.micwrap').forEach(w=>{if(w.nextElementSibling&&w.nextElementSibling.classList.contains('aibar'))return;
 const bar=document.createElement('div');bar.className='aibar no-print';
 bar.innerHTML='<button type="button" class="aib" data-ai="aiTidy" data-aiact="tidy">✨ Tidy up</button>';
+const mic=w.querySelector('.micbtn');if(mic){mic.classList.add('micunder');mic.innerHTML='🎤 Dictate';bar.appendChild(mic);}
 w.after(bar);});}
 [form,pform].forEach(f=>{addAiBars(f);try{new MutationObserver(()=>addAiBars(f)).observe(f,{childList:true,subtree:true});}catch(e){}});
 function aiTarget(btn){const bar=btn.closest('.aibar');const w=bar&&bar.previousElementSibling;return w&&w.querySelector('textarea');}
@@ -3670,7 +3729,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.aib[data-aiact]
 if(b.dataset.aiact==='voice')aiVoiceStart(ta);else aiTidyRun(ta);});
 window.__maydayAiVoiceResult=(name,txt)=>{const ta=form[name]||document.querySelector('[name="'+name+'"]');aiSheet().classList.add('show');aiVoiceResult(ta,txt);};
 function startMic(name,btn){
-const el=(btn&&btn.closest('.micwrap')&&btn.closest('.micwrap').querySelector('textarea,input,select'))||document.querySelector('[name="'+name+'"]')||document.querySelector('.'+name);
+const el=(btn&&btn.closest('.micwrap')&&btn.closest('.micwrap').querySelector('textarea,input,select'))||(btn&&btn.closest('.aibar')&&aiTarget(btn))||document.querySelector('[name="'+name+'"]')||document.querySelector('.'+name);
 if(el&&el.tagName==='TEXTAREA'&&aiOkNow('aiVoice')&&netOnline()){aiVoiceStart(el);return;}
 if(el){el.focus();try{el.click();}catch(e){}}
 const c=aiCached();
@@ -3744,9 +3803,9 @@ function openAssetFromReport(inp,m){
 dbFromReport={mode:mode,kind:kind,inp:inp};
 dbForm=null;dbTab='log';dbFilter='all';
 if(m){dbStack=[['home'],['machine',m.id]];}
-else{dbStack=[['home']];dbQ=String(inp.value||'').trim();}
+else{dbStack=[['home']];dbQ=String(inp.value||'').trim();dbFromReport.q=1;}
 setMode('kbpeek');}
-function backToReport(){const r=dbFromReport;dbFromReport=null;if(!r){setMode('home');return;}
+function backToReport(){const r=dbFromReport;dbFromReport=null;if(r&&r.q)dbQ='';if(!r){setMode('home');return;}
 setMode(r.mode==='kbpeek'?'new':r.mode);
 setTimeout(()=>{if(document.body.classList.contains('asjob')){window.scrollTo(0,0);return;}if(r.inp&&r.inp.isConnected){scrollToEl(r.inp);}},80);}
 let assetTarget=null,assetStream=null,assetTimer=null;
@@ -3880,9 +3939,7 @@ $('adminBody').innerHTML=`<button type="button" class="admairev" id="admAiRev"><
       <div class="adminsec shut"><h2>Dropdown lists <span class="chev">▾</span></h2><div class="abody">
         <label>Job types (one per line)</label><textarea id="alTypes" style="min-height:90px">${esc(types)}</textarea>
         <label>Parts &amp; materials catalogue (name | part no., one per line)</label><textarea id="alCat" style="min-height:90px">${esc(cat)}</textarea>
-        <label>Fault snippets (one per line)</label><textarea id="alSnips" style="min-height:90px">${esc(snips)}</textarea>
-        <label>Start time chips</label><input type="text" id="alTStart" value="${esc(tStart)}">
-        <label>Finish time chips</label><input type="text" id="alTFinish" value="${esc(tFinish)}">
+        <div hidden><!-- next-update item 3: quick picks + snippet chips retired; kept so saved lists round-trip unchanged --><textarea id="alSnips">${esc(snips)}</textarea><input type="text" id="alTStart" value="${esc(tStart)}"><input type="text" id="alTFinish" value="${esc(tFinish)}"></div>
         <p class="shint">Team names and clients &amp; sites are still edited in the ordinary Settings page.</p>
       </div></div>
       <div class="adminsec shut"><h2>PDF layout <span class="chev">▾</span></h2><div class="abody">
@@ -4105,7 +4162,8 @@ function asRemap(kind_,gone){if(!asS)return;const re=kind_==='job'?/^j(\d+)$/:/^
 const mv=k=>{const m=String(k).match(re);if(!m)return k;const v=+m[1];if(v===gone)return null;return v>gone?(kind_==='job'?'j':'p')+(v-1):k;};
 asS.order=(asS.order||[]).map(mv).filter(Boolean);asS.manual=(asS.manual||[]).map(mv).filter(Boolean);const t={};Object.keys(asS.ticks||{}).forEach(k=>{const n=mv(k);if(n)t[n]=asS.ticks[k];});asS.ticks=t;if(asS.cur&&mv(asS.cur)!==asS.cur)asS.cur=mv(asS.cur);asSave();}
 function asEl(){let v=$('asView');if(!v){v=document.createElement('div');v.id='asView';v.className='asview no-print';v.hidden=true;document.body.appendChild(v);}return v;}
-function asShow(screen){asScreen=screen;const v=asEl();v.hidden=false;document.body.classList.add('asopen');if(asS&&(screen==='board'||screen==='capture')){asS.screen=screen;asS.cur=null;asS.sheet=null;asSave();}
+var asSetupOnly=false;
+function asShow(screen,setupOnly){asSetupOnly=screen==='capture'&&!!setupOnly;asScreen=screen;const v=asEl();v.hidden=false;document.body.classList.add('asopen');if(asS&&(screen==='board'||screen==='capture')){asS.screen=screen;asS.cur=null;asS.sheet=null;asSave();}
 asPaint(true);v.scrollTop=0;asPillPaint();asStepsPaint();}
 function asHide(){asScreen=null;asLastScr=null;const v=asEl();v.hidden=true;v.innerHTML='';document.body.classList.remove('asopen');asPillPaint();}
 function asPaint(force){try{jgPaintAssisted();}catch(e){}if(!asScreen)return;const v=asEl();let h='';
@@ -4115,7 +4173,7 @@ if(keepQ){const hq=v.querySelector('.asqshold');if(hq)hq.appendChild(keepQ);else
 if(keep&&$(keep)){const el=$(keep);el.focus({preventScroll:true});try{const L=el.value.length;el.setSelectionRange(L,L);}catch(e){}}}
 function asChooseHtml(){const last=asPicked();const s=asS;let res='';
 if(s){const it=asItems().items;const dn=it.filter(x=>x.st==='done').length;res=`<div role="button" tabindex="0" class="asresume" data-as="resume"><span class="asri">📋</span><span><b>Carry on – your job board</b><small>${it.length?it.length+' job'+(it.length>1?'s':'')+' · '+dn+' done':'Nothing scanned yet'}</small></span><span class="go">›</span></div>`;}
-return`<div class="ashero"><div class="astop"><button type="button" class="asnav" data-as="home">‹ Home</button></div><h1>New report</h1><p>How do you want to do it?</p></div>
+return`<div class="ashero"><div class="astop"><button type="button" class="asnav" data-as="home" aria-label="Back to Home">‹ Back</button></div><h1>New report</h1><p>How do you want to do it?</p></div>
 <div class="aspad">${res}
 <div class="aschoice manual${last==='manual'?' last':''}"><div role="button" tabindex="0" class="aschit" data-as="manual-job"><span class="asci">✍️</span><span class="asct"><b>Manual</b><span>Fill it in yourself</span><small>The classic report, just like now. Pick the client and site, then type it in.</small></span>${last==='manual'?'<em class="aslast">Last time</em>':''}</div>
 <div class="asmbtns"><button type="button" data-as="manual-job" data-strict="1">🔧 Job report</button><button type="button" data-as="manual-ppm">📋 PPM inspections</button></div></div>
@@ -4128,17 +4186,18 @@ const pn=String(form.permit.value||'').trim(),pw=String(form.permitWriter.value|
 const rows=[['Type',ex&&ex.permitType],['Valid',ex&&(ex.startsOn||ex.expiresOn)&&((ex.startsOn||'?')+' – '+(ex.expiresOn||'?'))],['Job',ex&&ex.jobDetails]].filter(r=>r[1]);
 const n1=!!cv,n2=!!sv,n3=!!pn;const busy=asBusyOn;const nItems=asS?asItems().items.length:0;
 const step=(n,done,title,body,on)=>`<section class="ascap${done?' done':''}${on?' on':''}"><div class="ascaph"><span class="asnum">${done?'✓':n}</span><b>${title}</b></div>${body}</section>`;
-return`<div class="ashero sm"><div class="astop"><button type="button" class="asnav" data-as="${nItems?'board':'choose'}">‹ ${nItems?'Job board':'Back'}</button><span class="astag">✨ Assisted</span></div><h1>Set up today’s report</h1><p>Four quick things – then we lay out your jobs.</p>
-<div class="asdots">${[n1,n2,n3,nItems>0].map(x=>`<i class="${x?'on':''}"></i>`).join('')}</div></div>
+const so=asSetupOnly&&nItems>0;
+return`<div class="ashero sm"><div class="astop"><button type="button" class="asnav" data-as="${nItems?'board':'choose'}">‹ ${nItems?'Job board':'Back'}</button><span class="astag">✨ Assisted</span></div><h1>${so?'Permit, client &amp; site':'Set up today’s report'}</h1><p>${so?'Change the permit, client or site for today’s jobs.':'Four quick things – then we lay out your jobs.'}</p>
+<div class="asdots">${(so?[n1,n2,n3]:[n1,n2,n3,nItems>0]).map(x=>`<i class="${x?'on':''}"></i>`).join('')}</div></div>
 <div class="aspad">
 ${step(1,n1,'Client',`<div class="aschips">${clients.map(c=>`<button type="button" data-as="client" data-v="${esc(c[0])}" class="${cl&&c[0]===cl[0]?'on':''}">${esc(c[0])}</button>`).join('')}<button type="button" class="other${cOther?' on':''}" data-as="client" data-v="">Other…</button></div>${cOther?`<input type="text" id="asClientOther" class="asinput" placeholder="Client name" value="${esc(cl?'':cv)}" autocomplete="off">`:''}`,!n1)}
 ${step(2,n2,'Site',!cv?'<p class="ashint">Pick the client first</p>':`<div class="aschips">${sites.map(x=>`<button type="button" data-as="site" data-v="${esc(x)}" class="${sm===x?'on':''}">${esc(x)}</button>`).join('')}<button type="button" class="other${sOther?' on':''}" data-as="site" data-v="">Other…</button></div>${sOther?`<input type="text" id="asSiteOther" class="asinput" placeholder="Site name" value="${esc(sm?'':sv)}" autocomplete="off">`:''}`,n1&&!n2)}
 ${step(3,n3,'Permit',`<button type="button" class="asbig ghost" data-as="permit"><span>🪪</span><span><b>${pn?'Scan the permit again':'Scan the permit'}</b><small>Point the camera at the QR code – or take a photo</small></span></button>
 <div class="asgrid"><label>Permit no.<input type="text" id="asPermit" class="asinput" value="${esc(pn)}" autocomplete="off"></label><label>Permit writer<input type="text" id="asWriter" class="asinput" value="${esc(pw)}" autocomplete="off"></label></div>
-${rows.length?`<div class="asinfo">${rows.map(r=>`<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`:''}`,n2&&!n3)}
-${step(4,nItems>0,'Your tickets',busy?asBusyHtml():`<button type="button" class="asbig" data-as="scan"><span>📷</span><span><b>${nItems?'Scan more tickets':'Scan your tickets'}</b><small>Every page, any order – up to ${SCAN_MAX}. Mixed paperwork is fine, we sort it.</small></span></button>
+${rows.length?`<div class="asinfo">${rows.map(r=>`<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`:''}${permitSentHtml(ex)}`,n2&&!n3)}
+${so?'':step(4,nItems>0,'Your tickets',busy?asBusyHtml():`<button type="button" class="asbig" data-as="scan"><span>📷</span><span><b>${nItems?'Scan more tickets':'Scan your tickets'}</b><small>Every page, any order – up to ${SCAN_MAX}. Mixed paperwork is fine, we sort it.</small></span></button>
 <div class="asrow"><button type="button" class="aslink" data-as="scanlib">🖼 Choose photos instead</button></div>`,n2)}
-${nItems?`<button type="button" class="asprimary" data-as="board">See your ${nItems} job${nItems>1?'s':''} ›</button>`:''}
+${nItems?`<button type="button" class="asprimary" data-as="board">${so?'Done – back to today’s jobs ›':`See your ${nItems} job${nItems>1?'s':''} ›`}</button>`:''}
 </div>`;}
 function asBusyHtml(){const b=asBusyOn||{n:1,t:Date.now()};const s=Math.floor((Date.now()-b.t)/2600);const ST=['Reading the pages','Finding the work orders','Sorting them into jobs','Writing the steps for each job'];
 return`<div class="asbusy" role="status" aria-live="polite"><div class="asscan"><i></i></div><b>Reading ${b.n} page${b.n>1?'s':''}…</b><ul>${ST.map((x,i)=>`<li class="${i<s?'ok':i===s||(i===ST.length-1&&s>=ST.length)?'now':''}">${i<s?'✓':'•'} ${x}</li>`).join('')}</ul><small>Keep the app open – this takes a few seconds per page.</small></div>`;}
@@ -4146,14 +4205,14 @@ function asBoardHtml(){const R=asItems();const it=R.items,D=R.D,f=D.jf.client?D.
 const sum=it.reduce((a,x)=>a+x.done,0),tot=it.reduce((a,x)=>a+x.total,0);const left=it.filter(x=>x.left.length);
 const team=String(f.engineers||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);const q=tqGet();const sk_=(asS.skipped||[]);
 const nj=it.filter(x=>x.type==='job').length,ni=it.length-nj;
-const card=(x,i)=>`<article class="ascard st-${x.st}${asEditing?' edit':''}" data-k="${x.key}">
+const card=(x,i)=>{const unf=x.st!=='done'&&x.done<x.total;return`<article class="ascard st-${x.st}${unf?' unf':''}${asEditing?' edit':''}" data-k="${x.key}">${unf?`<span class="asunf" role="img" aria-label="${x.total-x.done} still to fill in" title="Still to fill in">!</span>`:''}
 <div role="button" tabindex="0" class="ascardb" data-as="open" data-k="${x.key}">${asRing(x.pct,52,x.st==='done'?'✓':x.done+'/'+x.total)}
 <span class="ascinfo"><span class="astags"><em class="ty ${x.type}">${x.type==='ppm'?'📋 Inspection':'🔧 Job'}</em>${x.cs?`<em class="g${x.cs.bad?' bad':''}">☑️ Check sheet ${x.cs.done}/${x.cs.all}</em>`:''}${x.parts?`<em>🔩 ${x.parts} part${x.parts>1?'s':''}</em>`:''}</span>
 <b class="asname">${esc(x.name)}</b><small class="asmeta">${esc([x.wo&&'WO '+x.wo,x.mno,x.line].filter(Boolean).join(' · ')||'Tap to fill in')}</small>${x.want?`<span class="aswant">${esc(String(x.want).slice(0,140))}</span>`:''}
-<span class="asstat ${x.st}">${x.st==='done'?'✓ Done':x.st==='prog'?'In progress':'Not started'}<i>${x.done} of ${x.total} steps</i></span></span><span class="go">›</span></div>
+<span class="asstat ${x.st}">${x.st==='done'?'✓ Done':x.st==='prog'?'In progress':'Not started'}<i>${x.done} of ${x.total} steps${x.st!=='done'&&x.done<x.total?' · '+(x.total-x.done)+' to fill in':''}</i></span></span><span class="go">›</span></div>
 ${x.type==='job'&&!asEditing?asIcoHtml(x,'board'):''}
-${asEditing?`<div class="astools"><button type="button" data-as="up" data-k="${x.key}" ${i===0?'disabled':''} aria-label="Move up">↑</button><button type="button" data-as="down" data-k="${x.key}" ${i===it.length-1?'disabled':''} aria-label="Move down">↓</button><button type="button" data-as="type" data-k="${x.key}">${x.type==='ppm'?'🔧 Make it a job':'📋 Make it an inspection'}</button><button type="button" class="rm" data-as="rm" data-k="${x.key}">Remove</button></div>`:''}</article>`;
-return`<div class="ashero board"><div class="astop"><button type="button" class="asnav" data-as="home">‹ Home</button><span class="astag">✨ Assisted</span>${it.length?`<button type="button" class="asnav" data-as="edit">${asEditing?'Done':'✎ Arrange'}</button>`:''}</div>
+${asEditing?`<div class="astools"><button type="button" data-as="up" data-k="${x.key}" ${i===0?'disabled':''} aria-label="Move up">↑</button><button type="button" data-as="down" data-k="${x.key}" ${i===it.length-1?'disabled':''} aria-label="Move down">↓</button><button type="button" data-as="type" data-k="${x.key}">${x.type==='ppm'?'🔧 Make it a job':'📋 Make it an inspection'}</button><button type="button" class="rm" data-as="rm" data-k="${x.key}">Remove</button></div>`:''}</article>`;};
+return`<div class="ashero board"><div class="astop"><button type="button" class="asnav" data-as="home" aria-label="Back to Home">‹ Back</button><span class="astag">✨ Assisted</span>${it.length?`<button type="button" class="asnav" data-as="edit">${asEditing?'Done':'✎ Arrange'}</button>`:''}</div>
 <div class="ashrow">${asRing(tot?sum/tot:0,64,it.length?Math.round(100*(tot?sum/tot:0))+'%':'–')}<div><h1>Today’s jobs</h1><p>${it.length?`${nj?nj+' job'+(nj>1?'s':''):''}${nj&&ni?' · ':''}${ni?ni+' inspection'+(ni>1?'s':''):''} · ${done} done`:'Nothing on the board yet'}</p></div></div>
 <div role="button" tabindex="0" class="asstrip" data-as="capture"><span><i>🏭</i><b>${esc([f.client,f.site].filter(Boolean).join(' · ')||'Pick the site')}</b></span><span><i>🪪</i><b>${esc(f.permit?'Permit '+f.permit:'No permit yet')}</b></span>${team.length?`<span><i>👷</i><b>${esc(team.slice(0,3).join(', '))}${team.length>3?' +'+(team.length-3):''}</b></span>`:''}<em>Edit ›</em></div></div>
 <div class="aspad">
@@ -4191,7 +4250,7 @@ const dm=woDupMsg(good.length?sortDupWo:[]);asS.note=[dm&&dm+' – it’s alread
 asFlush();setTimeout(()=>{const now=asItems().items.map(x=>x.key);asS.order=(asS.order||[]).filter(k=>now.includes(k)).concat(now.filter(k=>!(asS.order||[]).includes(k)));asS.screen='board';asSave();asShow('board');},350);}
 function asScanFailed(m){asCapturing=false;asBusyOn=null;clearInterval(asBusyT);if(!asS)return;asS.note='The tickets couldn’t be read'+(m?' ('+m+')':'')+'. Try the scan again when you have signal – or use Manual for today.';asSave();
 asShow('board');}
-const AS_J1=k=>XJ_TEXT.concat(['status','checks','ticketx','tested','handback','notTestedWhy','tStart','tFinish']).includes(k)||/^type_/.test(k)||/^(pDesc|pNo|pQty)\d+$/.test(k);
+const AS_J1=k=>XJ_TEXT.concat(['status','checks','ticketx','tkScanned','tested','testedHow','handback','notTestedWhy','tStart','tFinish']).includes(k)||/^type_/.test(k)||/^(pDesc|pNo|pQty)\d+$/.test(k);
 function asJobPhotos(n){const a=[];for(let i=0;i<N;i++){if(!state.photos[i])continue;const t=+((form['pj'+i]||{}).value||1)||1;if(t===n)a.push(i);}return a;}
 async function asRemoveJob(n){if(kind!=='job'||mode!=='new')await partSwitch('job',{quiet:true});save(true);const f=collect();
 const jobs=[{}];Object.keys(f).forEach(k=>{if(AS_J1(k)&&k!=='area')jobs[0][k.replace(/^pDesc/,'pd').replace(/^pNo/,'pn').replace(/^pQty/,'pq')]=f[k];});
@@ -4253,7 +4312,7 @@ const lab=id=>{try{return missLabel('job',id).replace(/^Job \d – /,'');}catch(
 const sId=st('id'),sW=st('work'),sS=st('status'),sG=st('sign'),sH=st('how'),sC=st('sheet');
 const stat=asRadio(p+'status'),tested=asRadio(p+'tested'),hb=asRadio(p+'handback');
 const tile=(o)=>`<button type="button" class="astile${o.done?' on':''}${o.need?' need':''}${o.wide?' wide':''}" data-as="${o.as}"${o.sh?` data-sh="${o.sh}"`:''}${o.s?` data-s="${o.s}"`:''} data-k="${x.key}" data-from="job" aria-label="${esc(o.aria||o.t)}"><span class="atic">${o.ic}</span><span class="att"><b>${esc(o.t)}</b><small>${esc(o.sub||'')}</small></span><span class="atst">${o.done?'✓':o.count?`<em>${o.count}</em>`:o.need?'!':''}</span></button>`;
-const fin=[stat&&(STATUS[stat]||stat),tested==='yes'?'tested':tested==='no'?'not tested':'',hb?'handed back':''].filter(Boolean).join(' · ');
+const fin=[stat&&(STATUS[stat]||stat),tested==='yes'?('tested'+((form.elements[p+'testedHow']||{}).value?' ('+form.elements[p+'testedHow'].value+')':'')):tested==='no'?'not tested':'',hb?'handed back':''].filter(Boolean).join(' · ');
 const tiles=[
 tile({as:'sheet',sh:'info',ic:'✏️',t:'Edit job info',aria:'Edit job info',done:!!(sId&&sId.done)&&!miss.info,need:!!miss.info,sub:miss.info?'Needs: '+miss.info.slice(0,2).map(lab).join(', '):[x.wo&&'WO '+x.wo,x.mno].filter(Boolean).join(' · ')||'Check the asset and WO'}),
 tile({as:'sheet',sh:'write',ic:'✍️',t:'Write up the job',done:!!(sW&&sW.done)&&!miss.write,need:!!miss.write,sub:sW&&sW.done?String(asRadio(p+'workDone')).slice(0,40):'What you did, in plain words'}),
@@ -4293,9 +4352,9 @@ function asPillVis(){const p=$('asPill');if(!p||p.hidden)return;const c=$('asSte
 let asPillRaf=0;window.addEventListener('scroll',()=>{if(asPillRaf)return;asPillRaf=requestAnimationFrame(()=>{asPillRaf=0;asPillVis();});},{passive:true});
 function asJump(sid){const x=asCurItem();if(!x)return;const s=x.steps.find(y=>y.id===sid)||(sid==='sheetall'?{go:{pp:'sheet',chk:1}}:null);if(!s)return;const go=s.go||{};
 if(x.type==='job'&&!tabsOn()&&!go.chk&&!go.bf){const nm=go.miss||(go.f?(go.f==='completedBy'?'':(x.n>1?'j'+x.n+'_':''))+go.f:'');const sh=go.miss?asMissSheet(go.miss):sid==='id'?'info':sid==='work'?'write':(sid==='status'||sid==='sign')?'fin':go.parts?'parts':go.pics?'pics':'info';
-if(sh==='setup'){toast('Fill it in on the set-up page');asShow('capture');return;}
+if(sh==='setup'){toast('Fill it in on the set-up page');asShow('capture',true);return;}
 asSheetOpen(x.key,sh,'job').then(()=>setTimeout(()=>{let el=null;try{el=go.miss?fieldEl('job',go.miss):form.elements[nm];}catch(e){}if(el&&!el.tagName&&el.length)el=el[0];if(!el)return;const t=el.closest&&el.closest('.f,.checks')||el;scrollToEl(t);if(/^(INPUT|TEXTAREA)$/.test(el.tagName)&&!/radio|checkbox/.test(el.type))try{el.focus({preventScroll:true});}catch(e){}asFlash(t);},60));return;}
-if(go.miss){const k=go.k||'job';let w={j:1,tab:'ov'};try{w=missWhere(k,go.miss);}catch(e){}if(tabsOn())tabGo(k,w.tab,w.j);setTimeout(()=>{let el=null;try{el=fieldEl(k,go.miss);}catch(e){}if(el&&document.body.classList.contains('asjob')&&el.closest&&el.closest('#fs>section[data-step="1"]')){toast('Fill it in on the set-up page');asShow('capture');return;}if(el){scrollToEl(el);asFlash(el);}},tabsOn()?280:40);return;}
+if(go.miss){const k=go.k||'job';let w={j:1,tab:'ov'};try{w=missWhere(k,go.miss);}catch(e){}if(tabsOn())tabGo(k,w.tab,w.j);setTimeout(()=>{let el=null;try{el=fieldEl(k,go.miss);}catch(e){}if(el&&document.body.classList.contains('asjob')&&el.closest&&el.closest('#fs>section[data-step="1"]')){toast('Fill it in on the set-up page');asShow('capture',true);return;}if(el){scrollToEl(el);asFlash(el);}},tabsOn()?280:40);return;}
 if(x.type==='ppm'){const k=asCurK;if(go.pp==='sheet'){chkOpenPpm(k);return;}if(go.pp==='sign'){if(tabsOn())tabGo('ppm','ov');setTimeout(()=>{const el=pform.completedBy;scrollToEl(el);asFlash(el);},tabsOn()?260:30);return;}
 if(tabsOn())tabGo('ppm','insp');openJob(k,go.pp==='id'?'.jwo':null);return;}
 const n=x.n,pre=n>1?'j'+n+'_':'';if(go.chk){chkOpen(pre);return;}if(go.bf){bfModal(pre);return;}
@@ -4314,7 +4373,7 @@ if(a==='assist'){asStart();return;}
 if(a==='resume'){asOpenSession();return;}
 if(a==='choose'){asShow('choose');return;}
 if(a==='board'){if(asS){asS.cur=null;asFlush();if(mode!=='new')openWorking('job');asShow('board');}return;}
-if(a==='capture'){asShow('capture');return;}
+if(a==='capture'){const it=asS?asItems().items.length:0;asShow('capture',it>0);return;}
 if(a==='client'){const v=b.dataset.v;if(!v){asS.cOther=1;asS.sOther=1;stSet('client','');stSet('site','');asSave();asPaint(true);setTimeout(()=>$('asClientOther')&&$('asClientOther').focus(),30);return;}
 asS.cOther=0;asS.sOther=0;asSave();const same=form.client.value===v;stSet('client',same?'':v);const cl=clients.find(c=>c[0]===v);if(!same&&form.site.value&&!(cl&&cl[1].includes(form.site.value)))stSet('site','');if(!same&&cl&&cl[1].length===1)stSet('site',cl[1][0]);save(true);asPaint(true);return;}
 if(a==='site'){const v=b.dataset.v;if(!v){asS.sOther=1;stSet('site','');asSave();asPaint(true);setTimeout(()=>$('asSiteOther')&&$('asSiteOther').focus(),30);return;}asS.sOther=0;asSave();stSet('site',form.site.value===v?'':v);save(true);asPaint(true);return;}
