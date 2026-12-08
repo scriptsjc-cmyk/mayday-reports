@@ -108,7 +108,13 @@ try{localStorage.setItem(PKEY,PIN);}catch(e){}
 $('pinScreen').hidden=true;startData();admPaint();}
 catch(e){const m=errMsg(e);$('pinMsg').textContent=/WRONG_PIN/.test(m)?'Wrong code – try again.':m.replace(/^Error:\s*/,'');}
 finally{b.disabled=false;b.textContent='Unlock';}}
-const N=10;
+const N=40;
+const MJ_PH=10,MJ_PH_AS=10,MJ_VID=3;
+function mjAs(){try{return typeof asS!=='undefined'&&!!asS;}catch(e){return false;}}
+function mjJobOf(i){try{const el=form['pj'+i];return el?(+el.value||1):1;}catch(e){return 1;}}
+function mjJobPhotos(n){let c=0;for(let i=0;i<N;i++)if(state.photos[i]&&mjJobOf(i)===n)c++;return c;}
+function mjTotalPhotos(){return(state.photos||[]).filter(Boolean).length;}
+function mjPhotoRoom(n){if(mjAs())return mjTotalPhotos()<MJ_PH_AS;return mjJobPhotos(n)<MJ_PH;}
 let state={photos:Array(N).fill(null),photoOrig:Array(N).fill(null),sigs:{},parts:5};
 let reports=[],reportsStatus='loading',reportsCached=false,reportsGen=0,reportsTimer=0,mode='new',viewing=null,viewData=null,kind='job';
 const LISTKEY=sk('mayday-report-list-v1');
@@ -135,7 +141,7 @@ for(let i=0;i<N;i++){
 const d=document.createElement('div');d.className='ph';
 d.innerHTML=`<span class="num">Photo ${i+1}</span>
       <div class="box" data-i="${i}"><span class="hint">+ Add photo</span><img alt="" hidden>
-        <input type="file" accept="image/*"><button type="button" class="rm" aria-label="Remove photo">×</button></div>
+        <input type="file" accept="image/*" multiple><button type="button" class="rm" aria-label="Remove photo">×</button></div>
       <div class="capchips no-print">${PHOTO_TAGS.map(x=>`<button type="button" data-cap="${x}">${x}</button>`).join('')}</div>
       <textarea name="cap${i}" placeholder="Describe photo…"></textarea><input type="hidden" name="pj${i}">`;
 photosEl.appendChild(d);
@@ -148,9 +154,9 @@ function showPhotos(){for(let i=0;i<N;i++)showPhoto(i);}
 function photoSlots(){let spare=mode!=='view';const nPic=state.photos.filter(isPic).length;const multi=typeof xjCount==='function'&&xjCount()>0;photosEl.querySelectorAll('.ph').forEach((ph,i)=>{const has=!!state.photos[i];
 const tag=form['pj'+i];if(tag&&!has&&!(typeof xjPendPhoto!=='undefined'&&xjPendPhoto[i]))tag.value='';const other=multi&&tag&&+tag.value>1;
 if(other){ph.hidden=true;return;}if(!multi&&tag&&+tag.value>1&&has)tag.value='';
-const show=has||spare;if(!has&&spare){spare=false;const h=ph.querySelector('.hint');if(h&&!ph.querySelector('.box.pending'))h.textContent=nPic===0?'+ Add a “before” photo':nPic===1?'+ Add an “after” photo':'+ Add photo';}ph.hidden=!show;
+const show=has||(spare&&mjPhotoRoom(1));if(!has&&spare&&mjPhotoRoom(1)){spare=false;const h=ph.querySelector('.hint');if(h&&!ph.querySelector('.box.pending'))h.textContent=nPic===0?'+ Add a “before” photo':nPic===1?'+ Add an “after” photo':'+ Add photo';}ph.hidden=!show;
 const cap=form['cap'+i];const cur=cap?String(cap.value):'';ph.querySelectorAll('.capchips button').forEach(b=>b.classList.toggle('on',cur.indexOf(b.dataset.cap)===0));});
-const multi2=typeof xjCount==='function'&&xjCount()>0;const n=state.photos.filter((p,i)=>isPic(p)&&(!multi2||!(form['pj'+i]&&+form['pj'+i].value>1))).length;const h=photosEl.closest('section').querySelector('h2');if(h)h.textContent='Photos'+(n?' ('+n+')':'');if(typeof xjThumbs==='function')xjThumbs();}
+const multi2=typeof xjCount==='function'&&xjCount()>0;const n=state.photos.filter((p,i)=>isPic(p)&&(!multi2||!(form['pj'+i]&&+form['pj'+i].value>1))).length;const h=photosEl.closest('section').querySelector('h2');if(h)h.textContent='Photos'+(n?' ('+n+(mjAs()?'':'/'+MJ_PH)+')':'');if(typeof xjThumbs==='function')xjThumbs();}
 function shrinkURL(src,max,q){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{
 let w=im.width,h=im.height;const s=Math.min(1,max/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);
 const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);res(c.toDataURL('image/jpeg',q));};
@@ -165,8 +171,19 @@ const tag=b.dataset.cap;let v=String(cap.value);const was=PHOTO_TAGS.find(x=>v.i
 if(was===tag)v=v.slice(tag.length).replace(/^\s*[–:-]\s*/,'');
 else{if(was)v=v.slice(was.length).replace(/^\s*[–:-]\s*/,'');v=tag+(v.trim()?' – '+v.trim():'');}
 cap.value=v;cap.dispatchEvent(new Event('input',{bubbles:true}));photoSlots();});
-photosEl.addEventListener('change',async e=>{if(e.target.type!=='file')return;const box=e.target.closest('.box');const i=+box.dataset.i;const f=e.target.files[0];if(!f)return;
-try{state.photos[i]=await squareURL(await readFile(f),1000,.8);if(state.photoIds)state.photoIds[i]=null;if(state.photoOrig)state.photoOrig[i]=null;if(typeof xjPendPhoto!=='undefined'&&xjPendPhoto[i]){form['pj'+i].value=String(xjPendPhoto[i]);delete xjPendPhoto[i];}showPhoto(i);photoSlots();save();}catch(err){toast('Could not load that image');}e.target.value='';});
+photosEl.addEventListener('change',async e=>{if(e.target.type!=='file')return;const box=e.target.closest('.box');const i=+box.dataset.i;const files=[...(e.target.files||[])];if(!files.length)return;
+const job=(typeof xjPendPhoto!=='undefined'&&xjPendPhoto[i])||1,wasHas=!!state.photos[i];let left=0;
+try{for(let q=0;q<files.length;q++){let k=i;
+if(q>0){k=-1;for(let z=0;z<N;z++)if(!state.photos[z]&&!(typeof xjPendPhoto!=='undefined'&&xjPendPhoto[z]&&z!==i)){k=z;break;}}
+if(k<0||(!(q===0&&state.photos[i])&&!mjPhotoRoom(job))){left=files.length-q;break;}
+const f=files[q];
+try{state.photos[k]=await squareURL(await readFile(f),1000,.8);}catch(err){toast('Could not load that image');continue;}
+if(state.photoIds)state.photoIds[k]=null;if(state.photoOrig)state.photoOrig[k]=null;
+if(form['pj'+k]&&!(q===0&&wasHas))form['pj'+k].value=job>1?String(job):'';
+if(typeof xjPendPhoto!=='undefined')delete xjPendPhoto[k];
+showPhoto(k);}
+if(left)toast(mjAs()?'All '+MJ_PH_AS+' photo spaces on this report are used':MJ_PH+' photos is the most for one job'+(left>1?' – '+left+' not added':''));
+photoSlots();save();}catch(err){toast('Could not load that image');}e.target.value='';});
 photosEl.addEventListener('click',e=>{const bx=e.target.closest('.box');if(bx&&!e.target.classList.contains('rm')&&typeof xjPendPhoto!=='undefined'&&!xjOwnClick){const i=+bx.dataset.i;if(!state.photos[i]){delete xjPendPhoto[i];if(form['pj'+i])form['pj'+i].value='';}}if(e.target.classList.contains('rm')){e.preventDefault();const i=+e.target.closest('.box').dataset.i;state.photos[i]=null;if(state.photoIds)state.photoIds[i]=null;if(state.photoOrig)state.photoOrig[i]=null;showPhoto(i);save();}});
 function sizePads(){}
 const WKEY=sk('mayday-workers');
@@ -212,18 +229,37 @@ function closeTeams(){document.querySelectorAll('.teambox').forEach(x=>x.hidden=
 const MAXV=3,MAXVSIZE=1024*1024*1024,CHUNK=2*1024*1024;
 let videos=[];
 const mb=n=>n>=1048576?(n/1048576).toFixed(n>=104857600?0:1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
-function keepCaps(){videos.forEach((v,i)=>{const t=form['vcap'+i];if(t)v.cap=t.value;});}
+function keepCaps(){videos.forEach((v,i)=>{const t=form.querySelector('[name=vcap'+i+']');if(t)v.cap=t.value;});}
+var vidPendJob=1;
+function vidJob(v){return+(v&&v.job)||1;}
+function mjJobVideos(n){return videos.filter(v=>vidJob(v)===n).length;}
+function mjVidRoom(n){if(mjAs())return videos.length<MAXV;return mjJobVideos(n)<MJ_VID;}
+try{const vj=document.createElement('input');vj.type='hidden';vj.name='videoJobs';form.appendChild(vj);}catch(e){}
+function vidJobsSync(){try{let el=form.elements['videoJobs'];if(!el){el=document.createElement('input');el.type='hidden';el.name='videoJobs';form.appendChild(el);}
+const jobs=videos.map(vidJob);el.value=jobs.some(j=>j>1)?jobs.join('|'):'';}catch(e){}}
+function vidJobsLoad(f){try{const a=String((f&&f.videoJobs)||'').split('|');videos.forEach((v,i)=>{v.job=+a[i]||1;});}catch(e){}}
+function vidHtml(i,ro){const v=videos[i];return`<div class="vid"><div class="vrow"><span>🎥 Video ${i+1}${v.name?': '+esc(v.name):''}${v.size?' ('+mb(v.size)+')':''}</span>
+      ${v.url?`<a href="${esc(v.url)}" target="_blank" rel="noopener">Watch</a>`:''}${ro?'':'<button type="button" class="vrm" data-i="'+i+'">Remove</button>'}</div>
+      <textarea name="vcap${i}" placeholder="Describe video…"></textarea></div>`;}
 function renderVideos(){const ro=(mode==='view');
-$('vidList').innerHTML=videos.map((v,i)=>`<div class="vid"><div class="vrow"><span>🎥 Video ${i+1}${v.name?': '+esc(v.name):''}${v.size?' ('+mb(v.size)+')':''}</span>
-      ${v.url?`<a href="${esc(v.url)}" target="_blank" rel="noopener">Watch</a>`:''}<button type="button" class="vrm" data-i="${i}">Remove</button></div>
-      <textarea name="vcap${i}" placeholder="Describe video…"></textarea></div>`).join('')||(ro?'<p class="vnote">No videos on this report.</p>':'');
-videos.forEach((v,i)=>{const t=form['vcap'+i];if(t){t.value=v.cap||'';}});
-$('vidAdd').hidden=ro||videos.length>=MAXV;}
-$('vidInput').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-if(f.size>MAXVSIZE){toast('That video is over 1 GB – trim it or record a shorter clip');return;}
-keepCaps();videos.push({file:f,name:f.name,size:f.size,cap:''});renderVideos();save();
-if(f.size>300*1024*1024)toast('Big video ('+mb(f.size)+') – it may take a few minutes to upload');});
-$('vidList').addEventListener('click',e=>{if(!e.target.classList.contains('vrm'))return;keepCaps();videos.splice(+e.target.dataset.i,1);renderVideos();save();});
+keepCaps();vidJobsSync();
+const idx=n=>videos.map((v,i)=>i).filter(i=>mjAs()||vidJob(videos[i])===n);
+$('vidList').innerHTML=idx(1).map(i=>vidHtml(i,ro)).join('')||(ro?'<p class="vnote">No videos on this report.</p>':'');
+document.querySelectorAll('.xjvlist').forEach(b=>{const n=+b.dataset.xjvlist;b.innerHTML=idx(n).map(i=>vidHtml(i,ro)).join('');});
+videos.forEach((v,i)=>{form.querySelectorAll('[name=vcap'+i+']').forEach(t=>{t.value=v.cap||'';});});
+$('vidAdd').hidden=ro||!mjVidRoom(1);
+document.querySelectorAll('[data-xjaddvid]').forEach(b=>{const n=+b.dataset.xjaddvid,c=mjJobVideos(n);b.hidden=ro;
+b.innerHTML=(c?'🎥 Add another video':'🎥 Add a video')+' <small>'+(mjAs()?'videos are kept with the whole report (up to 3)':'up to '+MJ_VID+' videos for this job'+(c?' · '+c+'/'+MJ_VID:''))+'</small>';});}
+$('vidInput').addEventListener('change',e=>{const files=[...(e.target.files||[])];e.target.value='';if(!files.length)return;
+const job=vidPendJob||1;vidPendJob=1;keepCaps();let left=0,big=false;
+files.forEach(f=>{if(f.size>MAXVSIZE){toast('That video is over 1 GB – trim it or record a shorter clip');return;}
+if(!mjVidRoom(job)){left++;return;}
+if(f.size>300*1024*1024)big=true;
+videos.push({file:f,name:f.name,size:f.size,cap:'',job:job});});
+if(left)toast(mjAs()?'3 videos is the most for one report':MJ_VID+' videos is the most for one job');
+renderVideos();save();
+if(big)toast('Big video – it may take a few minutes to upload');});
+document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('.vrm');if(!r||!r.closest('#vidList,.xjvlist'))return;keepCaps();videos.splice(+r.dataset.i,1);renderVideos();save();});
 $('vidList').addEventListener('input',e=>{if(e.target.name&&e.target.name.startsWith('vcap'))keepCaps();});
 function blobB64(b){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(b);});}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -344,7 +380,7 @@ if(e.target.classList.contains('obdraft'))outboxToDraft(it);};
 $('obList').addEventListener('click',obClick);
 window.addEventListener('online',()=>{retryDelay=20000;runOutbox();kbFlush();});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&obItems.length)runOutbox();});
-function collect(){const f={};form.querySelectorAll('input,select,textarea').forEach(el=>{if(!el.name||el.type==='file')return;
+function collect(){try{vidJobsSync();}catch(e){}const f={};form.querySelectorAll('input,select,textarea').forEach(el=>{if(!el.name||el.type==='file')return;
 if(el.type==='checkbox')f[el.name]=el.checked;else if(el.type==='radio'){if(el.checked)f[el.name]=el.value;}else f[el.name]=el.value;});return packFieldExtras(tidyPermitFields(f),form);}
 let dupAsked='';
 function sameDayDup(){
@@ -405,7 +441,7 @@ ${ta('further','Further Work / Recommendations')}</div></div>
 <div class="xjsub xjs-pa">Parts &amp; materials</div>
 <div class="xjparts" data-xjparts="${n}"></div><button type="button" class="xjaddpart no-print" data-xjaddpart="${n}">+ Add a part</button>
 <div class="xjsub xjs-vd">Videos</div>
-<button type="button" class="xjaddvid no-print" data-xjaddvid="${n}">🎥 Add a video <small>videos are kept with the whole report (up to 3)</small></button>
+<div class="xjvlist" data-xjvlist="${n}"></div><button type="button" class="xjaddvid no-print" data-xjaddvid="${n}">🎥 Add a video <small>up to 3 videos for this job</small></button>
 </div>
 <div class="jpfoot no-print"><button type="button" class="jpdone" data-jpdone="${n}">Done with job ${n} ✓</button></div>
 </div></div>`;}
@@ -439,9 +475,11 @@ function pjOf(i){const el=form['pj'+i];const v=el?+el.value||1:1;return v;}
 function xjThumbs(){const multi=xjCount()>0;
 document.querySelectorAll('.xjphotos').forEach(box=>{const n=+box.dataset.xjph;const items=[];(state.photos||[]).forEach((src,i)=>{if(isPic(src)&&pjOf(i)===n)items.push(i);});
 box.innerHTML=items.map(i=>`<div class="xjph"><img src="${safeSrc(state.photos[i])}" alt=""><button type="button" class="xjphrm" data-xjrm="${i}" aria-label="Remove photo">×</button><input type="text" data-capfor="${i}" value="${esc((form['cap'+i]||{}).value||'')}" placeholder="Describe photo…"></div>`).join('')||'<p class="xjnone">No photos for this job yet.</p>';});
-const used=(state.photos||[]).filter(isPic).length;document.querySelectorAll('.xjaddph').forEach(b=>{b.disabled=used>=N;b.textContent=used>=N?'All '+N+' photo spaces are used':'📷 Add a photo for Job '+b.dataset.xjaddph;});
+document.querySelectorAll('.xjaddph').forEach(b=>{const n=+b.dataset.xjaddph,c=mjJobPhotos(n),full=!mjPhotoRoom(n);b.disabled=full;
+b.textContent=full?(mjAs()?'All '+MJ_PH_AS+' photo spaces are used':MJ_PH+' photos is the most for one job'):(c?'📷 Add another photo for Job '+n+' ('+c+'/'+(mjAs()?MJ_PH_AS:MJ_PH)+')':'📷 Add a photo for Job '+n);});
 document.body.classList.toggle('pjmulti',multi);}
-function xjAddPhoto(n){let i=-1;for(let k=0;k<N;k++){if(!state.photos[k]&&!xjPendPhoto[k]){i=k;break;}}
+function xjAddPhoto(n){if(!mjPhotoRoom(n)){toast(mjAs()?'All '+MJ_PH_AS+' photo spaces on this report are used':MJ_PH+' photos is the most for Job '+n);return;}
+let i=-1;for(let k=0;k<N;k++){if(!state.photos[k]&&!xjPendPhoto[k]){i=k;break;}}
 if(i<0){toast('All '+N+' photo spaces on this report are used');return;}
 xjPendPhoto={};xjPendPhoto[i]=n;form['pj'+i].value=String(n);const inp=photosEl.querySelector('.box[data-i="'+i+'"] input[type=file]');if(inp){xjOwnClick=true;try{inp.click();}finally{xjOwnClick=false;}}}
 if($('addJobBtn'))$('addJobBtn').addEventListener('click',()=>{const n=xjCount();if(n+1>=XJ_MAX)return;const v=xjValues().map(o=>Object.assign(o,{_shut:true}));
@@ -450,7 +488,8 @@ xjTypes().forEach(([id])=>{o[id]=!!(form[id]&&form[id].checked);});v.push(o);xjR
 const c=$('moreJobs').lastElementChild;if(typeof tabsOn==='function'&&tabsOn())tabGo('job','job',n+2);else if(c){c.scrollIntoView({behavior:reduceMotion()?'auto':'smooth',block:'start'});}save();const pn=String(form.permit.value||'').trim();toast('Job '+(n+2)+' added'+(pn?' – under permit '+pn:'')+'. Different permit? Start a separate report.');});
 if($('moreJobs')){
 $('moreJobs').addEventListener('click',async e=>{const h=e.target.closest('.xjhead');if(h){e.preventDefault();const c=h.closest('.xjob');if(c.classList.contains('xjshut'))jpOpen(+c.dataset.xj,true);else jpShut(+c.dataset.xj);return;}
-const av=e.target.closest('[data-xjaddvid]');if(av){e.preventDefault();const vi=$('vidInput');if(vi&&!vi.disabled)vi.click();return;}
+const av=e.target.closest('[data-xjaddvid]');if(av){e.preventDefault();const n=+av.dataset.xjaddvid;if(!mjVidRoom(n)){toast(mjAs()?'3 videos is the most for one report':MJ_VID+' videos is the most for Job '+n);return;}
+vidPendJob=n;const vi=$('vidInput');if(vi&&!vi.disabled)vi.click();return;}
 const ap=e.target.closest('[data-xjaddph]');if(ap){e.preventDefault();xjAddPhoto(+ap.dataset.xjaddph);return;}
 const rm=e.target.closest('[data-xjrm]');if(rm){e.preventDefault();const i=+rm.dataset.xjrm;const x=photosEl.querySelector('.box[data-i="'+i+'"] .rm');if(x)x.click();form['pj'+i].value='';xjThumbs();return;}
 const prm=e.target.closest('.xjprm');if(prm){e.preventDefault();prm.closest('.xjprow').querySelectorAll('input').forEach(x=>{x.value='';x.dispatchEvent(new Event('input',{bubbles:true}));});return;}
@@ -459,7 +498,8 @@ const b=e.target.closest('.xjdel');if(!b)return;e.preventDefault();const c=b.clo
 const v=xjValues();const tagged=[];for(let k=0;k<N;k++)if(isPic(state.photos[k])&&pjOf(k)===n)tagged.push(k);
 if((xjHas(v[i])||tagged.length)&&!await ask('Remove Job '+n+' and everything in it'+(tagged.length?' (its '+tagged.length+' photo'+(tagged.length>1?'s move':' moves')+' to Job 1)':'')+'?','Remove','Keep it'))return;
 for(let k=0;k<N;k++){const t=pjOf(k);if(t===n)form['pj'+k].value='';else if(t>n)form['pj'+k].value=String(t-1);}
-v.splice(i,1);if(typeof tabSt!=='undefined')tabSt.job.j=1;xjRender(v);save();if(typeof tabsOn==='function'&&tabsOn())tabGo('job','ov',1);});
+try{videos.forEach(v=>{const t=vidJob(v);if(t===n)v.job=1;else if(t>n)v.job=t-1;});}catch(e){}
+v.splice(i,1);if(typeof tabSt!=='undefined')tabSt.job.j=1;xjRender(v);try{renderVideos();}catch(e){}save();if(typeof tabsOn==='function'&&tabsOn())tabGo('job','ov',1);});
 $('moreJobs').addEventListener('input',e=>{const c=e.target.dataset&&e.target.dataset.capfor;if(c!==undefined&&form['cap'+c]){form['cap'+c].value=e.target.value;save();}});}
 var opPin=null,opT={};
 const OP_OK=sk('mayday-permit-ok');
@@ -731,7 +771,7 @@ function save(now){if(mode!=='new'||kind!=='job')return;clearTimeout(saveT);save
 if(!hasUserData(data)){clearDraft();return;}
 let lsOk=true;const media=(state.photos||[]).some(Boolean)||videos.some(v=>v.file);
 try{const store={fields:data.fields,photos:data.photos,photoOrig:data.photoOrig,parts:data.parts,subId:data.subId};localStorage.setItem(KEY,JSON.stringify(store));}catch(e){try{localStorage.setItem(KEY,JSON.stringify({fields:data.fields,photos:Array(N).fill(null),parts:data.parts,subId:data.subId}));}catch(e2){lsOk=false;}}
-IDB.set('draft-job',{subId:state.subId,photos:state.photos,photoOrig:state.photoOrig||[],videos:videos.filter(v=>v.file).map(v=>({file:v.file,name:v.name,size:v.size,cap:v.cap||''}))}).then(()=>storeWarn('job',!lsOk),()=>storeWarn('job',!lsOk||media));};if(now===true)doSave();else saveT=setTimeout(doSave,300);}
+IDB.set('draft-job',{subId:state.subId,photos:state.photos,photoOrig:state.photoOrig||[],videos:videos.filter(v=>v.file).map(v=>({file:v.file,name:v.name,size:v.size,cap:v.cap||'',job:v.job||1}))}).then(()=>storeWarn('job',!lsOk),()=>storeWarn('job',!lsOk||media));};if(now===true)doSave();else saveT=setTimeout(doSave,300);}
 function loadDraft(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){}
 const keep=!!(d&&hasUserData(d));
 state={photos:(keep&&d.photos)||Array(N).fill(null),photoOrig:(keep&&d.photoOrig)||Array(N).fill(null),sigs:(keep&&d.sigs)||{},parts:5,subId:(d&&d.subId)||newSubId()};
@@ -742,7 +782,7 @@ trimParts();showPhotos();
 const sid=state.subId;
 IDB.get('draft-job').then(x=>{if(!x||x.subId!==sid||state.subId!==sid||mode!=='new'||kind!=='job')return;
 (x.photos||[]).forEach((p,i)=>{if(p&&!state.photos[i])state.photos[i]=p;});if(x.photoOrig){if(!state.photoOrig)state.photoOrig=Array(N).fill(null);x.photoOrig.forEach((p,i)=>{if(p&&!state.photoOrig[i])state.photoOrig[i]=p;});}showPhotos();
-if(x.videos&&x.videos.length&&!videos.some(v=>v.file)){videos=x.videos.map(v=>({file:v.file,name:v.name,size:v.size,cap:v.cap}));renderVideos();}}).catch(()=>{});}
+if(x.videos&&x.videos.length&&!videos.some(v=>v.file)){videos=x.videos.map(v=>({file:v.file,name:v.name,size:v.size,cap:v.cap,job:v.job||1}));renderVideos();}}).catch(()=>{});}
 const DRAFTED=k=>{try{return localStorage.getItem(sk('mayday-drafted-'+k))==='1';}catch(e){return false;}};
 const markDraft=(k,on)=>{try{on?localStorage.setItem(sk('mayday-drafted-'+k),'1'):localStorage.removeItem(sk('mayday-drafted-'+k));}catch(e){}};
 function clearDraft(){markDraft('job',false);clearTimeout(saveT);try{localStorage.removeItem(KEY);}catch(e){}IDB.del('draft-job').catch(()=>{});}
@@ -2973,7 +3013,7 @@ return ask('You already have a '+(k==='ppm'?'PPM sheet':'job report')+' draft on
 function editSnapshot(){if(mode!=='edit'||!viewing)return null;const no=(viewData&&viewData.fields&&viewData.fields.reportNo)||'report';
 if(kind==='ppm')return{id:viewing,kind:'ppm',no,at:Date.now(),rev:editRev,fields:collectP(),pjobs:JSON.parse(JSON.stringify(pjobs))};
 keepCaps();return{id:viewing,kind:'job',no,at:Date.now(),rev:editRev,fields:collect(),photos:state.photos.slice(),photoIds:(state.photoIds||[]).slice(),parts:partsBody.children.length,
-videos:videos.map(v=>({id:v.id||null,url:v.url||'',cap:v.cap||'',name:v.name||'',size:v.size||0,file:v.file||null}))};}
+videos:videos.map(v=>({id:v.id||null,url:v.url||'',cap:v.cap||'',name:v.name||'',size:v.size||0,file:v.file||null,job:v.job||1}))};}
 function editSave(now){if(mode!=='edit')return;editDirty=true;clearTimeout(editT);
 const go=()=>{editT=null;editDirty=false;const s=editSnapshot();if(!s)return;editSnap={id:s.id,kind:s.kind,no:s.no,at:s.at};
 try{localStorage.setItem(sk('mayday-edit'),JSON.stringify(editSnap));}catch(e){}IDB.set('edit',s).then(()=>storeWarn('edit',false),()=>storeWarn('edit',true));};
@@ -3180,7 +3220,7 @@ showOpenSkel(false);learnSuggest(f);if(pending)await loadReportPhotos(id);return
 if(kind!=='job'){kind='job';setMode('view');}
 state={photos:(r.photos||[]).concat(Array(N).fill(null)).slice(0,N),photoIds:(r.photoIds||[]).concat(Array(N).fill(null)).slice(0,N),sigs:{},parts:r.parts||5};
 setParts(r.parts);fill(r.fields||{});showPhotos();
-videos=(r.videos||[]).map(v=>({id:v.id,url:v.url,cap:v.cap||'',name:'',size:0}));renderVideos();sizePads();grow();roEmpty();
+videos=(r.videos||[]).map(v=>({id:v.id,url:v.url,cap:v.cap||'',name:'',size:0}));vidJobsLoad(r.fields||{});renderVideos();sizePads();grow();roEmpty();
 viewData=r;
 $('viewText').textContent=((r.fields&&r.fields.reportNo)||'Report')+(r.emailedTo?' · emailed':'');
 showOpenSkel(false);learnSuggest(r.fields||{});setTimeout(partPaint,0);if(pending)await loadReportPhotos(id);
