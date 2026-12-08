@@ -1,6 +1,6 @@
-// Mayday Reports 1edb00293b — hashed assets cache-first; HTML network-first with cache fallback; page and app files always the same version.
-const V='1edb00293b',P='mayday-',C=P+V,OC='mayday-ocr-43436b1b2b';
-const PRE=["./", "index.html", "manifest.webmanifest", "icon.png", "ver.json", "assets/app.6e93d89e37.css", "assets/app.a645b902f8.js"];
+// Mayday Reports 0fdc3301dd — hashed assets cache-first; HTML network-first with cache fallback; page and app files always the same version.
+const V='0fdc3301dd',P='mayday-',C=P+V,OC='mayday-ocr-43436b1b2b';
+const PRE=["./", "index.html", "manifest.webmanifest", "icon.png", "ver.json", "assets/app.69f7774fb9.css", "assets/app.074787625a.js"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(PRE)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==OC&&!k.startsWith('mayday-test-')).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 const good=r=>r&&r.ok&&r.status===200&&(r.type==='basic'||r.type==='default');
