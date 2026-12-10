@@ -1875,11 +1875,44 @@ if(extra){if(job)extra.jobDetails=job;if(site)extra.site=site;if(area)extra.area
 const url=decodedPermitUrl||(extra&&extra.url)||'';
 writePermitFields(fm,{permitUrl:url,permitExtra:extra});
 let teamAdded=0;try{teamAdded=permitTeamFill(fm,extra&&extra.workers);}catch(e){}
-const ticked=[];((extra&&extra.safety)||[]).forEach(k=>{const cb=fm.querySelector('input[type=checkbox][name="'+k+'"]');if(cb&&!cb.checked){cb.checked=true;cb.dispatchEvent(new Event('change',{bubbles:true}));ticked.push(cb.parentElement.textContent.trim());}});
+const subFound=subPermitScan(extra);
+const ticked=[];subFound.filter(x=>x.on).forEach(x=>{const k=x.cb;const cb=fm.querySelector('input[type=checkbox][name="'+k+'"]');if(cb&&!cb.checked){cb.checked=true;cb.dispatchEvent(new Event('change',{bubbles:true}));ticked.push(cb.parentElement.textContent.trim());}});
+try{subPermitFill(fm,subFound);}catch(e){}
 if(typeof renderChips==='function')renderChips(fm);
 closePermitModal();
 if(kind==='ppm'&&fm===pform)psave(true);else if(fm===form)save(true);
 toast('Permit '+no+' added'+(ticked.length?' · ticked '+ticked.join(', '):'')+(teamAdded?' · '+teamAdded+' '+(teamAdded===1?'person':'people')+' from the permit added to the team':''));});
+const SUBP=[['confined','confined',/confined/i,'Confined space'],['hotwork','hotWorks',/\bhot\s*-?\s*works?\b/i,'Hot works'],['height','height',/work(ing)?\s+at\s+height|\bwah\b/i,'Working at height'],['roof','roof',/\broof\b/i,'Roof access']];
+function subPermitTitle(h){h=String(h||'').replace(/\s+/g,' ').trim();
+if(!h||h.length>60||/[?]/.test(h))return false;
+if(/^(is|are|has|have|do|does|was|were|will|if|please|step\b)/i.test(h))return false;
+return true;}
+function subPermitNoIn(text,main){const m=String(text||'').match(/\b(?:permit|certificate|cert|no\.?|number|#)\s*(?:no\.?|number)?\s*[:#-]?\s*([A-Z]{0,5}-?\d{3,}[A-Z0-9-]*)\b/i)||String(text||'').match(/\b([A-Z]{2,5}-\d{2,8})\b/);
+const no=m?m[1].toUpperCase():'';return no&&no!==String(main||'').toUpperCase()?no:'';}
+function subPermitScan(ex){const hz=(ex&&Array.isArray(ex.hazards)?ex.hazards:[]).map(x=>String(x||'').trim()).filter(Boolean);
+const main=ex&&ex.permitNumber||'';
+return SUBP.map(([cb,key,re,label])=>{const hits=hz.filter(h=>subPermitTitle(h)&&re.test(h)&&!/authority to work|permit to work/i.test(h));
+let no='';hits.forEach(h=>{if(!no)no=subPermitNoIn(h,main);});
+return{cb,key,label,on:hits.length>0,no};});}
+function subPermitBox(fm){if(!fm)return null;let box=fm.querySelector('.subpnos');if(box)return box;
+const cb=fm.querySelector('input[type=checkbox][name="confined"]');if(!cb)return null;const checks=cb.closest('.checks');if(!checks)return null;
+box=document.createElement('div');box.className='subpnos';
+box.innerHTML=SUBP.map(([c,key,re,label])=>'<label class="subpno" data-subp="'+c+'" hidden><span>'+label+' permit no.</span><input type="text" name="subNo_'+key+'" placeholder="Optional" autocomplete="off" autocapitalize="characters"></label>').join('');
+checks.after(box);return box;}
+function subPermitSync(fm){const box=subPermitBox(fm);if(!box)return;let any=false;
+SUBP.forEach(([c])=>{const on=!!(fm[c]&&fm[c].checked);const row=box.querySelector('[data-subp="'+c+'"]');if(row)row.hidden=!on;if(on)any=true;});
+box.hidden=!any;}
+function subPermitFill(fm,found){const box=subPermitBox(fm);if(!box)return;
+found.forEach(x=>{if(!x.on||!x.no)return;const inp=fm['subNo_'+x.key];if(inp&&!String(inp.value||'').trim()){inp.value=x.no;inp.dispatchEvent(new Event('input',{bubbles:true}));}});
+subPermitSync(fm);}
+function subPermitPack(f,fm){try{const o=(f.subPermitNos&&typeof f.subPermitNos==='object'&&!Array.isArray(f.subPermitNos))?Object.assign({},f.subPermitNos):{};
+SUBP.forEach(([c,key])=>{const inp=fm.elements['subNo_'+key];if(!inp)return;const v=String(inp.value||'').trim();
+if(v&&fm[c]&&fm[c].checked)o[key]=v;else delete o[key];delete f['subNo_'+key];});
+if(Object.keys(o).length)f.subPermitNos=o;else delete f.subPermitNos;}catch(e){}return f;}
+function subPermitUnpack(fm,f){try{subPermitBox(fm);const o=f&&f.subPermitNos&&typeof f.subPermitNos==='object'?f.subPermitNos:{};
+SUBP.forEach(([c,key])=>{const inp=fm.elements['subNo_'+key];if(inp)inp.value=String(o[key]||f&&f['subNo_'+key]||'').trim();});
+subPermitSync(fm);}catch(e){}}
+document.addEventListener('change',e=>{const t=e.target;if(!t||t.type!=='checkbox')return;if(SUBP.some(x=>x[0]===t.name))subPermitSync(t.form);});
 if(window.__demo){window.__maydayTeamMatch=teamMatch;window.__maydayPermitTeamFill=(k,n)=>permitTeamFill(k==='ppm'?pform:form,n);window.__maydayPermitSentences=permitSentences;window.__maydayRenderPermit=renderPermitDetails;window.__maydayTicketKind=ticketKind;window.__maydayOpenAssetFromReport=(inp,m)=>openAssetFromReport(inp,m);window.__maydayNav=()=>({hist:navHist.slice(),mode});window.__maydayOpenPermitScan=openPermitScan;window.__maydayShowPermitConfirm=showPermitConfirm;window.__maydayLookupPermitUrl=lookupPermitUrl;window.__maydayDecodeQr=decodeQrSource;}
 async function ppmSubmit(){if(busy)return;
 const f=collectP(),jobs=pjobs.filter(jobHas);
@@ -1932,9 +1965,9 @@ type_breakdown:['Job type','Pick what kind of job it was. You can pick more than
 requested:['Work requested','What work you were asked to do, before you touched it. Scanning the job ticket fills this in.',['Belt tracking off to the drive side, tripping on overload','84-day PM – inspect and grease bearings']],
 workDone:['Work carried out','What you actually did, step by step, in short lines. Tap a quick chip or the 🎤 to talk instead of typing.',['Isolated and locked off. Removed guard, replaced 2× UCF208 bearings, re-tensioned belt, refitted guard. Ran on test 15 min, no noise.','Visual inspection only – line running, no access to drive end.']],
 cause:['Root cause / issues found','Why it went wrong, and anything else you noticed that the client should know.',['Bearing ran dry – grease line blocked','Belt worn on edges from misaligned return roller','Guard bolt missing on LHS']],
-permit:['Permit','The site permit number and who issued it. On Walkers sites tap "Scan permit QR" on the permit plaque and it fills everything in – including confined space, hot works, working at height and roof access.',['PEP17575 – Mark Coyles','McCain hot-work permit HW-1032']],
+permit:['Permit','The site permit number and who issued it. On Walkers sites tap "Scan permit QR" on the permit plaque and it fills everything in – including confined space, hot works, working at height and roof access – but only when that permit is attached.',['PEP17575 – Mark Coyles','McCain hot-work permit HW-1032']],
 permitWriter:['Permit writer','The person who issued the permit (not your supervisor).',['Mark Coyles','Shift engineer on nights']],
-loto:['Safety','Tick everything that applied to this job. Scanning a permit ticks confined space, hot works, working at height and roof access for you.',['LOTO applied – you locked off the isolator','Guards refitted – every guard back on before handover','Safe for handover / use – the asset is safe to run']],
+loto:['Safety','Tick everything that applied to this job. Scanning a permit ticks confined space, hot works, working at height and roof access only if that permit is attached, and fills its number when it can read it.',['LOTO applied – you locked off the isolator','Guards refitted – every guard back on before handover','Safe for handover / use – the asset is safe to run']],
 status:['Job status','Required. Complete = finished. Temporary fix = running but needs proper repair. Further work needed = could not finish – say what in "Further work".',['Complete – new bearings fitted, running fine','Temporary fix – belt clipped, new belt on order']],
 handback:['Handover','How you left it with the client. If you couldn’t test it, say why.',['Asset handed back to Line 1 team leader','Unable to test – line down for clean']],
 further:['Further work / recommendations','Anything that still needs doing, or that you’d recommend. This goes on the client’s PDF.',['Replace drive chain at next shutdown – stretched 2%','Order 2× spare UCF208 bearings for stores']],
@@ -3688,6 +3721,7 @@ f.custom=custom;
 const hz=(fm.safeHazards&&fm.safeHazards.value||'').split('|').map(x=>x.trim()).filter(Boolean);
 const ct=(fm.safeControls&&fm.safeControls.value||'').split('|').map(x=>x.trim()).filter(Boolean);
 f.safeToStart={hazards:hz,hazardsText:fm.safeHazText?String(fm.safeHazText.value||'').trim():'',controls:ct,controlsText:fm.safeCtrlText?String(fm.safeCtrlText.value||'').trim():''};
+if(fm===form&&typeof subPermitPack==='function')subPermitPack(f,fm);
 return f;
 }
 function unpackFieldExtras(fm,f){
@@ -3701,6 +3735,7 @@ if(fm.safeCtrlText)fm.safeCtrlText.value=s.controlsText||fm.safeCtrlText.value||
 }
 if(f.custom){Object.keys(f.custom).forEach(id=>{const el=fm.querySelector('[name="custom__'+id+'"]');const v=f.custom[id];const val=v&&typeof v==='object'?v.value:v;if(!el||val==null||val==='')return;if(el.type==='checkbox')el.checked=/^yes$/i.test(String(val));else el.value=String(val);});}
 syncLegacyBlocks(fm);
+if(fm===form&&typeof subPermitUnpack==='function')subPermitUnpack(fm,f);
 }
 function safeStartHas(s){if(!s||typeof s!=='object')return false;return!!(((s.hazards||[]).length)||String(s.hazardsText||'').trim()||((s.controls||[]).length)||String(s.controlsText||'').trim());}
 function syncLegacyBlocks(fm){
