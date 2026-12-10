@@ -2166,12 +2166,14 @@ $('tabHome').addEventListener('click',async()=>{if(mode==='admin'||mode==='admin
 if(mode==='edit'){editSave(true);toast('Your changes are kept on this phone – carry on from Home');}
 if(selecting)endSelect();if(mode==='new'&&kind==='job')keepCaps();viewing=null;setMode('home');refresh();});
 let navHist=[],navBacking=false,navBackAt=0;
-function navTrack(from,fromKind,to){if(navBacking||Date.now()-navBackAt<1200)return;if(to==='home'){navHist=[];return;}if(!from||from===to&&from!=='view')return;
+function navTrack(from,fromKind,to){if(navBacking||Date.now()-navBackAt<1200)return;if(from==='view'&&to==='view')return;
+if(to==='home'){navHist=[];return;}if(!from||from===to&&from!=='view')return;
 if(from==='home'||from==='adminlock'){navHist=[];return;}
 const e={m:from,k:fromKind,id:from==='view'?viewing:null};const t=navHist[navHist.length-1];if(t&&t.m===e.m&&t.k===e.k&&t.id===e.id)return;navHist.push(e);if(navHist.length>20)navHist.shift();}
 async function navLeaveOk(){if(mode==='settings'&&sDirty&&!await ask('You haven\'t saved your changes to the lists. Leave without saving?','Leave','Stay'))return false;
 if(mode==='edit'){editSave(true);toast('Your changes are kept on this phone');}if(selecting)endSelect();if(mode==='new'&&kind==='job')keepCaps();return true;}
 async function navBack(){
+if(typeof sugFrom!=='undefined'&&sugFrom&&(mode==='view'||mode==='edit'||(mode==='kbpeek'&&dbStack.length>1&&(dbStack[dbStack.length-1]||[])[0]!=='aisug'))){const f=sugFrom;if(f.h){try{history.back();return;}catch(e){}}await sugReturnTo();return;}
 if(mode==='kbpeek'&&typeof dbStack!=='undefined'&&dbStack.length>1){dbBack();return;}
 if(mode==='kbpeek'&&typeof dbFromReport!=='undefined'&&dbFromReport){backToReport();return;}
 if(mode==='admin'||mode==='adminlock'){closeAdmin();return;}
@@ -2874,7 +2876,7 @@ else toast('Sharing is not available on this phone');}
 else if(a==='allassets'){dbOnlyOpen=false;dbPaintHome();}
 else if(a==='qclear'){dbQ='';dbOnlyOpen=false;dbList='machines';dbPaintHome();}
 else if(a==='tidy'){b.disabled=true;b.textContent='Tidying the Google Sheet…';try{await gs('kbTidySheet');toast('Google Sheet tidied');}catch(x){toast(errMsg(x).replace(/^Error:\s*/,''));}finally{b.disabled=false;b.textContent='▦ Tidy the Google Sheet';}}
-else if(a==='open'){dbTab='log';dbFilter='all';dbOpenMachine(b.dataset.id);}
+else if(a==='open'){if((dbStack[dbStack.length-1]||[])[0]==='aisug'&&typeof sugMarkFrom==='function')sugMarkFrom();dbTab='log';dbFilter='all';dbOpenMachine(b.dataset.id);}
 else if(a==='back'){dbBack();if((dbStack[dbStack.length-1]||[])[0]==='home')dbLoadSite(true);}
 else if(a==='cancel'){if(dbForm&&(dbForm.photos&&dbForm.photos.length||dbForm.text||dbForm.title)){if(!await ask('Throw away what you have typed?','Throw away','Keep going'))return;}dbForm=null;dbBack();}
 else if(a==='tab'){dbTab=b.dataset.k;dbPaintMachine();}
@@ -3370,7 +3372,8 @@ $('stWriter').addEventListener('input',e=>{form.permitWriter.value=e.target.valu
 if(window.__demo)window.__maydayShowStart=showStart;
 $('tabPpm').addEventListener('click',async()=>{if(!(mode==='new'&&kind==='ppm')&&ppmDraftHas())await parkStored('ppm');openWorking('ppm');});
 $('tabList').addEventListener('click',()=>{setMode('list');refresh();});
-$('vBack').addEventListener('click',async()=>{if(mode==='edit'){if(editSnap&&editSnap.id===viewing&&!await ask('Throw away your changes to '+editSnap.no+'?','Throw away','Keep editing'))return;editDrop();openReport(viewing);return;}viewing=null;setMode('list');renderList();});
+$('vBack').addEventListener('click',async()=>{if(mode==='edit'){if(editSnap&&editSnap.id===viewing&&!await ask('Throw away your changes to '+editSnap.no+'?','Throw away','Keep editing'))return;editDrop();openReport(viewing);return;}if(typeof sugFrom!=='undefined'&&sugFrom){const f=sugFrom;if(f.h){try{history.back();return;}catch(e){}}sugReturnTo();return;}
+viewing=null;setMode('list');renderList();});
 $('refresh').addEventListener('click',refresh);
 function readCachedReports(){try{const d=JSON.parse(localStorage.getItem(LISTKEY)||'null');if(d&&Array.isArray(d.reports)){reports=d.reports;reportsCached=true;}}catch(e){}}
 function writeCachedReports(){try{localStorage.setItem(LISTKEY,JSON.stringify({at:Date.now(),reports}));}catch(e){}}
@@ -3982,10 +3985,20 @@ finally{s.sorting=0;dbPaintSug();}}
 async function dbSugSortAll(kind){const list=(dbSug||[]).filter(x=>!x.doneMsg&&sugAiFix(x)===kind&&(kind!=='link'||x.reportId!==undefined));if(!list.length)return;
 if(!await ask('Let the AI sort all '+list.length+' like this? Each one is checked on its own. Nothing is deleted.','Sort them','Cancel'))return;
 let ok=0;for(const x of list){if(await dbSugSortOne(x.id,true))ok++;}toast(ok+' of '+list.length+' sorted');}
+var sugFrom=null;
+function sugMarkFrom(){sugFrom={y:window.scrollY||0,h:false};try{history.pushState({sugBack:1},'');sugFrom.h=true;}catch(e){}}
+async function sugReturnTo(){const f=sugFrom;if(!f)return false;sugFrom=null;viewing=null;
+if(mode==='kbpeek'){while(dbStack.length>1&&(dbStack[dbStack.length-1]||[])[0]!=='aisug')dbStack.pop();dbRender();}
+else setMode('kbpeek');
+setTimeout(()=>window.scrollTo(0,f.y||0),60);return true;}
+window.addEventListener('popstate',()=>{if(!sugFrom)return;
+if(mode==='view'||mode==='edit'){sugReturnTo();return;}
+if(mode==='kbpeek'&&dbStack.length>1&&(dbStack[dbStack.length-1]||[])[0]!=='aisug')sugReturnTo();
+else sugFrom=null;});
 async function dbSugRep(id){const s=(dbSug||[]).find(x=>x.id===id);if(!s)return;let rid=s.reportId||'';
 if(!rid){if(!(await needNet({msg:'This needs signal'})))return;try{const l=await gs('listReports')||[];const h=l.find(x=>String(x.reportNo)===String(s.reportNo));rid=h?h.id:'';}catch(e){}}
 if(!rid){s.err='Couldn’t find report '+(s.reportNo||'')+' – find it under Reports.';dbPaintSug();return;}
-openReport(rid);}
+sugMarkFrom();openReport(rid);}
 function sugCheckCard(s){if(s.doneMsg)return sugDoneCard(s);const c=s.check||{};const ed=CHK_EDIT.indexOf(c.field)>=0&&s.machineId;
 return`<div class="dbcard sugcard sugchk"><div class="sughead"><span class="sugico">❓</span><b>Check this${c.field&&c.field!=='Other'?' · '+esc(c.field):''}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div>
 <p class="chknow">${esc(s.text)}</p>${c.why?`<div class="chkwhy"><b>Why the AI isn’t sure</b><span>${esc(c.why)}</span></div>`:''}${c.how?`<div class="chkhow"><b>How to fix it</b><span>${esc(c.how)}</span></div>`:''}
