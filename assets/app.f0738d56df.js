@@ -2166,12 +2166,14 @@ $('tabHome').addEventListener('click',async()=>{if(mode==='admin'||mode==='admin
 if(mode==='edit'){editSave(true);toast('Your changes are kept on this phone – carry on from Home');}
 if(selecting)endSelect();if(mode==='new'&&kind==='job')keepCaps();viewing=null;setMode('home');refresh();});
 let navHist=[],navBacking=false,navBackAt=0;
-function navTrack(from,fromKind,to){if(navBacking||Date.now()-navBackAt<1200)return;if(to==='home'){navHist=[];return;}if(!from||from===to&&from!=='view')return;
+function navTrack(from,fromKind,to){if(navBacking||Date.now()-navBackAt<1200)return;if(from==='view'&&to==='view')return;
+if(to==='home'){navHist=[];return;}if(!from||from===to&&from!=='view')return;
 if(from==='home'||from==='adminlock'){navHist=[];return;}
 const e={m:from,k:fromKind,id:from==='view'?viewing:null};const t=navHist[navHist.length-1];if(t&&t.m===e.m&&t.k===e.k&&t.id===e.id)return;navHist.push(e);if(navHist.length>20)navHist.shift();}
 async function navLeaveOk(){if(mode==='settings'&&sDirty&&!await ask('You haven\'t saved your changes to the lists. Leave without saving?','Leave','Stay'))return false;
 if(mode==='edit'){editSave(true);toast('Your changes are kept on this phone');}if(selecting)endSelect();if(mode==='new'&&kind==='job')keepCaps();return true;}
 async function navBack(){
+if(typeof sugFrom!=='undefined'&&sugFrom&&(mode==='view'||mode==='edit'||(mode==='kbpeek'&&dbStack.length>1&&(dbStack[dbStack.length-1]||[])[0]!=='aisug'))){const f=sugFrom;if(f.h){try{history.back();return;}catch(e){}}await sugReturnTo();return;}
 if(mode==='kbpeek'&&typeof dbStack!=='undefined'&&dbStack.length>1){dbBack();return;}
 if(mode==='kbpeek'&&typeof dbFromReport!=='undefined'&&dbFromReport){backToReport();return;}
 if(mode==='admin'||mode==='adminlock'){closeAdmin();return;}
@@ -2857,6 +2859,10 @@ b.disabled=true;try{await gs('kbSaveMachine',mm.id,{details:{Description:v}},dbB
 else if(a==='aisug'){dbSug=null;dbGo(['aisug']);dbLoadSug();}
 else if(a==='sugyes'||a==='sugno'){dbSugAct(b.dataset.id,a==='sugyes');}
 else if(a==='sugdiff'){dbSugDiff(b.dataset.id);}
+else if(a==='sugsort'){dbSugSortOne(b.dataset.id);}
+else if(a==='sugsortall'){dbSugSortAll(b.dataset.kind);}
+else if(a==='sugrep'){dbSugRep(b.dataset.id);}
+else if(a==='sugok'){dbSug=(dbSug||[]).filter(x=>x.id!==b.dataset.id);dbPaintSug();}
 else if(a==='sugtalk'){sugTalk[b.dataset.id]=1;dbPaintSug();const ta=document.querySelector('[data-talk="'+b.dataset.id+'"]');if(ta)ta.focus();}
 else if(a==='sugsend'){dbSugSend(b.dataset.id);}
 else if(a==='sugdo'){dbSugDo(b.dataset.id);}
@@ -2870,7 +2876,7 @@ else toast('Sharing is not available on this phone');}
 else if(a==='allassets'){dbOnlyOpen=false;dbPaintHome();}
 else if(a==='qclear'){dbQ='';dbOnlyOpen=false;dbList='machines';dbPaintHome();}
 else if(a==='tidy'){b.disabled=true;b.textContent='Tidying the Google Sheet…';try{await gs('kbTidySheet');toast('Google Sheet tidied');}catch(x){toast(errMsg(x).replace(/^Error:\s*/,''));}finally{b.disabled=false;b.textContent='▦ Tidy the Google Sheet';}}
-else if(a==='open'){dbTab='log';dbFilter='all';dbOpenMachine(b.dataset.id);}
+else if(a==='open'){if((dbStack[dbStack.length-1]||[])[0]==='aisug'&&typeof sugMarkFrom==='function')sugMarkFrom();dbTab='log';dbFilter='all';dbOpenMachine(b.dataset.id);}
 else if(a==='back'){dbBack();if((dbStack[dbStack.length-1]||[])[0]==='home')dbLoadSite(true);}
 else if(a==='cancel'){if(dbForm&&(dbForm.photos&&dbForm.photos.length||dbForm.text||dbForm.title)){if(!await ask('Throw away what you have typed?','Throw away','Keep going'))return;}dbForm=null;dbBack();}
 else if(a==='tab'){dbTab=b.dataset.k;dbPaintMachine();}
@@ -3366,7 +3372,8 @@ $('stWriter').addEventListener('input',e=>{form.permitWriter.value=e.target.valu
 if(window.__demo)window.__maydayShowStart=showStart;
 $('tabPpm').addEventListener('click',async()=>{if(!(mode==='new'&&kind==='ppm')&&ppmDraftHas())await parkStored('ppm');openWorking('ppm');});
 $('tabList').addEventListener('click',()=>{setMode('list');refresh();});
-$('vBack').addEventListener('click',async()=>{if(mode==='edit'){if(editSnap&&editSnap.id===viewing&&!await ask('Throw away your changes to '+editSnap.no+'?','Throw away','Keep editing'))return;editDrop();openReport(viewing);return;}viewing=null;setMode('list');renderList();});
+$('vBack').addEventListener('click',async()=>{if(mode==='edit'){if(editSnap&&editSnap.id===viewing&&!await ask('Throw away your changes to '+editSnap.no+'?','Throw away','Keep editing'))return;editDrop();openReport(viewing);return;}if(typeof sugFrom!=='undefined'&&sugFrom){const f=sugFrom;if(f.h){try{history.back();return;}catch(e){}}sugReturnTo();return;}
+viewing=null;setMode('list');renderList();});
 $('refresh').addEventListener('click',refresh);
 function readCachedReports(){try{const d=JSON.parse(localStorage.getItem(LISTKEY)||'null');if(d&&Array.isArray(d.reports)){reports=d.reports;reportsCached=true;}}catch(e){}}
 function writeCachedReports(){try{localStorage.setItem(LISTKEY,JSON.stringify({at:Date.now(),reports}));}catch(e){}}
@@ -3953,16 +3960,56 @@ function sugChat(s){const open=sugTalk[s.id]||(s.chat&&s.chat.length);const pend
 return`<div class="sugtalk">${open?`<div class="chatlog">${(s.chat||[]).map(c=>`<div class="cb ${c.who==='ai'?'ai':'me'}"><small>${c.who==='ai'?'🤖 AI':'You'}</small>${esc(c.text)}</div>`).join('')}${s.thinking?'<div class="cb ai"><small>🤖 AI</small><span class="rspinner" aria-hidden="true"></span> Thinking…</div>':''}</div>
 ${pend?`<button type="button" class="dbbtn primary sugdo" data-db="sugdo" data-id="${esc(s.id)}">✔ ${esc(pend.label||'Do it')}</button>`:''}
 <div class="chatin"><textarea rows="2" data-talk="${esc(s.id)}" placeholder="Tell the AI (or tap 🎤 on the keyboard and speak)…"></textarea><button type="button" class="dbbtn small2" data-db="sugsend" data-id="${esc(s.id)}">Send</button></div>`:`<button type="button" class="suglink" data-db="sugtalk" data-id="${esc(s.id)}">💬 Talk to the AI about this</button>`}</div>`;}
-function sugCheckCard(s){const c=s.check||{};const ed=CHK_EDIT.indexOf(c.field)>=0&&s.machineId;
+function sugNotLinked(s){return s&&s.type==='check'&&!s.machineId&&/not linked to any asset/i.test(s.text||'');}
+function sugAiFix(s){const c=s.check||{};return s&&s.type==='check'&&!!s.machineId&&CHK_EDIT.indexOf(c.field)>=0&&String(c.suggest||'').trim()?'suggest':sugNotLinked(s)?'link':'';}
+function sugTools(s){const fx=sugAiFix(s);const id=esc(s.id);let h='';
+if(fx==='link'&&s.reportId===undefined)h+='<small class="sugnote">“Let AI sort it” needs a server update (not on this server yet) – use Open report to fix it by hand.</small>';
+else if(fx)h+=`<button type="button" class="dbbtn primary sugai" data-db="sugsort" data-id="${id}"${s.sorting?' disabled':''}>${s.sorting?'Sorting…':'✨ Let AI sort it'}</button>`;
+const q=[];if(s.reportNo)q.push(`<button type="button" class="dbbtn small ghost" data-db="sugrep" data-id="${id}">📄 Open report</button>`);
+if(s.machineId)q.push(`<button type="button" class="dbbtn small ghost" data-db="open" data-id="${esc(s.machineId)}">🏭 Open asset</button>`);
+if(q.length)h+=`<div class="sugquick">${q.join('')}</div>`;
+if(s.err)h+=`<p class="sugerr">${esc(s.err)}</p>`;
+return h?`<div class="sugtools">${h}</div>`:'';}
+function sugAllBar(){const out=[];[['link','not linked to an asset'],['suggest','with an AI best guess']].forEach(([k,t])=>{const n=(dbSug||[]).filter(x=>!x.doneMsg&&sugAiFix(x)===k&&(k!=='link'||x.reportId!==undefined)).length;if(n>=2)out.push(`<button type="button" class="dbbtn small ghost" data-db="sugsortall" data-kind="${k}">✨ Let AI sort all ${n} ${t}</button>`);});return out.length?`<div class="sugall">${out.join('')}</div>`:'';}
+function sugDoneCard(s){return`<div class="dbcard sugcard sugdone"><div class="sughead"><span class="sugico">✅</span><b>${esc(s.title||'Check this')}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div><p class="sugres">${esc(s.doneMsg)}</p>${sugTools(Object.assign({},s,{err:''}))}<div class="dbpair"><button type="button" class="dbbtn primary small2" data-db="sugok" data-id="${esc(s.id)}">OK</button></div></div>`;}
+async function dbSugSortOne(id,quiet){const s=(dbSug||[]).find(x=>x.id===id);if(!s||s.sorting||s.doneMsg)return false;const fx=sugAiFix(s);if(!fx)return false;
+if(!(await needNet({msg:'This needs signal'})))return false;
+s.sorting=1;s.err='';dbPaintSug();
+try{let msg='';
+if(fx==='suggest'){const inp=document.querySelector('[data-chk="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');const v=String((inp&&inp.value.trim())||s.check.suggest).trim();await gs('aiSuggestAct',id,'accept',dbBy()||'',v,adminTok());msg=s.check.field+' set to “'+v+'”';}
+else{const r=await gs('aiSortIt',id,dbBy()||'',adminTok());msg=(r&&r.result)||'Sorted';if(r&&r.machineId)s.machineId=r.machineId;}
+s.doneMsg=msg;if(dbNight)dbNight.open=Math.max(0,(dbNight.open||1)-1);try{dbLoadSite(true);}catch(e){}
+if(!quiet)toast(msg);return true;}
+catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');s.err=/unknown|not a function|no such|API_/i.test(m)&&fx==='link'?'Needs a server update – not on this server yet.':(m||'Could not sort it – try again');return false;}
+finally{s.sorting=0;dbPaintSug();}}
+async function dbSugSortAll(kind){const list=(dbSug||[]).filter(x=>!x.doneMsg&&sugAiFix(x)===kind&&(kind!=='link'||x.reportId!==undefined));if(!list.length)return;
+if(!await ask('Let the AI sort all '+list.length+' like this? Each one is checked on its own. Nothing is deleted.','Sort them','Cancel'))return;
+let ok=0;for(const x of list){if(await dbSugSortOne(x.id,true))ok++;}toast(ok+' of '+list.length+' sorted');}
+var sugFrom=null;
+function sugMarkFrom(){sugFrom={y:window.scrollY||0,h:false};try{history.pushState({sugBack:1},'');sugFrom.h=true;}catch(e){}}
+async function sugReturnTo(){const f=sugFrom;if(!f)return false;sugFrom=null;viewing=null;
+if(mode==='kbpeek'){while(dbStack.length>1&&(dbStack[dbStack.length-1]||[])[0]!=='aisug')dbStack.pop();dbRender();}
+else setMode('kbpeek');
+setTimeout(()=>window.scrollTo(0,f.y||0),60);return true;}
+window.addEventListener('popstate',()=>{if(!sugFrom)return;
+if(mode==='view'||mode==='edit'){sugReturnTo();return;}
+if(mode==='kbpeek'&&dbStack.length>1&&(dbStack[dbStack.length-1]||[])[0]!=='aisug')sugReturnTo();
+else sugFrom=null;});
+async function dbSugRep(id){const s=(dbSug||[]).find(x=>x.id===id);if(!s)return;let rid=s.reportId||'';
+if(!rid){if(!(await needNet({msg:'This needs signal'})))return;try{const l=await gs('listReports')||[];const h=l.find(x=>String(x.reportNo)===String(s.reportNo));rid=h?h.id:'';}catch(e){}}
+if(!rid){s.err='Couldn’t find report '+(s.reportNo||'')+' – find it under Reports.';dbPaintSug();return;}
+sugMarkFrom();openReport(rid);}
+function sugCheckCard(s){if(s.doneMsg)return sugDoneCard(s);const c=s.check||{};const ed=CHK_EDIT.indexOf(c.field)>=0&&s.machineId;
 return`<div class="dbcard sugcard sugchk"><div class="sughead"><span class="sugico">❓</span><b>Check this${c.field&&c.field!=='Other'?' · '+esc(c.field):''}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div>
 <p class="chknow">${esc(s.text)}</p>${c.why?`<div class="chkwhy"><b>Why the AI isn’t sure</b><span>${esc(c.why)}</span></div>`:''}${c.how?`<div class="chkhow"><b>How to fix it</b><span>${esc(c.how)}</span></div>`:''}
 ${ed?`<label class="chkfix"><span>${esc(c.field)}${c.suggest?' – AI’s best guess, change it if wrong':''}</span><input type="text" data-chk="${esc(s.id)}" value="${esc(c.suggest||c.now||'')}" autocomplete="off"></label>`:''}
+${sugTools(s)}
 <div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">${ed?'Leave it':'Ignore'}</button><button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${ed?'Save':'Done – sorted'}</button></div>${sugChat(s)}</div>`;}
 function dbPaintSug(){const el=dbRoot();el.dataset.scr='aisug';
 el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="back">‹ ${esc(dbFLabel()||'All assets')}</button><b>AI review</b></div>
       <p class="dbhint">Admin only – the team never sees this. Nothing has been changed yet. Unsure or want to explain? Tap <b>💬 Talk to the AI</b> – it answers, remembers what you tell it, and only acts when you tap ✔.</p>
-      ${dbSug==null?'<p class="dbempty"><span class="rspinner" aria-hidden="true"></span> Loading…</p>':dbSug.length?dbSug.map(s=>s.type==='check'?sugCheckCard(s):`<div class="dbcard sugcard"><div class="sughead"><span class="sugico">${SUG_ICON[s.type]||'✨'}</span><b>${esc(s.title)}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div>
-          <p>${esc(s.text)}</p><div class="dbpair">${s.type==='join'?`<button type="button" class="dbbtn ghost" data-db="sugdiff" data-id="${esc(s.id)}">Different assets</button>`:`<button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">Ignore</button>`}<button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${s.type==='join'?'Same – join…':'Accept'}</button></div>${sugChat(s)}</div>`).join(''):`<p class="dbempty">${esc(dbSugErr||'Nothing to look at. 👍')}</p>`}`;}
+      ${dbSug==null?'<p class="dbempty"><span class="rspinner" aria-hidden="true"></span> Loading…</p>':dbSug.length?sugAllBar()+dbSug.map(s=>s.type==='check'?sugCheckCard(s):s.doneMsg?sugDoneCard(s):`<div class="dbcard sugcard"><div class="sughead"><span class="sugico">${SUG_ICON[s.type]||'✨'}</span><b>${esc(s.title)}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div>
+          <p>${esc(s.text)}</p>${sugTools(s)}<div class="dbpair">${s.type==='join'?`<button type="button" class="dbbtn ghost" data-db="sugdiff" data-id="${esc(s.id)}">Different assets</button>`:`<button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">Ignore</button>`}<button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${s.type==='join'?'Same – join…':'Accept'}</button></div>${sugChat(s)}</div>`).join(''):`<p class="dbempty">${esc(dbSugErr||'Nothing to look at. 👍')}</p>`}`;}
 function sugDone(id,msg){toast(msg);if(dbNight)dbNight.open=Math.max(0,(dbNight.open||1)-1);const fin=()=>{dbSug=(dbSug||[]).filter(x=>x.id!==id);try{dbLoadSite(true);}catch(e){}dbPaintSug();};
 const c=document.querySelector('[data-db="sugyes"][data-id="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');const card=c&&c.closest('.sugcard');if(card&&!matchMedia('(prefers-reduced-motion: reduce)').matches){card.classList.add('gone');setTimeout(fin,280);}else fin();}
 async function dbSugDiff(id){if(!(await needNet({msg:'This needs signal'})))return;
