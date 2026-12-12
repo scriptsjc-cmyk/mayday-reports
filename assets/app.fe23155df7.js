@@ -2860,6 +2860,9 @@ else if(a==='aisug'){dbSug=null;dbGo(['aisug']);dbLoadSug();}
 else if(a==='sugyes'||a==='sugno'){dbSugAct(b.dataset.id,a==='sugyes');}
 else if(a==='sugdiff'){dbSugDiff(b.dataset.id);}
 else if(a==='sugsort'){dbSugSortOne(b.dataset.id);}
+else if(a==='grpsave'||a==='grpsort'||a==='grpleave'){dbSugGrp(a.slice(3),b.dataset.key);}
+else if(a==='grpnot'){dbSugNot(b.dataset.key,'');}
+else if(a==='sugnot'){dbSugNot('',b.dataset.id);}
 else if(a==='sugsortall'){dbSugSortAll(b.dataset.kind);}
 else if(a==='sugrep'){dbSugRep(b.dataset.id);}
 else if(a==='sugok'){dbSug=(dbSug||[]).filter(x=>x.id!==b.dataset.id);dbPaintSug();}
@@ -4003,23 +4006,77 @@ async function dbSugRep(id){const s=(dbSug||[]).find(x=>x.id===id);if(!s)return;
 if(!rid){if(!(await needNet({msg:'This needs signal'})))return;try{const l=await gs('listReports')||[];const h=l.find(x=>String(x.reportNo)===String(s.reportNo));rid=h?h.id:'';}catch(e){}}
 if(!rid){s.err='Couldn’t find report '+(s.reportNo||'')+' – find it under Reports.';dbPaintSug();return;}
 sugMarkFrom();openReport(rid);}
-function sugCheckCard(s){if(s.doneMsg)return sugDoneCard(s);const c=s.check||{};const ed=CHK_EDIT.indexOf(c.field)>=0&&s.machineId;
+function sugCheckCard(s,gkey){if(s.doneMsg)return sugDoneCard(s);const c=s.check||{};const ed=CHK_EDIT.indexOf(c.field)>=0&&s.machineId;
 return`<div class="dbcard sugcard sugchk"><div class="sughead"><span class="sugico">❓</span><b>Check this${c.field&&c.field!=='Other'?' · '+esc(c.field):''}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div>
 <p class="chknow">${esc(s.text)}</p>${c.why?`<div class="chkwhy"><b>Why the AI isn’t sure</b><span>${esc(c.why)}</span></div>`:''}${c.how?`<div class="chkhow"><b>How to fix it</b><span>${esc(c.how)}</span></div>`:''}
 ${ed?`<label class="chkfix"><span>${esc(c.field)}${c.suggest?' – AI’s best guess, change it if wrong':''}</span><input type="text" data-chk="${esc(s.id)}" value="${esc(s.typed!=null?s.typed:(c.suggest||c.now||''))}" autocomplete="off"></label>`:''}
-${sugTools(s)}
+${sugTools(s)}${gkey?`<div class="sugquick">${sugNotBtn(gkey)}</div>`:''}
 <div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">${ed?'Leave it':'Ignore'}</button><button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${ed?'Save':'Done – sorted'}</button></div>${sugChat(s)}</div>`;}
 function sugKeepTyped(){try{document.querySelectorAll('[data-chk]').forEach(i=>{const s=(dbSug||[]).find(x=>x.id===i.dataset.chk);if(s)s.typed=i.value;});}catch(e){}}
+var SUG_NOT_RX=/\b(not\s+(an?\s+|a\s+real\s+)?(asset|machine)|isn'?t\s+(an?\s+)?(asset|machine)|is\s+not\s+(an?\s+)?(asset|machine)|(don'?t|do\s+not|dont|never|no\s+need\s+to)\s+(add|record|save|log|put|keep|create)|(remove|delete)\s+(it|this|the\s+asset))\b/i;
+function sugGroupKey(s){return String(s.reportNo||s.reportId||'')+'|'+String(s.machineId||'');}
+function sugRowSig(s){const c=s.check||{};return[c.field||'',c.now||'',c.suggest||'',s.text||''].join('|').toLowerCase().replace(/\s+/g,' ');}
+function sugLayout(){const list=dbSug||[];const groups={},out=[];
+list.forEach(s=>{if(s.type!=='check'||s.doneMsg)return;const k=sugGroupKey(s);let g=groups[k];
+if(!g){g=groups[k]={key:k,rows:[],joins:[],dupes:[],sigs:{}};out.push({t:'g',g});}
+const sg=sugRowSig(s);if(g.sigs[sg]){g.dupes.push(s.id);return;}g.sigs[sg]=1;g.rows.push(s);});
+const gl=Object.keys(groups).map(k=>groups[k]);const used={};
+list.forEach(s=>{if(s.type!=='join'||s.doneMsg)return;
+const g=gl.find(x=>{const r=x.rows[0];return r&&r.machineId&&((s.fromId&&s.fromId===r.machineId)||(s.intoId&&s.intoId===r.machineId)||(!s.fromId&&r.machine&&(s.from===r.machine||s.into===r.machine)));});
+if(g){g.joins.push(s);used[s.id]=1;}});
+const res=[];const done={};
+list.forEach(s=>{if(used[s.id])return;
+if(s.type==='check'&&!s.doneMsg){const k=sugGroupKey(s);if(done[k])return;done[k]=1;res.push({t:'g',g:groups[k]});return;}
+res.push({t:'s',s});});
+return res;}
+function sugGroupFind(key){const it=sugLayout().find(x=>x.t==='g'&&x.g.key===key);return it&&it.g;}
+function sugGroupOfId(id){const it=sugLayout().find(x=>x.t==='g'&&(x.g.rows.concat(x.g.joins).some(r=>r.id===id)||x.g.dupes.indexOf(id)>=0));return it&&it.g;}
+function sugNotBtn(key,sid){return`<button type="button" class="dbbtn small ghost sugnot" data-db="${key?'grpnot':'sugnot'}" ${key?'data-key="'+esc(key)+'"':'data-id="'+esc(sid)+'"'}>🚫 Not an asset – don’t add to database</button>`;}
+function sugRowHtml(s){const c=s.check||{};const ed=CHK_EDIT.indexOf(c.field)>=0&&s.machineId;const id=esc(s.id);
+return`<div class="grprow"><div class="grprh"><b>${esc(c.field&&c.field!=='Other'?c.field:'Check')}</b><span class="chknow">${esc(s.text)}</span></div>${c.why?`<div class="chkwhy"><b>Why the AI isn’t sure</b><span>${esc(c.why)}</span></div>`:''}${c.how?`<div class="chkhow"><b>How to fix it</b><span>${esc(c.how)}</span></div>`:''}
+${ed?`<label class="chkfix"><span>${esc(c.field)}${c.suggest?' – AI’s best guess, change it if wrong':''}</span><input type="text" data-chk="${id}" value="${esc(s.typed!=null?s.typed:(c.suggest||c.now||''))}" autocomplete="off"></label>`:''}
+${s.err?`<p class="sugerr">${esc(s.err)}</p>`:''}
+<div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${id}">${ed?'Leave it':'Ignore'}</button><button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${id}">${ed?'Save':'Done – sorted'}</button></div></div>`;}
+function sugGroupCard(g){const r0=g.rows[0]||g.joins[0];const key=esc(g.key);
+const nEd=g.rows.filter(s=>CHK_EDIT.indexOf((s.check||{}).field)>=0&&s.machineId).length;const nFx=g.rows.filter(s=>sugAiFix(s)&&!(sugAiFix(s)==='link'&&s.reportId===undefined)).length;
+const q=[];if(r0.reportNo)q.push(`<button type="button" class="dbbtn small ghost" data-db="sugrep" data-id="${esc(r0.id)}">📄 Open report</button>`);if(r0.machineId)q.push(`<button type="button" class="dbbtn small ghost" data-db="open" data-id="${esc(r0.machineId)}">🏭 Open asset</button>`);
+const joins=g.joins.map(j=>`<div class="grprow grpjoin"><div class="grprh"><b>🔗 Same asset?</b><span class="chknow">${esc(j.text)}</span></div><div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugdiff" data-id="${esc(j.id)}">Different assets</button><button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(j.id)}">Same – join…</button></div></div>`).join('');
+return`<div class="dbcard sugcard sugchk suggrp"><div class="sughead"><span class="sugico">❓</span><b>Check this · ${esc((g.rows[0]&&g.rows[0].machine)||(g.rows[0]&&!g.rows[0].machineId?'Not linked to an asset':'')||'asset')}</b><small>${esc([r0.reportNo,r0.site].filter(Boolean).join(' · '))}</small></div>
+${g.rows.map(sugRowHtml).join('')}${joins}
+<div class="suggrpbar">${nEd?`<button type="button" class="dbbtn small primary" data-db="grpsave" data-key="${key}">Save all</button>`:''}${nFx?`<button type="button" class="dbbtn small primary sugai" data-db="grpsort" data-key="${key}">✨ Let AI sort all</button>`:''}<button type="button" class="dbbtn small ghost" data-db="grpleave" data-key="${key}">Leave all</button></div>
+${q.length?`<div class="sugquick">${q.join('')}</div>`:''}<div class="sugquick">${sugNotBtn(g.key)}</div>${g.rows[0]?sugChat(g.rows[0]):''}</div>`;}
+function sugItemHtml(it){if(it.t==='g'){const g=it.g;return(g.rows.length+g.joins.length>1)?sugGroupCard(g):sugCheckCard(g.rows[0],g.key);}
+const s=it.s;if(s.doneMsg)return sugDoneCard(s);
+return`<div class="dbcard sugcard"><div class="sughead"><span class="sugico">${SUG_ICON[s.type]||'✨'}</span><b>${esc(s.title)}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div>
+<p>${esc(s.text)}</p>${sugTools(s)}<div class="dbpair">${s.type==='join'?`<button type="button" class="dbbtn ghost" data-db="sugdiff" data-id="${esc(s.id)}">Different assets</button>`:`<button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">Ignore</button>`}<button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${s.type==='join'?'Same – join…':'Accept'}</button></div>${s.type==='join'?`<div class="sugquick">${sugNotBtn('',s.id)}</div>`:''}${sugChat(s)}</div>`;}
+function sugDrop(ids){const set={};ids.forEach(i=>set[i]=1);dbSug=(dbSug||[]).filter(x=>!set[x.id]);if(dbNight)dbNight.open=Math.max(0,(dbNight.open||0)-ids.length);}
+async function dbSugGrp(act,key){const g=sugGroupFind(key);if(!g)return;const by=dbBy()||'';
+const all=g.rows.concat(g.joins).map(x=>x.id).concat(g.dupes);
+if(act==='sort'){for(const s of g.rows){if(sugAiFix(s)&&!(sugAiFix(s)==='link'&&s.reportId===undefined))await dbSugSortOne(s.id,true);}return;}
+if(act==='leave'){if(!await ask('Leave all '+g.rows.length+' check'+(g.rows.length>1?'s':'')+(g.joins.length?' and the “same asset?” question':'')+' as they are? Nothing is changed.','Leave all','Cancel'))return;
+if(!(await needNet({msg:'This needs signal'})))return;let n=0;for(const id of all){try{await gs('aiSuggestAct',id,'ignore',by,'',adminTok());n++;}catch(e){}}
+sugDrop(all);toast('Left as they are');dbPaintSug();return;}
+if(act==='save'){if(!(await needNet({msg:'This needs signal'})))return;sugKeepTyped();let n=0,miss=0;const saved=[];
+for(const s of g.rows){if(!(CHK_EDIT.indexOf((s.check||{}).field)>=0&&s.machineId))continue;const v=String(s.typed!=null?s.typed:((s.check||{}).suggest||'')).trim();if(!v){miss++;s.err='Type the right '+s.check.field+' first';continue;}
+try{await gs('aiSuggestAct',s.id,'accept',by,v,adminTok());saved.push(s.id);n++;}catch(e){s.err=errMsg(e).replace(/^Error:\s*/,'');}}
+if(saved.length){sugDrop(saved);try{dbLoadSite(true);}catch(e){}}toast(n?'Saved '+n+(miss?' – '+miss+' still need a value':''):'Nothing to save – type the right values first');dbPaintSug();}}
+async function dbSugNot(key,sid){let ids=[],nm='';
+if(key){const g=sugGroupFind(key);if(!g)return;ids=g.rows.concat(g.joins).map(x=>x.id).concat(g.dupes);nm=(g.rows[0]&&g.rows[0].machine)||(g.joins[0]&&g.joins[0].from)||'';}
+else{const s=(dbSug||[]).find(x=>x.id===sid);if(!s)return;ids=[s.id];nm=s.from||s.machine||'';}
+if(!await ask('Not an asset – don’t add'+(nm?' “'+nm+'”':' this')+' to the database? This removes the asset entry made from this report, dismisses its checks, and the AI will never add or check it again. The report itself is not changed.','Remove it','Cancel'))return;
+if(!(await needNet({msg:'This needs signal'})))return;
+try{const r=await gs('aiNotAsset',ids,dbBy()||'',adminTok());sugDrop(ids);toast((r&&r.result)||'Removed');try{dbLoadSite(true);}catch(e){}dbPaintSug();dbLoadSug();}
+catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');toast(/unknown|not a function|no such|API_/i.test(m)?'Needs a server update (V36) – not on this server yet.':m||'Could not do it – try again');}}
 function dbPaintSug(){sugKeepTyped();const el=dbRoot();el.dataset.scr='aisug';
 el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="back">‹ ${esc(dbFLabel()||'All assets')}</button><b>AI review</b></div>
       <p class="dbhint">Admin only – the team never sees this. Nothing has been changed yet. Unsure or want to explain? Tap <b>💬 Talk to the AI</b> – it answers, remembers what you tell it, and only acts when you tap ✔.</p>
-      ${dbSug==null?'<p class="dbempty"><span class="rspinner" aria-hidden="true"></span> Loading…</p>':dbSug.length?sugAllBar()+dbSug.map(s=>s.type==='check'?sugCheckCard(s):s.doneMsg?sugDoneCard(s):`<div class="dbcard sugcard"><div class="sughead"><span class="sugico">${SUG_ICON[s.type]||'✨'}</span><b>${esc(s.title)}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div>
-          <p>${esc(s.text)}</p>${sugTools(s)}<div class="dbpair">${s.type==='join'?`<button type="button" class="dbbtn ghost" data-db="sugdiff" data-id="${esc(s.id)}">Different assets</button>`:`<button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">Ignore</button>`}<button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${s.type==='join'?'Same – join…':'Accept'}</button></div>${sugChat(s)}</div>`).join(''):`<p class="dbempty">${esc(dbSugErr||'Nothing to look at. 👍')}</p>`}`;}
+      ${dbSug==null?'<p class="dbempty"><span class="rspinner" aria-hidden="true"></span> Loading…</p>':dbSug.length?sugAllBar()+sugLayout().map(sugItemHtml).join(''):`<p class="dbempty">${esc(dbSugErr||'Nothing to look at. 👍')}</p>`}`;}
 function sugDone(id,msg){toast(msg);if(dbNight)dbNight.open=Math.max(0,(dbNight.open||1)-1);const fin=()=>{dbSug=(dbSug||[]).filter(x=>x.id!==id);try{dbLoadSite(true);}catch(e){}dbPaintSug();};
 const c=document.querySelector('[data-db="sugyes"][data-id="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');const card=c&&c.closest('.sugcard');if(card&&!matchMedia('(prefers-reduced-motion: reduce)').matches){card.classList.add('gone');setTimeout(fin,280);}else fin();}
 async function dbSugDiff(id){if(!(await needNet({msg:'This needs signal'})))return;
 try{await gs('aiSuggestAct',id,'different',dbBy()||'','',adminTok(),'');sugDone(id,'Kept separate – the AI won’t ask about these two again');}catch(e){toast(errMsg(e).replace(/^Error:\s*/,''));}}
 async function dbSugSend(id){const s=(dbSug||[]).find(x=>x.id===id);const ta=document.querySelector('[data-talk="'+id+'"]');const msg=ta?ta.value.trim():'';if(!s||!msg){if(ta)ta.focus();return;}
+if(SUG_NOT_RX.test(msg)){if(ta)ta.value='';const g=sugGroupOfId(id);dbSugNot(g?g.key:'',id);return;}
 if(!(await needNet({msg:'Talking to the AI needs signal'})))return;
 s.chat=(s.chat||[]).concat([{who:'admin',text:msg}]);s.thinking=1;s.pending=null;dbPaintSug();
 try{const r=await gs('aiSugReply',id,msg,dbBy()||'',adminTok());s.chat=r.chat||s.chat;s.pending=r.pending||null;}
@@ -4036,7 +4093,8 @@ if(yes&&s.type==='join'&&!await ask('Join these two assets? All the history move
 if(!(await needNet({msg:'This needs signal'})))return;
 const inp=document.querySelector('[data-chk="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');const val=inp?inp.value.trim():'';
 if(yes&&s.type==='check'&&inp&&!val){toast('Type the right '+((s.check&&s.check.field)||'value')+' first');inp.focus();return;}
-try{await gs('aiSuggestAct',id,yes?'accept':'ignore',dbBy()||(form.completedBy&&form.completedBy.value)||'',val,adminTok());dbSug=dbSug.filter(x=>x.id!==id);if(dbNight)dbNight.open=Math.max(0,(dbNight.open||1)-1);
+const gg=s.type==='check'?sugGroupOfId(id):null;const dupIds=gg?(dbSug||[]).filter(x=>gg.dupes.indexOf(x.id)>=0&&sugRowSig(x)===sugRowSig(s)).map(x=>x.id):[];
+try{await gs('aiSuggestAct',id,yes?'accept':'ignore',dbBy()||(form.completedBy&&form.completedBy.value)||'',val,adminTok());dbSug=dbSug.filter(x=>x.id!==id&&dupIds.indexOf(x.id)<0);dupIds.forEach(d=>{try{gs('aiSuggestAct',d,'ignore',dbBy()||'','',adminTok()).catch(()=>{});}catch(e){}});if(dbNight)dbNight.open=Math.max(0,(dbNight.open||1)-1);
 toast(yes?(s.type==='join'?'Joined':s.type==='check'?(inp?'Saved':'Ticked off'):s.type==='stage'?'Process stage saved':'Added to the database'):(s.type==='check'?'Left as it is':'Ignored'));if(yes){try{dbLoadSite(true);}catch(e){}}dbPaintSug();}
 catch(e){toast(errMsg(e).replace(/^Error:\s*/,''));}}
 function dbPaintDupes(){const el=dbRoot();el.dataset.scr='dupes';
