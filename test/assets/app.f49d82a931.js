@@ -5389,6 +5389,7 @@ function deskClose(){const el=dkE('deskApp');if(el)el.hidden=true;dk.open=false;
 try{const u=new URL(location.href);u.searchParams.delete('desk');history.replaceState(null,'',u.pathname+u.search+u.hash);}catch(e){}}
 function dkBuild(el){el.innerHTML=`<header class="dkbar"><b class="dklogo">MAYDAY</b><span class="dktitle">Asset manager</span><span id="dkInd" class="dkind"></span><span class="dksp"></span>
 <button type="button" class="dkb pri" data-dk="newbig" title="N">＋ New big asset <kbd>N</kbd></button>
+<button type="button" class="dkb" data-dk="sites" title="Rename, merge, add or delete sites">🏭 Sites</button>
 <button type="button" class="dkb" data-dk="undo" id="dkUndoB" title="Ctrl+Z">↶ Undo <kbd>Ctrl+Z</kbd></button>
 <button type="button" class="dkb" data-dk="reload" title="Reload from the sheet">↻</button>
 <button type="button" class="dkb" data-dk="help">⌨ Keys</button>
@@ -5641,6 +5642,7 @@ if(a==='tickall'){dk.vis.forEach(i=>dk.tick[i]=1);dkSel();return;}if(a==='clear'
 if(a==='open'){dkSelect(id);return;}
 if(a==='kup'||a==='kdn'){dkKidMove(id,a==='kup'?-1:1);return;}
 if(a==='kunlink'){dkGroup('unlink',()=>dkRun('unlink',[id],{},'unlink'));dkPaint();return;}
+if(a==='sites'||a.slice(0,2)==='s-'){dksClick(a,b);return;}
 if(a==='modalx'){dkModalX();return;}
 if(a==='pickgo'){dkModalX();dkPutUnder(id);return;}
 if(a==='jpick'){dk.join.keep=id;dkE('dkModal').firstChild.innerHTML=dkJoinHtml();return;}
@@ -5652,8 +5654,9 @@ else if(e.ctrlKey||e.metaKey){dk.tick[id]=dk.tick[id]?0:1;dk.anchor=id;dkSel();}
 else{dk.anchor=id;dkSelect(id);}}});
 document.addEventListener('dblclick',e=>{const td=e.target.closest&&e.target.closest('#dkMid td[data-f]');if(!td)return;const tr=td.closest('tr.dkr');if(!tr||dk.f==='bin')return;dkCellEdit(tr.dataset.id,td.dataset.f);});
 document.addEventListener('input',e=>{if(e.target.id==='dkQ'){dk.q=e.target.value;clearTimeout(dkPaint.t);dkPaint.t=setTimeout(()=>{dkPaintMid();dkPaintAct();},120);}
+else if(e.target.dataset&&e.target.dataset.sf){dks.form[e.target.dataset.sf]=e.target.type==='checkbox'?e.target.checked:e.target.value;if(e.target.dataset.sf==='to'){dks.prev=null;}}
 else if(e.target.id==='dkPQ'){clearTimeout(dkPaint.p);dkPaint.p=setTimeout(()=>{const q=e.target.value;dkE('dkModal').firstChild.innerHTML=dkPicker(q);const i=dkE('dkPQ');i.focus();i.setSelectionRange(q.length,q.length);},100);}});
-document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.rf||!dk.active)return;const f=t.dataset.rf,id=dk.active;
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.sf==='keep'||t.dataset&&t.dataset.sf==='join'){dks.form[t.dataset.sf]=t.checked;return;}if(!t.dataset||!t.dataset.rf||!dk.active)return;const f=t.dataset.rf,id=dk.active;
 if(f==='parent'){if(t.value)dkGroup('put under',()=>dkRun('parent',[id],{parentId:t.value},'put under'));else dkGroup('unlink',()=>dkRun('unlink',[id],{},'unlink'));dkPaint();return;}
 if(f==='addpart')return;
 dkGroup('edit',()=>dkEdit(id,f,t.value));dkPaintRight();});
@@ -5694,6 +5697,41 @@ if(lh){e.preventDefault();e.dataTransfer.dropEffect='move';lh.classList.add('d-o
 if(tr){const z=dkZone(tr,e.clientY);if(z){e.preventDefault();e.dataTransfer.dropEffect='move';tr.classList.add('d-'+z);}}
 const sc=dkE('dkMid').getBoundingClientRect();if(e.clientY<sc.top+40)dkE('dkMid').scrollTop-=14;else if(e.clientY>sc.bottom-40)dkE('dkMid').scrollTop+=14;});
 document.addEventListener('drop',e=>{if(!dk.drag)return;const root=dkE('deskApp');if(!root||!root.contains(e.target))return;e.preventDefault();dkClrDrop();document.body.classList.remove('dkdragging');dkDropExec(e);});
+let dks={list:null,mode:'',site:'',form:{},prev:null,busy:false,msg:'',err:''};
+async function dksCall(op,arg){dks.busy=true;dks.err='';dksPaint();
+try{await dkIdle();const r=await gs('amSiteOp',op,arg||{},dkBy2(),adminTok());dks.list=r;dks.busy=false;return r;}
+catch(e){dks.busy=false;const m=errMsg(e).replace(/^Error:\s*/,'');dks.err=/unknown|not a function|no such|API_|amSite/i.test(m)?'Needs a server update (V38) – paste the new Code.gs and update the deployment.':m;dksPaint();return null;}}
+async function dksOpen(){dks.mode='';dks.prev=null;dks.msg='';dks.err='';dkModal('<div id="dksBox"></div>','sites');dkE('dkModal').firstChild.classList.add('wide');dks.busy=true;dksPaint();
+try{await dkIdle();dks.list=await gs('amSites',adminTok());}catch(e){const m=errMsg(e).replace(/^Error:\s*/,'');dks.err=/unknown|not a function|no such|API_|amSites/i.test(m)?'Needs a server update (V38) – paste the new Code.gs and update the deployment.':m;}
+dks.busy=false;dksPaint();}
+function dksPaint(){const box=dkE('dksBox');if(!box||dk.modal!=='sites')return;const L=dks.list,F=dks.form;
+let h=`<div class="dksh"><b>Sites</b><small>Asset database only – the staff site buttons, reports and clients are not touched.</small></div>${dks.err?`<div class="dkwarn">${esc(dks.err)}</div>`:''}${dks.msg?`<div class="dkok">${esc(dks.msg)}</div>`:''}${dks.busy?'<p class="dkmuted">Working…</p>':''}`;
+if(L){h+=`<table class="dkst"><thead><tr><th>Site</th><th>Assets</th><th>Parts</th><th>Bin</th><th>Lines</th><th>Old names redirected here</th><th></th></tr></thead><tbody>${L.sites.map(x=>`<tr${dks.site===x.name?' class="sel"':''}><td><b>${esc(x.name)}</b></td><td>${x.n}</td><td>${x.parts}</td><td>${x.bin}</td><td>${esc(x.lines.map(l=>l.line+' ('+l.n+')').join(', '))}</td><td>${esc((x.redirects||[]).join(', '))}</td>
+<td class="act"><button type="button" class="dkb sm" data-dk="s-move" data-site="${esc(x.name)}">Move / rename…</button>${x.n?`<button type="button" class="dkb sm" data-dk="s-bin" data-site="${esc(x.name)}">Bin all…</button>`:''}<button type="button" class="dkb sm" data-dk="s-del" data-site="${esc(x.name)}" ${x.empty?'':'disabled title="Only an empty site can be deleted"'}>Delete</button></td></tr>`).join('')}</tbody></table>
+<div class="dksadd"><input data-sf="newsite" id="dksNew" placeholder="New empty site name" value="${esc(F.newsite||'')}" autocomplete="off"><button type="button" class="dkb" data-dk="s-add">＋ Add site</button>${L.undo?`<button type="button" class="dkb" data-dk="s-undo" title="${esc(L.undo.label)}">↶ Undo last move (${esc(L.undo.label)})</button>`:''}</div>`;
+if(L.redirects&&L.redirects.length)h+=`<div class="dksred"><b>Redirects</b> – a report or ticket that says the old name is filed under the new one:${L.redirects.map(r=>`<span class="dkchip">${esc(r.from)} → ${esc(r.to)} <button type="button" data-dk="s-rdel" data-from="${esc(r.from)}" aria-label="Remove redirect">✕</button></span>`).join('')}</div>`;
+if(dks.mode==='move'){const p=dks.prev;h+=`<div class="dksform"><b>Move everything from “${esc(dks.site)}” to:</b><div class="dksrow"><input data-sf="to" id="dksTo" list="dksSites" placeholder="Type a new name to rename, or pick an existing site to merge" value="${esc(F.to||'')}" autocomplete="off"><datalist id="dksSites">${L.sites.filter(x=>x.name!==dks.site).map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist><button type="button" class="dkb pri" data-dk="s-prev">Preview</button><button type="button" class="dkb" data-dk="s-cancel">Cancel</button></div>
+<label class="dkck"><input type="checkbox" data-sf="keep" ${F.keep===false?'':'checked'}> Keep a redirect “${esc(dks.site)}” → new name, so future reports and tickets that say “${esc(dks.site)}” land on the new site</label>`;
+if(p)h+=`<div class="dkprev"><b>${p.toExists?'Merge into existing site “'+esc(p.to)+'”':'Rename to “'+esc(p.to)+'”'}</b><p>${p.assets} asset${p.assets===1?'':'s'} move (${p.parts} of them parts), ${p.bin} in the bin, on ${p.lines.length} line${p.lines.length===1?'':'s'}: ${esc(p.lines.map(l=>l.line+' ('+l.n+')').join(', ')||'–')}. Lines, parts, order and history go with them (also ${p.rows['Log']||0} log rows, ${p.rows['PartsUsed']||0} parts-used rows, ${p.rows['Tips']||0} tips, ${p.rows['Parts']||0} parts-list rows).</p>
+${p.nClashes?`<p class="dkwarnt"><b>${p.nClashes} name clash${p.nClashes===1?'':'es'}</b> – the same asset already exists on “${esc(p.to)}”:</p><div class="dkclash">${p.clashes.map(c=>`<div>${esc(c.fromName||'(no name)')} <small>${esc(c.line)}</small> ⇄ ${esc(c.toName||'(no name)')} <small>${esc(c.toLine)} · ${esc(c.why)}</small></div>`).join('')}</div>
+<label class="dkck"><input type="checkbox" data-sf="join" ${F.join?'checked':''}> Join these exact clashes automatically (history moves onto the one already on “${esc(p.to)}”). Can’t be undone. Leave unticked to keep both.</label>`:'<p class="dkmuted">No name clashes.</p>'}
+<div class="dksrow"><button type="button" class="dkb pri" data-dk="s-go" ${dks.busy||!p.assets&&!p.bin?'disabled':''}>Move ${p.assets+p.bin} asset${p.assets+p.bin===1?'':'s'} to “${esc(p.to)}”</button><small>${F.join&&p.nClashes?'Joining is permanent.':'This can be undone straight afterwards.'}</small></div></div>`;h+='</div>';}
+}
+h+='<div class="dkdb"><button type="button" class="dkb" data-dk="modalx">Close</button></div>';box.innerHTML=h;}
+async function dksClick(a,b){const site=b&&b.dataset.site;
+if(a==='sites'){dksOpen();return;}
+if(a==='s-move'){dks.mode='move';dks.site=site;dks.prev=null;dks.form={to:'',keep:true,join:false};dks.msg='';dksPaint();const i=dkE('dksTo');if(i)i.focus();return;}
+if(a==='s-cancel'){dks.mode='';dks.prev=null;dksPaint();return;}
+if(a==='s-prev'){const to=(dks.form.to||'').trim();if(!to){dks.err='Type the new name first';dksPaint();return;}const r=await dksCall('preview',{from:dks.site,to:to});if(r){dks.prev=r.preview;dksPaint();}return;}
+if(a==='s-go'){const p=dks.prev;if(!p)return;if(p.nClashes&&dks.form.join&&!await ask('Join '+p.nClashes+' clashing asset'+(p.nClashes>1?'s':'')+' automatically? This cannot be undone.','Join them','Cancel'))return;
+const r=await dksCall('move',{from:dks.site,to:p.to,join:!!dks.form.join,alias:dks.form.keep!==false});if(r){const x=r.result||{};dks.msg='Moved '+(x.moved||0)+' asset'+(x.moved===1?'':'s')+' to “'+(x.target||p.to)+'”'+(x.joined?' · '+x.joined+' joined':'')+(x.errors&&x.errors.length?' · '+x.errors.length+' problem(s): '+x.errors[0]:'')+'.';dks.mode='';dks.prev=null;dks.form={};dkSelectSiteAfter(x.target||p.to);await dkReload();dksPaint();}return;}
+if(a==='s-undo'){const r=await dksCall('undo',{});if(r){dks.msg='Undone: '+((r.result&&r.result.undone)||'last move');dkSelectSiteAfter('');await dkReload();dksPaint();}return;}
+if(a==='s-add'){const n=(dks.form.newsite||'').trim();if(!n){dks.err='Type the site name';dksPaint();return;}const r=await dksCall('add',{name:n});if(r){dks.msg='Added “'+n+'”';dks.form.newsite='';await dkReload();dksPaint();}return;}
+if(a==='s-del'){if(!await ask('Delete the empty site “'+site+'”?','Delete','Cancel'))return;const r=await dksCall('delete',{name:site});if(r){dks.msg='Deleted “'+site+'”';await dkReload();dksPaint();}return;}
+if(a==='s-bin'){if(!await ask('Put EVERY asset on “'+site+'” in the bin? They are hidden, not deleted – restore them from the Bin.','Bin all','Cancel'))return;const r=await dksCall('binall',{name:site});if(r){dks.msg=((r.result&&r.result.binned)||0)+' asset(s) from “'+site+'” are in the bin.';await dkReload();dksPaint();}return;}
+if(a==='s-rdel'){const r=await dksCall('redirect',{from:b.dataset.from,to:''});if(r){dks.msg='Redirect removed';dksPaint();}return;}}
+function dkSelectSiteAfter(name){if(name)dk.site=name;dk.line='';dk.tick={};dk.active='';dk.target='';}
+document.addEventListener('keydown',e=>{if(dk.modal!=='sites'||e.key!=='Enter')return;const t=e.target;if(t.id==='dksTo'){e.preventDefault();dksClick('s-prev',null);}else if(t.id==='dksNew'){e.preventDefault();dksClick('s-add',null);}});
 function showHowto(force){
 if(!force){try{if(localStorage.getItem(HOWTO_KEY))return;}catch(e){return;}if(window.__demo&&!/[?&]howto=1/.test(location.search))return;}
 let el=$('howto');
