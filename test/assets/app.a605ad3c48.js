@@ -2331,7 +2331,7 @@ function dbSafe(f){return function(...a){try{return f.apply(this,a);}catch(e){co
 dbPaintHome=dbSafe(dbPaintHome);dbPaintMachine=dbSafe(dbPaintMachine);dbPaintSug=dbSafe(dbPaintSug);
 function dbRender0(){const top=dbStack[dbStack.length-1]||['home'];
 {const k=top.join('|');const r=dbRoot();if(r&&k!==dbAnimKey){dbAnimKey=k;r.classList.add('anim');clearTimeout(dbRender.t);dbRender.t=setTimeout(()=>r.classList.remove('anim'),700);}}
-if(top[0]==='home')dbPaintHome();else if(top[0]==='machine')dbPaintMachine();else if(top[0]==='add')dbPaintAdd();else if(top[0]==='edit')dbPaintEdit();else if(top[0]==='newm')dbPaintNewM();else if(top[0]==='merge')dbPaintMerge();else if(top[0]==='problems')dbPaintProblems();else if(top[0]==='dupes')dbPaintDupes();else if(top[0]==='aisug')dbPaintSug();dbPaintQueue();}
+if(top[0]==='home')dbPaintHome();else if(top[0]==='machine')dbPaintMachine();else if(top[0]==='add')dbPaintAdd();else if(top[0]==='edit')dbPaintEdit();else if(top[0]==='newm')dbPaintNewM();else if(top[0]==='merge')dbPaintMerge();else if(top[0]==='problems')dbPaintProblems();else if(top[0]==='dupes')dbPaintDupes();else if(top[0]==='aisug')dbPaintSug();else if(top[0]==='amgr')amPaint();dbPaintQueue();}
 async function kbRenderPeek(){
 if(!dbStack.length)dbStack=[['home']];
 await dbLoadQueue();
@@ -2517,6 +2517,7 @@ dbRoot().innerHTML=`
       <div id="dbHomeList"></div>
       <button type="button" class="dbbtn" data-db="newm">＋ Add an asset${dbF.site?' to '+esc(dbF.site):''}</button>
       <details class="dbmore"${dbMoreOpen?' open':''}><summary>More</summary>
+        ${adminTok()?'<button type="button" class="dbbtn ghost" data-db="amgr" id="dbAmgr">🗂 Asset manager (admin)</button>':''}
         ${adminTok()?`<button type="button" class="dbbtn ghost" data-ai="aiDupes" style="--aid:flex" data-db="aidupes">✨ Find assets saved twice</button>
         <p class="dbmuted" data-ai="aiDupes" style="--aid:block">The AI looks for the same asset saved under two names. You check each one and tap Join.</p>`:''}
         ${stageAvail?`<div class="dbgrp"><span>Group assets by</span><button type="button" data-db="grp" data-k="line" class="${!byStageOn?'on':''}">Line</button><button type="button" data-db="grp" data-k="stage" class="${byStageOn?'on':''}">Process stage</button></div>`:''}
@@ -2607,7 +2608,7 @@ body=`<div class="dbchips small">${[['all','All'],['problem','Problems'],['part'
         ${shown.length>25&&!dbM.more?`<button type="button" class="dbbtn ghost" data-db="older">Show older (${shown.length-25})</button>`:''}</div>`;
 }else if(tab==='details'){
 const id1=DB_IDENT.filter(x=>x[0]!=='name').map(x=>[x[1],m[x[0]]]);
-const keys=DB_DETAILS.concat(Object.keys(det).filter(k=>DB_DETAILS.indexOf(k)<0&&k!=='parentId'));
+const keys=DB_DETAILS.concat(Object.keys(det).filter(k=>DB_DETAILS.indexOf(k)<0&&k!=='parentId'&&k!=='sort'&&k!=='bin'));
 body=`<div class="dbcard"><div class="dbkv">${id1.concat(keys.map(k=>[k,det[k]])).map(r=>`<div><span>${esc(r[0])}</span><b class="${r[1]?'':'nil'}">${esc(r[1]||'—')}</b></div>`).join('')}</div>
         <button type="button" class="dbbtn ghost" data-db="edit">✎ Edit details</button></div>`;
 }else if(tab==='jobs'){
@@ -2742,7 +2743,7 @@ dbRender();window.scrollTo(0,0);}
 function dbPaintEdit(){
 const top=dbStack[dbStack.length-1];const m=dbMach(top[1])||{};const el=dbRoot();
 if(!dbForm){const det=Object.assign({},m.details||{});dbForm={ident:{},det:det,extra:[],photo:null,by:dbBy()};DB_IDENT.forEach(x=>dbForm.ident[x[0]]=String(m[x[0]]||''));}
-const F=dbForm;const keys=DB_DETAILS.concat(Object.keys(F.det).filter(k=>DB_DETAILS.indexOf(k)<0));
+const F=dbForm;const keys=DB_DETAILS.concat(Object.keys(F.det).filter(k=>DB_DETAILS.indexOf(k)<0&&k!=='sort'&&k!=='bin'));
 el.dataset.scr='edit';
 el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="cancel">Cancel</button><b>Edit details</b><button type="button" class="ihelp" data-help="d:edit" aria-label="What is this?">i</button></div>
       <div class="dbcard"><div class="dblbl">Main photo</div>
@@ -4391,7 +4392,7 @@ const snips=(c.lists.faultSnippets||[]).join('\n');
 const tStart=(c.lists.timeChips&&c.lists.timeChips.tStart||[]).join(', ');
 const tFinish=(c.lists.timeChips&&c.lists.timeChips.tFinish||[]).join(', ');
 const pdf=c.pdf||{},st=c.style||{};
-$('adminBody').innerHTML=`<button type="button" class="admairev" id="admAiRev"><span>🤖</span><span><b>AI review</b><small id="admAiN">Saved twice, same numbers and things the AI isn’t sure about – only you see this. You can talk to the AI on each one.</small></span><span class="go">›</span></button>
+$('adminBody').innerHTML=`<button type="button" class="admairev" id="admAiRev"><span>🤖</span><span><b>AI review</b><small id="admAiN">Saved twice, same numbers and things the AI isn’t sure about – only you see this. You can talk to the AI on each one.</small></span><span class="go">›</span></button><button type="button" class="admairev" id="admAmgr"><span>🗂</span><span><b>Asset manager</b><small>Organise assets into main machines and parts, join, move, reorder and bin – only you see this.</small></span><span class="go">›</span></button>
       <div class="adminsec shut" id="snSec"><h2>Site notes &amp; AI rules <span class="chev">▾</span></h2><div class="abody" id="snBody"></div></div>
       <div class="adminsec shut" id="jgSec"><h2>Job guides <span class="chev">▾</span></h2><div class="abody" id="jgBody"></div></div>
       <div class="adminsec"><h2>Features <span class="chev">▾</span></h2><div class="abody">${feats}</div></div>
@@ -5231,6 +5232,145 @@ const HOWTO=[
 ['🗂','The asset database','Every report adds to the history of that asset: jobs, parts, problems, tips. On a report, tap “View asset data” to see it, then “Back to report”.']
 ];
 let howtoI=0;
+let am={d:null,site:'',line:'',f:'all',q:'',pq:'',sel:{},shut:{},panel:'',busy:false,err:'',reload:false,join:''};
+function amErr(e){const m=errMsg(e).replace(/^Error:\s*/,'');return/unknown|not a function|no such|API_|amList|amBulk/i.test(m)?'Needs a server update (V37) – the asset manager is ready here but the Google side has not got the new code yet.':(isNet(m)?'No signal – try again with signal.':m);}
+function amGo(){if(!adminTok()){toast('Admin only');return;}dbForm=null;am.sel={};am.panel='';dbGo(['amgr']);amLoad();}
+async function amLoad(quiet){if(!quiet){am.busy=true;am.err='';amPaint();}
+if(!HAS_GS||!PIN||!netOnline()){am.busy=false;am.err='Needs signal and the team PIN.';amPaint();return;}
+try{amSet(await gs('amList',adminTok()));am.err='';}catch(e){am.err=amErr(e);}am.busy=false;amPaint();}
+function amSet(r){if(!r||!Array.isArray(r.machines))return;am.d=r;const s=r.sites||[];if(!am.site||s.indexOf(am.site)<0)am.site=(dbF.site&&s.indexOf(dbF.site)>=0)?dbF.site:(s[0]||'');
+const ids={};r.machines.forEach(m=>ids[m.id]=m);Object.keys(am.sel).forEach(k=>{if(!ids[k]||ids[k].binned!==(am.f==='bin'))delete am.sel[k];});}
+function amMs(){return(am.d&&am.d.machines)||[];}
+function amBy(){const o={};amMs().forEach(m=>o[m.id]=m);return o;}
+function amSortV(m){return m.sort||1e9;}
+function amCmp(a,b){return amSortV(a)-amSortV(b)||String(a.name||'').localeCompare(String(b.name||''),undefined,{numeric:true});}
+function amSiteMs(){return amMs().filter(m=>!m.binned&&m.site===am.site);}
+function amIsMain(m,by){const p=m.parentId&&by[m.parentId];return!p||p.binned||p.site!==m.site;}
+function amKids(id,list){return list.filter(m=>m.parentId===id).sort(amCmp);}
+function amSibs(m){const list=amSiteMs(),by=amBy();if(!amIsMain(m,by))return amKids(m.parentId,list);return list.filter(x=>amIsMain(x,by)&&String(x.line||'')===String(m.line||'')).sort(amCmp);}
+function amNoM(m){return!/\bM\s?\d{3,}/i.test([m.tags,m.name].join(' '));}
+function amNoName(m){const n=String(m.name||'').trim();return!n||/^M?\s?\d+$/i.test(n);}
+function amMatch(m){const q=dbNorm(am.q);if(q&&dbNorm([m.name,m.tags,m.equipNo,m.funcLoc,m.area,m.line,m.desc].join(' ')).indexOf(q)<0)return false;
+if(am.line&&String(m.line||'')!==am.line)return false;const f=am.f,by=amBy();
+return f==='main'?amIsMain(m,by):f==='part'?!amIsMain(m,by):f==='nom'?amNoM(m):f==='noname'?amNoName(m):true;}
+function amRow(m,kid,nk){const on=!!am.sel[m.id];const bits=[m.tags,m.area,m.equipNo?'Eq '+m.equipNo:'',m.hist?m.hist+' log':'',nk?nk+' part'+(nk>1?'s':''):''].filter(Boolean);
+return`<div class="amrow${kid?' kid':''}${on?' on':''}" data-amrow="${esc(m.id)}"><label class="amck"><input type="checkbox" data-am="sel" data-id="${esc(m.id)}"${on?' checked':''} aria-label="Tick ${esc(m.name||'asset')}"></label>
+${am.f==='bin'?'':`<span class="amh" data-amh="${esc(m.id)}" title="Hold and drag" aria-label="Hold and drag to move">⠿</span>`}
+<button type="button" class="amname" ${am.f==='bin'?'data-am="sel" data-id="'+esc(m.id)+'"':'data-db="open" data-id="'+esc(m.id)+'"'}><b>${esc(m.name||'(no name)')}</b><small>${esc(bits.join(' · ')||'No M-number yet')}${am.f==='bin'?' · '+esc(m.site)+(m.binAt?' · binned '+esc(String(m.binAt).slice(0,10)):''):''}</small></button>
+${am.f==='bin'?`<button type="button" class="amsm" data-am="restore1" data-id="${esc(m.id)}">Restore</button>`:`<span class="amud"><button type="button" data-am="up" data-id="${esc(m.id)}" aria-label="Move up">↑</button><button type="button" data-am="dn" data-id="${esc(m.id)}" aria-label="Move down">↓</button></span>`}</div>`;}
+function amTree(){const list=amSiteMs(),by=amBy();const mains=list.filter(m=>amIsMain(m,by));const lines={};mains.forEach(m=>{const l=String(m.line||'');(lines[l]=lines[l]||[]).push(m);});
+const keys=Object.keys(lines).filter(l=>!am.line||l===am.line).sort((a,b)=>!a?1:!b?-1:a.localeCompare(b,undefined,{numeric:true}));
+if(!keys.length)return'<p class="dbmuted">No assets on this site yet.</p>';
+return keys.map(l=>{const ms=lines[l].sort(amCmp);const shut=am.shut['l:'+l];const n=ms.reduce((t,m)=>t+1+amKids(m.id,list).length,0);
+return`<div class="amline" data-amline="${esc(l)}"><button type="button" class="amlh" data-am="shut" data-k="${esc('l:'+l)}">${shut?'▸':'▾'} ${esc(l||'No line given')} <span>${n}</span></button></div>
+${shut?'':`<div class="amlb">${ms.map(m=>{const ks=amKids(m.id,list);const ms2=am.shut['m:'+m.id];
+return`<div class="amgrp">${amRow(m,false,ks.length)}${ks.length?`<button type="button" class="amtog" data-am="shut" data-k="${esc('m:'+m.id)}">${ms2?'▸ Show':'▾ Hide'} ${ks.length} part${ks.length>1?'s':''}</button>${ms2?'':`<div class="amkids">${ks.map(k=>amRow(k,true)).join('')}</div>`}`:''}</div>`;}).join('')}</div>`}`;}).join('');}
+function amFlat(){const by=amBy();const list=am.f==='bin'?amMs().filter(m=>m.binned).sort((a,b)=>String(b.binAt).localeCompare(String(a.binAt))):amSiteMs().filter(amMatch).sort((a,b)=>String(a.line||'').localeCompare(String(b.line||''),undefined,{numeric:true})||amCmp(a,b));
+if(am.f==='bin'&&am.q){const q=dbNorm(am.q);list.splice(0,list.length,...list.filter(m=>dbNorm([m.name,m.tags,m.line,m.site].join(' ')).indexOf(q)>=0));}
+if(!list.length)return`<p class="dbmuted">${am.f==='bin'?'The bin is empty.':'Nothing matches.'}</p>`;
+return`<div class="amlb">${list.map(m=>amRow(m,am.f!=='bin'&&!amIsMain(m,by))).join('')}</div>`;}
+function amPanel(){const by=amBy();const ids=Object.keys(am.sel).filter(k=>by[k]);const sel=ids.map(k=>by[k]);
+if(am.panel==='join'){if(!am.join||!am.sel[am.join])am.join=(sel.slice().sort((a,b)=>(b.hist||0)-(a.hist||0))[0]||{}).id||'';
+return`<div class="amsheet" id="amSheet"><b>Join into one – which one do you keep?</b><p class="dbhint">The others' log, parts, tips and photos move onto the one you keep and their names go under “Also called”. Nothing is deleted.</p>
+${sel.map(m=>`<button type="button" class="dbxm pick ${am.join===m.id?'on':''}" data-am="jpick" data-id="${esc(m.id)}"><span><b>${esc(m.name||'(no name)')}</b><small>${esc([m.line,m.tags,m.hist?m.hist+' log':''].filter(Boolean).join(' · '))}</small></span></button>`).join('')}
+<div class="amsrow"><button type="button" class="dbbtn" data-am="dojoin">Join ${sel.length-1} into the one ticked</button><button type="button" class="dbbtn ghost" data-am="pclose">Cancel</button></div></div>`;}
+if(am.panel==='put'){const q=dbNorm(am.pq);const mains=amSiteMs().filter(m=>amIsMain(m,by)&&!am.sel[m.id]&&(!q||dbNorm([m.name,m.tags,m.line].join(' ')).indexOf(q)>=0)).sort((a,b)=>String(a.line||'').localeCompare(String(b.line||''),undefined,{numeric:true})||amCmp(a,b)).slice(0,60);
+return`<div class="amsheet" id="amSheet"><b>Put ${ids.length} under a bigger machine</b><div class="dbsearch"><input type="search" id="amPQ" placeholder="Search main machines" value="${esc(am.pq)}" autocomplete="off"></div>
+<div class="amplist">${mains.map(m=>`<button type="button" class="dbxm pick" data-am="doput" data-id="${esc(m.id)}"><span><b>${esc(m.name||'(no name)')}</b><small>${esc([m.line,m.tags].filter(Boolean).join(' · '))}</small></span></button>`).join('')||'<p class="dbmuted">No main machines found.</p>'}</div>
+<button type="button" class="dbbtn ghost" data-am="pclose">Cancel</button></div>`;}
+if(am.panel==='move'){const sites=(am.d&&am.d.sites)||[];const lines=[...new Set(amMs().filter(m=>!m.binned&&m.site===am.site&&m.line).map(m=>m.line))].sort();
+return`<div class="amsheet" id="amSheet"><b>Move ${ids.length} – leave a box empty to keep it as it is</b>
+<label class="amlab">Site<select id="amMvSite"><option value="">(keep)</option>${sites.map(s=>`<option>${esc(s)}</option>`).join('')}</select></label>
+<label class="amlab">Or a new site name<input id="amMvSite2" autocomplete="off" placeholder="Only if it isn't in the list"></label>
+<label class="amlab">Line<input id="amMvLine" list="amLines" autocomplete="off" placeholder="(keep)"><datalist id="amLines">${lines.map(l=>`<option value="${esc(l)}">`).join('')}</datalist></label>
+<label class="amlab">Area<input id="amMvArea" autocomplete="off" placeholder="(keep)"></label>
+<p class="dbhint">Main machines take their parts with them. A part moved to another site stops being a part.</p>
+<div class="amsrow"><button type="button" class="dbbtn" data-am="domove">Move</button><button type="button" class="dbbtn ghost" data-am="pclose">Cancel</button></div></div>`;}
+return'';}
+function amBar(){const n=Object.keys(am.sel).length;if(!n)return'';
+if(am.f==='bin')return`<div class="ambar" id="amBar"><span>${n} ticked</span><button type="button" data-am="restore">↩︎ Restore</button><button type="button" data-am="clear">✕</button></div>`;
+return`<div class="ambar" id="amBar"><span>${n} ticked</span>${n>1?'<button type="button" data-am="join">⧉ Join into one</button>':''}<button type="button" data-am="put">↳ Put under…</button><button type="button" data-am="main">⇧ Make main</button><button type="button" data-am="move">⇄ Move…</button><button type="button" data-am="bin">🗑 Bin</button><button type="button" data-am="clear" aria-label="Untick all">✕</button></div>`;}
+function amPaint(){const top=dbStack[dbStack.length-1]||[];if(mode!=='kbpeek'||top[0]!=='amgr')return;const el=dbRoot();if(!el)return;el.dataset.scr='amgr';
+if(am.reload){am.reload=false;amLoad(true);}
+const d=am.d,sites=(d&&d.sites)||[],nb=amMs().filter(m=>m.binned).length;
+const lines=[...new Set(amSiteMs().map(m=>String(m.line||'')).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+const F=[['all','All'],['main','Main machines'],['part','Parts'],['nom','No M-number'],['noname','No proper name'],['bin','🗑 Bin'+(nb?' ('+nb+')':'')]];
+const flat=am.q||am.f!=='all';
+const keepQ=document.activeElement&&document.activeElement.id==='amQ';const pos=keepQ?document.activeElement.selectionStart:0;
+el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="back">‹ Back</button><b>Asset manager</b></div>
+<div class="dbhead"><div class="co">Admin only · organise the asset list</div><h1>${esc(am.f==='bin'?'Bin':(am.site||'Asset manager'))}</h1></div>
+${am.err?`<div class="dbalert"><b>${esc(am.err)}</b></div>`:''}${am.busy?'<p class="dbmuted" id="amBusy">Loading…</p>':''}
+${d?`<div class="amf">${am.f==='bin'?'':`<select id="amSite" aria-label="Site">${sites.map(s=>`<option${s===am.site?' selected':''}>${esc(s)}</option>`).join('')}</select>
+<select id="amLine" aria-label="Line"><option value="">All lines</option>${lines.map(l=>`<option${l===am.line?' selected':''}>${esc(l)}</option>`).join('')}</select>`}</div>
+<div class="amchips">${F.map(f=>`<button type="button" data-am="f" data-k="${f[0]}" class="${am.f===f[0]?'on':''}">${esc(f[1])}</button>`).join('')}</div>
+<div class="dbsearch"><input type="search" id="amQ" placeholder="Search name, M-number, equipment no.…" value="${esc(am.q)}" autocomplete="off" autocorrect="off" enterkeyhint="search"></div>
+<p class="dbhint">${am.f==='bin'?'Binned assets are hidden from reports and the nightly check. Their history is kept – Restore puts them back where they were.':'Tick to act on several. Hold ⠿ and drag to reorder, drop in the middle of a main machine to put it under it, or onto a line name to move it there. ↑↓ also reorder. Tap a name to edit everything (photo, description, codes).'}</p>
+<div id="amList">${flat?amFlat():amTree()}</div>`:''}
+${amPanel()}${amBar()}`;
+if(keepQ){const q=$('amQ');if(q){q.focus();try{q.setSelectionRange(pos,pos);}catch(e){}}}
+document.body.classList.toggle('amsel',!!Object.keys(am.sel).length);}
+async function amDo(op,ids,arg,ok){if(am.busy)return;if(!netOnline()){toast('No signal – try again with signal');return;}
+am.busy=true;amPaint();
+try{const r=await gs('amBulk',op,ids,arg||{},dbBy()||'Admin',adminTok());amSet(r);am.sel={};am.panel='';am.join='';
+const er=(r&&r.errors)||[];toast(er.length?(ok+' – '+er.length+' not done: '+er[0]).slice(0,180):ok);}
+catch(e){toast(amErr(e));}
+am.busy=false;amPaint();}
+function amOrder(list,moved,extra){const items=list.map((m,i)=>({id:m.id,sort:(i+1)*10}));items.forEach(it=>{const m=amBy()[it.id];if(m)m.sort=it.sort;});
+amDo('order',[],Object.assign({items:items,moved:moved},extra||{}),'Order saved');}
+function amUpDn(id,dir){const m=amBy()[id];if(!m)return;const s=amSibs(m);const i=s.findIndex(x=>x.id===id);const j=i+dir;if(i<0||j<0||j>=s.length)return;s.splice(i,1);s.splice(j,0,m);amOrder(s,id);}
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-am],#admAmgr,[data-db="amgr"],[data-db="open"]');if(!b)return;
+if(b.id==='admAmgr'){e.preventDefault();dbStack=[['home']];setMode('kbpeek');amGo();return;}
+const top=dbStack[dbStack.length-1]||[];
+if(b.dataset.db==='amgr'){amGo();return;}
+if(top[0]!=='amgr')return;
+if(b.dataset.db==='open'){am.reload=true;return;}
+const a=b.dataset.am,id=b.dataset.id;
+if(a==='sel'){if(b.tagName==='BUTTON'||b.checked!==!!am.sel[id]){if(am.sel[id])delete am.sel[id];else am.sel[id]=1;}am.panel=am.panel&&Object.keys(am.sel).length?am.panel:'';amPaint();}
+else if(a==='clear'){am.sel={};am.panel='';amPaint();}
+else if(a==='f'){am.f=am.f===b.dataset.k&&b.dataset.k!=='all'?'all':b.dataset.k;am.sel={};am.panel='';amPaint();}
+else if(a==='shut'){const k=b.dataset.k;am.shut[k]=!am.shut[k];amPaint();}
+else if(a==='up'||a==='dn')amUpDn(id,a==='up'?-1:1);
+else if(a==='pclose'){am.panel='';amPaint();}
+else if(a==='join'||a==='put'||a==='move'){am.panel=a;am.pq='';amPaint();const s=$('amSheet');if(s)s.scrollIntoView({block:'nearest'});}
+else if(a==='jpick'){am.join=id;amPaint();}
+else if(a==='dojoin'){const by=amBy();const ids=Object.keys(am.sel);const keep=by[am.join];if(!keep)return;
+if(ids.some(k=>by[k]&&by[k].site!==keep.site)){toast('They must all be on the same site to join');return;}
+if(!await ask('Join '+(ids.length-1)+' asset'+(ids.length>2?'s':'')+' into “'+(keep.name||'this one')+'”? Their history moves onto it. This is hard to undo.','Join','Cancel'))return;
+amDo('join',ids,{intoId:keep.id},'Joined into '+(keep.name||'one asset'));}
+else if(a==='doput'){const p=amBy()[id];amDo('parent',Object.keys(am.sel),{parentId:id},'Put under '+(p&&p.name||'the main machine'));}
+else if(a==='main'){amDo('unlink',Object.keys(am.sel),{},'Now main machines');}
+else if(a==='domove'){const site=($('amMvSite2').value.trim()||$('amMvSite').value).trim(),line=$('amMvLine').value.trim(),area=$('amMvArea').value.trim();
+if(!site&&!line&&!area){toast('Fill in a site, line or area');return;}const arg={};if(site)arg.site=site;if(line)arg.line=line;if(area)arg.area=area;
+amDo('move',Object.keys(am.sel),arg,'Moved');if(site&&am.d&&am.d.sites.indexOf(site)<0)am.site=site;}
+else if(a==='bin'){const n=Object.keys(am.sel).length;if(!await ask('Put '+n+' asset'+(n>1?'s':'')+' in the bin? They are hidden, not deleted – you can restore them from the Bin.','Bin','Cancel'))return;amDo('bin',Object.keys(am.sel),{},'In the bin – restore from 🗑 Bin');}
+else if(a==='restore')amDo('restore',Object.keys(am.sel),{},'Restored');
+else if(a==='restore1')amDo('restore',[id],{},'Restored');});
+document.addEventListener('input',e=>{const t=e.target;if(!t||(dbStack[dbStack.length-1]||[])[0]!=='amgr')return;
+if(t.id==='amQ'){am.q=t.value;clearTimeout(amPaint.t);amPaint.t=setTimeout(()=>{const l=$('amList');if(l)l.innerHTML=(am.q||am.f!=='all')?amFlat():amTree();},150);}
+else if(t.id==='amPQ'){am.pq=t.value;clearTimeout(amPaint.p);amPaint.p=setTimeout(()=>{const s=$('amSheet');if(!s)return;const box=document.createElement('div');box.innerHTML=amPanel();const nl=box.querySelector('.amplist'),ol=s.querySelector('.amplist');if(nl&&ol)ol.replaceWith(nl);},150);}});
+document.addEventListener('change',e=>{const t=e.target;if(!t||(dbStack[dbStack.length-1]||[])[0]!=='amgr')return;
+if(t.id==='amSite'){am.site=t.value;am.line='';am.sel={};am.panel='';amPaint();}else if(t.id==='amLine'){am.line=t.value;amPaint();}});
+(function(){let D=null;
+function clr(){document.querySelectorAll('.am-before,.am-after,.am-into,.am-lineover').forEach(x=>x.classList.remove('am-before','am-after','am-into','am-lineover'));}
+function target(x,y){const el=document.elementFromPoint(x,y);if(!el)return null;const ln=el.closest('[data-amline]');if(ln)return{kind:'line',el:ln,line:ln.dataset.amline};
+const r=el.closest('[data-amrow]');if(!r||r.dataset.amrow===D.id)return null;const by=amBy();const t=by[r.dataset.amrow];if(!t)return null;
+const rc=r.getBoundingClientRect();const rel=(y-rc.top)/Math.max(1,rc.height);const canInto=amIsMain(t,by)&&!amKids(D.id,amSiteMs()).length;
+return{kind:canInto&&rel>0.3&&rel<0.7?'into':(rel<0.5?'before':'after'),el:r,t:t};}
+function end(drop){if(!D)return;clearTimeout(D.timer);const d=D;D=null;document.body.classList.remove('amdragging');if(d.ghost)d.ghost.remove();if(d.row)d.row.classList.remove('drag');clr();
+if(!drop||!d.on||!d.tg)return;const by=amBy(),m=by[d.id],tg=d.tg;if(!m)return;
+if(tg.kind==='into'){amDo('parent',[d.id],{parentId:tg.t.id},'Put under '+(tg.t.name||'the main machine'));return;}
+if(tg.kind==='line'){const list=amSiteMs().filter(x=>amIsMain(x,by)&&String(x.line||'')===tg.line&&x.id!==d.id).sort(amCmp);list.push(m);amOrder(list,d.id,{parentId:'',line:tg.line});return;}
+const t=tg.t;const main=amIsMain(t,by);const list=(main?amSiteMs().filter(x=>amIsMain(x,by)&&String(x.line||'')===String(t.line||'')):amKids(t.parentId,amSiteMs())).filter(x=>x.id!==d.id).sort(amCmp);
+let i=list.findIndex(x=>x.id===t.id);if(tg.kind==='after')i++;list.splice(i,0,m);amOrder(list,d.id,main?{parentId:'',line:String(t.line||'')}:{parentId:t.parentId});}
+document.addEventListener('pointerdown',e=>{const h=e.target.closest&&e.target.closest('[data-amh]');if(!h||(dbStack[dbStack.length-1]||[])[0]!=='amgr'||am.busy)return;e.preventDefault();
+D={id:h.dataset.amh,x:e.clientX,y:e.clientY,on:false,row:h.closest('[data-amrow]'),pid:e.pointerId,h:h};try{h.setPointerCapture(e.pointerId);}catch(x){}
+D.timer=setTimeout(()=>{if(!D)return;D.on=true;document.body.classList.add('amdragging');D.row.classList.add('drag');const g=D.row.cloneNode(true);g.className='amghost';g.style.width=D.row.offsetWidth+'px';g.style.top=(D.y-20)+'px';document.body.appendChild(g);D.ghost=g;try{navigator.vibrate&&navigator.vibrate(15);}catch(x){}},220);});
+document.addEventListener('pointermove',e=>{if(!D||e.pointerId!==D.pid)return;if(!D.on){if(Math.abs(e.clientY-D.y)+Math.abs(e.clientX-D.x)>10)end(false);return;}
+e.preventDefault();D.ghost.style.top=(e.clientY-20)+'px';clr();D.tg=target(e.clientX,e.clientY);if(D.tg)D.tg.el.classList.add(D.tg.kind==='line'?'am-lineover':'am-'+D.tg.kind);
+if(e.clientY<60)window.scrollBy(0,-12);else if(e.clientY>innerHeight-120)window.scrollBy(0,12);},{passive:false});
+document.addEventListener('pointerup',e=>{if(D&&e.pointerId===D.pid)end(true);});
+document.addEventListener('pointercancel',e=>{if(D&&e.pointerId===D.pid)end(false);});
+document.addEventListener('touchmove',e=>{if(D&&D.on)e.preventDefault();},{passive:false});})();
 function showHowto(force){
 if(!force){try{if(localStorage.getItem(HOWTO_KEY))return;}catch(e){return;}if(window.__demo&&!/[?&]howto=1/.test(location.search))return;}
 let el=$('howto');
