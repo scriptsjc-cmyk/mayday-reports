@@ -3664,7 +3664,7 @@ function cfgFixLabels(c){try{const f=c&&c.fields;if(f)Object.keys(f).forEach(k=>
 ((c&&c.customBoxes)||[]).forEach(b=>{if(b&&b.label)b.label=cfgLabelFix(b.label);});}catch(e){}return c;}
 function cboxNamed(b){const l=String((b&&b.label)||'').trim();return!!l&&!/^(new field|custom field|field)$/i.test(l);}
 cfgFixLabels(APP_CFG);
-function isAdminUrl(){try{const q=new URLSearchParams(location.search);if(q.has('admin'))return true;const h=(location.hash||'').replace(/^#/,'').split('?')[0].split('/')[0];return h==='admin';}catch(e){return false;}}
+function isAdminUrl(){try{const q=new URLSearchParams(location.search);if(q.has('admin')||q.has('desk'))return true;const h=(location.hash||'').replace(/^#/,'').split('?')[0].split('/')[0];return h==='admin';}catch(e){return false;}}
 function stripAdminUrl(){try{const u=new URL(location.href);u.searchParams.delete('admin');const h=(u.hash||'').replace(/^#/,'');if(h==='admin'||h.indexOf('admin')===0)u.hash='';history.replaceState(null,'',u.pathname+u.search+(u.hash||''));}catch(e){}}
 function closeAdmin(){stripAdminUrl();if(mode==='admin'||mode==='adminlock'){viewing=null;setMode('home');}}
 function adminTok(){try{const l=localStorage.getItem(ADMTOK);if(l)return l;const o=sessionStorage.getItem(ADMTOK);if(o){localStorage.setItem(ADMTOK,o);sessionStorage.removeItem(ADMTOK);return o;}return'';}catch(e){try{return sessionStorage.getItem(ADMTOK)||'';}catch(x){return'';}}}
@@ -4466,7 +4466,7 @@ $('adminLockMsg').textContent='';
 try{
 const r=await gs('adminUnlock',code);
 setAdminTok(r.token);$('adminCode').value='';
-await refreshConfig();openAdminSettings();
+await refreshConfig();if(isDeskUrl())deskOpen();else openAdminSettings();
 }catch(e){
 const m=errMsg(e).replace(/^Error:\s*/,'');
 $('adminLockMsg').textContent=/ADMIN_CODE_NOT_SET/.test(m)?'The admin code has not been set on the server yet.':/Wrong admin/.test(m)?'Wrong admin code – try again.':m;
@@ -4474,7 +4474,7 @@ $('adminLockMsg').textContent=/ADMIN_CODE_NOT_SET/.test(m)?'The admin code has n
 }
 async function enterAdminIfUrl(){
 if(!isAdminUrl()||!PIN)return;
-if(adminTok()){await refreshConfig();openAdminSettings();return;}
+if(adminTok()){await refreshConfig();if(isDeskUrl())deskOpen();else openAdminSettings();return;}
 setMode('adminlock');
 }
 async function afterUnlocked(){await refreshConfig();enterAdminIfUrl();aiPaint();aiRefresh(true);}
@@ -5371,6 +5371,329 @@ if(e.clientY<60)window.scrollBy(0,-12);else if(e.clientY>innerHeight-120)window.
 document.addEventListener('pointerup',e=>{if(D&&e.pointerId===D.pid)end(true);});
 document.addEventListener('pointercancel',e=>{if(D&&e.pointerId===D.pid)end(false);});
 document.addEventListener('touchmove',e=>{if(D&&D.on)e.preventDefault();},{passive:false});})();
+let dk={d:null,site:'',line:'',f:'all',q:'',tick:{},active:'',target:'',anchor:'',shut:{},q2:[],run:false,undo:[],cur:null,vis:[],drag:null,ed:null,det:{},err:'',savedAt:0,modal:'',focusAdd:false,open:false};
+const dkE=id=>document.getElementById(id);
+function isDeskUrl(){try{const q=new URLSearchParams(location.search);if(q.has('desk'))return true;return/(^|[#&/?])desk(&|$)/.test((location.hash||'').replace(/^#/,''));}catch(e){return false;}}
+const dkMs=()=>(dk.d&&dk.d.machines)||[];
+const dkBy=()=>{const o={};dkMs().forEach(m=>o[m.id]=m);return o;};
+const dkLive=()=>dkMs().filter(m=>!m.binned);
+const dkSite=()=>dkLive().filter(m=>m.site===dk.site);
+const dkKids=(id,list)=>list.filter(m=>m.parentId===id).sort(amCmp);
+const dkTickIds=()=>Object.keys(dk.tick).filter(k=>dk.tick[k]);
+const dkNm=m=>m?(m.name||'(no name)'):'';
+async function deskOpen(){
+if(!adminTok()){toast('Admin only');return;}
+let el=dkE('deskApp');if(!el){el=document.createElement('div');el.id='deskApp';document.body.appendChild(el);dkBuild(el);}
+el.hidden=false;dk.open=true;document.body.classList.add('dkon');await dkReload();}
+function deskClose(){const el=dkE('deskApp');if(el)el.hidden=true;dk.open=false;document.body.classList.remove('dkon');
+try{const u=new URL(location.href);u.searchParams.delete('desk');history.replaceState(null,'',u.pathname+u.search+u.hash);}catch(e){}}
+function dkBuild(el){el.innerHTML=`<header class="dkbar"><b class="dklogo">MAYDAY</b><span class="dktitle">Asset manager</span><span id="dkInd" class="dkind"></span><span class="dksp"></span>
+<button type="button" class="dkb pri" data-dk="newbig" title="N">＋ New big asset <kbd>N</kbd></button>
+<button type="button" class="dkb" data-dk="undo" id="dkUndoB" title="Ctrl+Z">↶ Undo <kbd>Ctrl+Z</kbd></button>
+<button type="button" class="dkb" data-dk="reload" title="Reload from the sheet">↻</button>
+<button type="button" class="dkb" data-dk="help">⌨ Keys</button>
+<button type="button" class="dkb" data-dk="exit">Exit</button></header>
+<div id="dkNewForm" class="dknew" hidden><b>New big asset</b>
+<input id="dkNN" placeholder="Name, e.g. Fryer" autocomplete="off"><select id="dkNS"></select><input id="dkNL" list="dkLines" placeholder="Line" autocomplete="off"><datalist id="dkLines"></datalist>
+<button type="button" class="dkb pri" data-dk="newgo">Create</button><button type="button" class="dkb" data-dk="newx">Cancel</button><small>Enter creates it and selects it – then tick rows and press Enter, or drag them onto it.</small></div>
+<div class="dkcols"><aside class="dkleft"><input type="search" id="dkQ" placeholder="Search name, M-number, equipment no.  ( / )" autocomplete="off"><div id="dkFil"></div><div id="dkTree"></div></aside>
+<main class="dkmid"><div id="dkAct" class="dkact"></div><div class="dkquick"><label id="dkAddL" for="dkAdd">＋ Add part</label><input id="dkAdd" autocomplete="off" disabled></div><div id="dkMid" class="dkscroll"></div></main><aside class="dkright" id="dkRight"></aside></div>
+<footer class="dkfoot">Click = open · Ctrl/Shift-click = tick · Space tick · Enter / U put under big asset · J join · Del bin · F2 or double-click edit · drag rows onto a big asset, between rows or onto a line · Ctrl+Z undo</footer><div id="dkModal" class="dkmodal" hidden></div>`;}
+async function dkReload(){dk.err='';dkInd();
+if(!HAS_GS||!PIN||!netOnline()){dk.err='Needs signal and the team PIN.';dkPaint();return;}
+try{dkSetData(await gs('amList',adminTok()));}catch(e){dk.err=amErr(e);dkPaint();}}
+function dkSetData(r){if(!r||!Array.isArray(r.machines))return;dk.d=r;const by=dkBy(),s=r.sites||[];
+if(!dk.site||s.indexOf(dk.site)<0)dk.site=s[0]||'';
+Object.keys(dk.tick).forEach(k=>{if(!by[k])delete dk.tick[k];});if(dk.active&&!by[dk.active])dk.active='';if(dk.target&&!by[dk.target])dk.target='';
+dkPaint();}
+function dkInd(){const e=dkE('dkInd');if(!e)return;const n=dk.q2.length;
+e.className='dkind'+(dk.err?' bad':n?' busy':'');e.textContent=dk.err?('⚠ '+dk.err):n?('Saving… ('+n+')'):(dk.savedAt?'Saved ✓ '+new Date(dk.savedAt).toTimeString().slice(0,5):'');
+const u=dkE('dkUndoB');if(u)u.disabled=!dk.undo.length;}
+function dkQueue(fn){dk.q2.push(fn);dkInd();if(!dk.run)dkPump();}
+async function dkPump(){dk.run=true;
+while(dk.q2.length){const fn=dk.q2[0];let r;
+try{r=await fn();dk.q2.shift();dk.err='';if(r&&Array.isArray(r.machines)&&dk.q2.length===0)dkSetData(r);else if(r&&r.errors&&r.errors.length)toast(String(r.errors[0]).slice(0,160));
+}
+catch(e){dk.q2.length=0;dk.err=amErr(e);toast(dk.err.slice(0,160));try{dkSetData(await gs('amList',adminTok()));}catch(x){}}
+dkInd();}
+dk.run=false;if(!dk.err)dk.savedAt=Date.now();dkInd();}
+async function dkIdle(){while(dk.run||dk.q2.length)await new Promise(r=>setTimeout(r,60));}
+function dkSnap(ids){const by=dkBy(),o={};ids.forEach(i=>{const m=by[i];if(!m)return;o[i]=1;dkMs().forEach(k=>{if(k.parentId===i)o[k.id]=1;});});
+return Object.keys(o).map(i=>{const m=by[i];return{id:i,parentId:m.parentId||'',site:m.site,line:m.line||'',area:m.area||'',sort:m.sort||0};});}
+function dkCanParent(c,p,by){if(!c)return'That asset is not in the database any more';if(!p)return'That big asset is not in the database any more';
+if(c.id===p.id)return'An asset cannot be a part of itself';if(p.parentId&&by[p.parentId]&&!by[p.parentId].binned&&by[p.parentId].site===p.site)return'"'+dkNm(p)+'" is itself a part – pick its big asset';
+if(dkMs().some(k=>!k.binned&&k.parentId===c.id))return'"'+dkNm(c)+'" has parts of its own – make them main first';if(c.site!==p.site)return'"'+dkNm(c)+'" is on another site';return'';}
+function dkApply(op,ids,arg){const by=dkBy(),done=[];const kidsOf=id=>dkMs().filter(k=>!k.binned&&k.parentId===id);
+if(op==='parent'){const p=by[arg.parentId];let err='';ids.forEach(i=>{const c=by[i],e=dkCanParent(c,p,by);if(e){err=e;return;}c.parentId=p.id;if(p.line&&c.line!==p.line)c.line=p.line;done.push(i);});if(!done.length&&err)toast(err.slice(0,160));else if(err)toast(err.slice(0,160));}
+else if(op==='unlink'){ids.forEach(i=>{const c=by[i];if(c&&c.parentId){c.parentId='';done.push(i);}});}
+else if(op==='move'){const mv=(m,w)=>{if(arg.site)m.site=arg.site;if(arg.line!==undefined)m.line=String(arg.line);if(arg.area!==undefined)m.area=String(arg.area);
+const p=by[m.parentId];if(p&&p.site!==m.site&&ids.indexOf(p.id)<0)m.parentId='';if(w)kidsOf(m.id).forEach(k=>{if(ids.indexOf(k.id)<0)mv(k,false);});};ids.forEach(i=>{if(by[i]){mv(by[i],true);done.push(i);}});}
+else if(op==='bin'){ids.forEach(i=>{const m=by[i];if(!m||m.binned)return;const ks=kidsOf(i);m._bk=ks.map(k=>k.id);m._bp=m.parentId;ks.forEach(k=>k.parentId='');m.binned=true;m.binAt=new Date().toISOString();done.push(i);if(dk.tick[i])delete dk.tick[i];});}
+else if(op==='restore'){ids.forEach(i=>{const m=by[i];if(!m||!m.binned)return;m.binned=false;m.binAt='';const p=by[m._bp];if(m._bp&&p&&!p.binned)m.parentId=m._bp;else m.parentId='';
+(m._bk||[]).forEach(k=>{const c=by[k];if(c&&!c.binned&&!c.parentId&&!m.parentId)c.parentId=m.id;});done.push(i);if(dk.tick[i])delete dk.tick[i];});}
+else if(op==='order'){(arg.items||[]).forEach(it=>{const m=by[it.id];if(m){m.sort=it.sort;done.push(it.id);}});}
+return done;}
+function dkRun(op,ids,arg,label,noUndo){if(!netOnline()){toast('No signal – try again with signal');return false;}
+arg=arg||{};const by=dkBy();ids=(ids||[]).filter(i=>by[i]);
+const snapIds=op==='order'?(arg.items||[]).map(x=>x.id):ids;const snap=(op==='bin'||op==='restore')?null:dkSnap(snapIds);
+const done=dkApply(op,ids,arg);if(!done.length)return false;
+if(!noUndo){const step=op==='bin'?{op:'restore',ids:done}:op==='restore'?{op:'bin',ids:done}:{snap:snap};if(dk.cur)dk.cur.steps.push(step);else{dk.undo.push({label:label||op,steps:[step]});if(dk.undo.length>30)dk.undo.shift();}}
+const a=op==='order'?arg:Object.assign({},arg);
+dkQueue(()=>gs('amBulk',op,op==='order'?[]:done,a,dkBy2(),adminTok()));
+dkPaint();return true;}
+const dkBy2=()=>dbBy()||'Admin';
+function dkGroup(label,fn){dk.cur={label:label,steps:[]};try{fn();}finally{const c=dk.cur;dk.cur=null;if(c.steps.length){dk.undo.push(c);if(dk.undo.length>30)dk.undo.shift();}dkInd();}}
+function dkUndo(){const u=dk.undo.pop();if(!u){toast('Nothing to undo');return;}
+const steps=u.steps.slice().reverse();
+steps.forEach(s=>{if(s.edit){dkEdit(s.edit,s.field,s.old,true);return;}
+if(s.op){dkRun(s.op,s.ids,{},'undo',true);return;}
+if(s.snap){const by=dkBy(),sn=s.snap.filter(x=>by[x.id]);const g={};sn.forEach(x=>{(g[x.parentId]=g[x.parentId]||[]).push(x.id);});
+Object.keys(g).forEach(p=>{if(p)dkRun('parent',g[p],{parentId:p},'undo',true);else dkRun('unlink',g[p].filter(i=>by[i].parentId),{},'undo',true);});
+const m={};sn.forEach(x=>{const k=[x.site,x.line,x.area].join('\u0001');(m[k]=m[k]||{a:{site:x.site,line:x.line,area:x.area},ids:[]}).ids.push(x.id);});
+Object.keys(m).forEach(k=>{const b=dkBy();const ch=m[k].ids.filter(i=>b[i]&&(b[i].site!==m[k].a.site||(b[i].line||'')!==m[k].a.line||(b[i].area||'')!==m[k].a.area));if(ch.length)dkRun('move',ch,m[k].a,'undo',true);});
+const items=sn.filter(x=>(by[x.id].sort||0)!==x.sort).map(x=>({id:x.id,sort:x.sort}));if(items.length)dkRun('order',[],{items:items},'undo',true);}});
+toast('Undone: '+u.label);dkInd();dkPaint();}
+function dkEdit(id,f,val,noUndo){const m=dkBy()[id];if(!m)return;val=String(val==null?'':val).trim();
+if(f==='name'&&!val){toast('The name can’t be empty');dkPaint();return;}
+if(f==='site'||f==='line'||f==='area'){if(String(m[f]||'')===val){return;}if(f==='site'&&!val)return;const old=m[f]||'';dkRun('move',[id],{[f]:val},'Edit '+f,noUndo);return;}
+let old;if(f==='desc'){old=dk.det[id]==null?m.desc:dk.det[id];if(old===val)return;dk.det[id]=val;m.desc=val.slice(0,120);}
+else{old=String(m[f]||'');if(old===val)return;m[f]=val;}
+if(!netOnline()){toast('No signal – your change is only on screen');}
+if(!noUndo){const step={edit:id,field:f,old:old};if(dk.cur)dk.cur.steps.push(step);else{dk.undo.push({label:'edit',steps:[step]});}}
+const ch=f==='desc'?{details:{Description:val}}:{[f]:val};
+dkQueue(()=>gs('kbSaveMachine',id,ch,dkBy2(),adminTok()));dkPaint();}
+function dkFromOut(o,parentId){const d=o.details||{};return{id:String(o.id),site:String(o.site||''),line:String(o.line||''),area:String(o.area||''),name:String(o.name||''),tags:String(o.tags||''),equipNo:String(o.equipNo||''),funcLoc:String(o.funcLoc||''),photo:0,desc:String(d.Description||'').slice(0,120),parentId:parentId||String(d.parentId||''),sort:0,binned:false,hist:0};}
+async function dkCreateBig(name,site,line){name=String(name||'').trim();if(!name){toast('Give it a name');return;}if(!site){toast('Pick a site');return;}
+await dkIdle();dk.err='';dkInd();
+try{const r=await gs('kbAddMachine',{site:site,line:String(line||'').trim(),name:name},dkBy2());
+let m=r&&r.machine;
+if(!m&&r&&r.duplicate){const d=r.duplicate;if(!await ask('“'+d.name+'” already exists'+(d.line?' on '+d.line:'')+'. Use that one?','Use it','Make a new one'))r=await gs('kbAddMachine',{site:site,line:String(line||'').trim(),name:name,force:true},dkBy2()),m=r&&r.machine;else{await dkReload();dkSelect(d.id);return;}}
+if(!m)throw new Error('Not created');
+const n=dkFromOut(m);dk.d.machines.push(n);if(dk.d.sites.indexOf(n.site)<0){dk.d.sites.push(n.site);dk.d.sites.sort();}
+dk.site=n.site;if(dk.line&&dk.line!==n.line)dk.line='';dk.f='all';dk.q='';const q=dkE('dkQ');if(q)q.value='';
+dk.undo.push({label:'new asset',steps:[{op:'bin',ids:[n.id]}]});dk.savedAt=Date.now();
+dkNewClose();dkSelect(n.id,true);dk.focusAdd=true;dkPaint();toast('Created “'+n.name+'” – now tick rows and press Enter, or drag them onto it');}
+catch(e){dk.err=amErr(e);dkInd();toast(dk.err.slice(0,160));}}
+async function dkAddPart(parentId,text){text=String(text||'').trim();if(!text)return;const mm=text.match(/\bM\s?\d{3,}\b/i);const tags=mm?mm[0].replace(/\s/g,'').toUpperCase():'';const name=text.replace(mm?mm[0]:'','').replace(/[-–,]\s*$/,'').trim()||text;
+await dkIdle();
+try{let o={name:name,tags:tags};let r=await gs('kbAddPart',parentId,o,dkBy2());
+if(r&&r.duplicate){const d=r.duplicate;if(!await ask('“'+d.name+'” is already in the list'+(d.line?' ('+d.line+')':'')+'. Add another one anyway?','Add anyway','Cancel'))return;o.force=true;r=await gs('kbAddPart',parentId,o,dkBy2());}
+const m=r&&r.machine;if(!m)throw new Error('Not added');const p=dkBy()[parentId];
+const n=dkFromOut(m,parentId);if(p&&p.line)n.line=p.line;dk.d.machines.push(n);dk.undo.push({label:'new part',steps:[{op:'bin',ids:[n.id]}]});dk.savedAt=Date.now();dk.focusAdd=true;dkPaint();}
+catch(e){dk.err=amErr(e);dkInd();toast(dk.err.slice(0,160));}}
+function dkMark(){const box=dkE('dkMid');if(!box)return;const by=dkBy();
+box.querySelectorAll('tr.dkr').forEach(r=>{const id=r.dataset.id;r.classList.toggle('tick',!!dk.tick[id]);r.classList.toggle('act',dk.active===id);r.classList.toggle('tgt',dk.target===id);const c=r.querySelector('input[data-dk="tk"]');if(c)c.checked=!!dk.tick[id];});}
+function dkQuick(){const q=dkE('dkAdd'),t=dkBy()[dk.target],l=dkE('dkAddL');if(!q)return;q.dataset.parent=t?t.id:'';q.disabled=!t||dk.f==='bin';
+q.placeholder=t?'type a new part’s name (add its M-number if you know it) and press Enter':'pick or create a big asset first';if(l)l.innerHTML=t?'＋ Add part to <b>“'+esc(dkNm(t))+'”</b>':'＋ Add part';}
+function dkSel(){dkMark();dkQuick();dkPaintRight();dkPaintAct();}
+function dkSelect(id,quiet){const m=dkBy()[id];if(!m)return;dk.active=id;
+if(m.parentId&&dkBy()[m.parentId]&&!dkBy()[m.parentId].binned)dk.target=m.parentId;else if(!m.binned)dk.target=id;
+dkLoadDesc(id);if(!quiet)dkSel();}
+function dkLoadDesc(id){if(dk.det[id]!==undefined)return;dk.det[id]=null;
+gs('kbMachine',id).then(r=>{const d=(r&&r.machine&&r.machine.details)||{};dk.det[id]=String(d.Description||'');if(dk.active===id&&!dkInRight())dkPaintRight();}).catch(()=>{dk.det[id]=undefined;});}
+const dkInRight=()=>{const a=document.activeElement,r=dkE('dkRight');return!!(a&&r&&r.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));};
+function dkRange(a,b){const v=dk.vis,i=v.indexOf(a),j=v.indexOf(b);if(i<0||j<0){dk.tick[b]=1;return;}const[s,e]=i<j?[i,j]:[j,i];for(let k=s;k<=e;k++)dk.tick[v[k]]=1;}
+function dkPaint(){if(!dk.open||!dkE('dkMid'))return;dkPaintFil();dkPaintMid();dkPaintRight();dkPaintAct();dkInd();dkPaintNewOpts();}
+function dkFlat(){return dk.q||dk.f!=='all';}
+function dkMatch(m){const q=dbNorm(dk.q);if(q&&dbNorm([m.name,m.tags,m.equipNo,m.funcLoc,m.area,m.line,m.desc].join(' ')).indexOf(q)<0)return false;
+if(dk.line&&String(m.line||'')!==dk.line)return false;const by=dkBy(),f=dk.f;
+return f==='main'?amIsMain(m,by):f==='part'?!amIsMain(m,by):f==='nom'?amNoM(m):f==='noname'?amNoName(m):true;}
+function dkPaintFil(){const live=dkLive(),nb=dkMs().filter(m=>m.binned).length,by=dkBy();
+const F=[['all','All assets'],['main','Big assets (main)'],['part','Parts'],['nom','No M-number'],['noname','No proper name'],['bin','🗑 Bin'+(nb?' ('+nb+')':'')]];
+dkE('dkFil').innerHTML=F.map(f=>`<button type="button" data-dk="f" data-k="${f[0]}" class="${dk.f===f[0]?'on':''}">${esc(f[1])}</button>`).join('');
+const sites=(dk.d&&dk.d.sites)||[];
+dkE('dkTree').innerHTML=sites.map(s=>{const ms=live.filter(m=>m.site===s);const on=s===dk.site&&dk.f!=='bin';
+let h=`<button type="button" class="dksite${on&&!dk.line?' on':''}" data-dk="site" data-site="${esc(s)}" data-drop="site">▾ ${esc(s)} <span>${ms.length}</span></button>`;
+if(on){const L={};ms.forEach(m=>{const l=String(m.line||'');L[l]=(L[l]||0)+1;});
+h+=Object.keys(L).sort((a,b)=>!a?1:!b?-1:a.localeCompare(b,undefined,{numeric:true})).map(l=>`<button type="button" class="dkline${dk.line===l&&dk.line!==''?' on':''}" data-dk="line" data-line="${esc(l)}" data-drop="line">${esc(l||'No line given')} <span>${L[l]}</span></button>`).join('');}
+return h;}).join('')||'<p class="dkmuted">No sites yet.</p>';}
+function dkRowHtml(m,kind,nk){const on=!!dk.tick[m.id],by=dkBy();const p=m.parentId&&by[m.parentId]&&!by[m.parentId].binned?by[m.parentId]:null;
+const cell=(f,v)=>`<td class="c-${f}" data-f="${f}">${esc(v||'')}</td>`;
+const tg=kind==='main'&&nk?`<button type="button" class="dktg" data-dk="shut" data-id="${esc(m.id)}">${dk.shut[m.id]?'▸':'▾'}</button>`:'<span class="dktg0"></span>';
+const nm=`<td class="c-name" data-f="name">${kind==='main'?tg:kind==='kid'?'<span class="dkel">↳</span>':''}<span class="nm">${esc(dkNm(m))}</span>${kind==='flat'&&p?`<small class="dkpo"> ↳ ${esc(dkNm(p))}</small>`:''}</td>`;
+return`<tr class="dkr ${kind}${on?' tick':''}${dk.active===m.id?' act':''}${dk.target===m.id?' tgt':''}" data-id="${esc(m.id)}" data-kind="${kind}" draggable="${dk.f==='bin'?'false':'true'}">
+<td class="c-ck"><input type="checkbox" data-dk="tk" ${on?'checked':''} tabindex="-1" aria-label="Tick"></td><td class="c-gp">${dk.f==='bin'?'':'⠿'}</td>${nm}${cell('tags',m.tags)}${cell('line',m.line)}${cell('area',m.area)}${cell('equipNo',m.equipNo)}<td class="c-n">${nk||''}</td><td class="c-n">${m.hist||''}</td></tr>`;}
+function dkPaintMid(){const box=dkE('dkMid'),st=box.scrollTop,by=dkBy();const head=`<thead><tr><th class="c-ck"></th><th class="c-gp"></th><th>Name</th><th>M-number</th><th>Line</th><th>Area</th><th>Equipment no.</th><th class="c-n">Parts</th><th class="c-n">Logs</th></tr></thead>`;
+let rows=[],vis=[];
+if(dk.err&&!dk.d){box.innerHTML=`<p class="dkmuted dkbig">${esc(dk.err)}</p>`;return;}
+if(!dk.d){box.innerHTML='<p class="dkmuted dkbig">Loading…</p>';return;}
+if(dk.f==='bin'){const L=dkMs().filter(m=>m.binned).filter(m=>{const q=dbNorm(dk.q);return!q||dbNorm([m.name,m.tags,m.line,m.site].join(' ')).indexOf(q)>=0;}).sort((a,b)=>String(b.binAt).localeCompare(String(a.binAt)));
+L.forEach(m=>{vis.push(m.id);rows.push(dkRowHtml(m,'flat',0).replace('</tr>',`<td class="c-rs"><button type="button" class="dkb sm" data-dk="restore1" data-id="${esc(m.id)}">Restore</button></td></tr>`));});
+if(!L.length)rows.push('<tr><td colspan="9" class="dkmuted dkbig">The bin is empty.</td></tr>');}
+else if(dkFlat()){const L=dkSite().filter(dkMatch).sort((a,b)=>String(a.line||'').localeCompare(String(b.line||''),undefined,{numeric:true})||amCmp(a,b));
+L.forEach(m=>{vis.push(m.id);rows.push(dkRowHtml(m,'flat',dkKids(m.id,dkSite()).length));});if(!L.length)rows.push('<tr><td colspan="9" class="dkmuted dkbig">Nothing matches.</td></tr>');}
+else{const list=dkSite(),mains=list.filter(m=>amIsMain(m,by)),Ls={};mains.forEach(m=>{const l=String(m.line||'');(Ls[l]=Ls[l]||[]).push(m);});
+const keys=Object.keys(Ls).filter(l=>!dk.line||l===dk.line).sort((a,b)=>!a?1:!b?-1:a.localeCompare(b,undefined,{numeric:true}));
+keys.forEach(l=>{const ms=Ls[l].sort(amCmp);const n=ms.reduce((t,m)=>t+1+dkKids(m.id,list).length,0);
+rows.push(`<tr class="dklh" data-line="${esc(l)}" data-drop="line"><td colspan="9">${esc(l||'No line given')} <span>${n}</span></td></tr>`);
+ms.forEach(m=>{const ks=dkKids(m.id,list);vis.push(m.id);rows.push(dkRowHtml(m,'main',ks.length));
+if(!dk.shut[m.id])ks.forEach(k=>{vis.push(k.id);rows.push(dkRowHtml(k,'kid',0));});
+});});
+if(!keys.length)rows.push('<tr><td colspan="9" class="dkmuted dkbig">No assets here yet – press <b>N</b> to make a big asset.</td></tr>');}
+dk.vis=vis;box.innerHTML=`<table class="dkt">${head}<tbody>${rows.join('')}</tbody></table>`;box.scrollTop=st;
+dkQuick();if(dk.focusAdd){dk.focusAdd=false;const a=dkE('dkAdd');if(a&&!a.disabled)a.focus();}}
+function dkPaintAct(){const n=dkTickIds().length,t=dkBy()[dk.target],bin=dk.f==='bin';const ok=n>0;
+dkE('dkAct').innerHTML=`<span class="dkn">${n?n+' ticked':'Nothing ticked'}</span>`+(bin?`<button type="button" class="dkb" data-dk="restore" ${ok?'':'disabled'}>↩︎ Restore</button>`
+:`<button type="button" class="dkb pri" data-dk="putt" ${ok&&t&&!dk.tick[t.id]?'':'disabled'} title="Enter">↳ Put under ${t?'“'+esc(dkNm(t))+'”':'…'} <kbd>Enter</kbd></button>
+<button type="button" class="dkb" data-dk="putp" ${ok?'':'disabled'} title="Shift+U">Put under…</button>
+<button type="button" class="dkb" data-dk="join" ${n>1?'':'disabled'} title="J">⧉ Join <kbd>J</kbd></button>
+<button type="button" class="dkb" data-dk="main" ${ok?'':'disabled'}>⇧ Make main</button>
+<button type="button" class="dkb" data-dk="bin" ${ok||dk.active?'':'disabled'} title="Del">🗑 Bin <kbd>Del</kbd></button>`)
++`<button type="button" class="dkb" data-dk="tickall" title="Ctrl+A">Tick all shown</button><button type="button" class="dkb" data-dk="clear" ${ok?'':'disabled'}>Clear ticks</button>`;}
+function dkSiteOpts(sel){return((dk.d&&dk.d.sites)||[]).map(s=>`<option${s===sel?' selected':''}>${esc(s)}</option>`).join('');}
+function dkPaintNewOpts(){const s=dkE('dkNS');if(s&&!dkE('dkNewForm').hidden===false){s.innerHTML=dkSiteOpts(dk.site);}
+const dl=dkE('dkLines');if(dl)dl.innerHTML=[...new Set(dkLive().filter(m=>m.site===(s&&s.value||dk.site)&&m.line).map(m=>m.line))].sort().map(l=>`<option value="${esc(l)}">`).join('');}
+function dkPaintRight(){const box=dkE('dkRight');if(!box)return;if(dkInRight())return;const by=dkBy(),m=by[dk.active];
+if(!m){box.innerHTML='<div class="dkempty"><b>Nothing selected</b><p>Click an asset to edit it here.</p><p>Press <b>N</b> to make a new big asset, then tick rows and press <b>Enter</b> to put them under it.</p></div>';return;}
+const kids=dkKids(m.id,dkLive()),p=m.parentId&&by[m.parentId]&&!by[m.parentId].binned?by[m.parentId]:null;
+const mains=dkLive().filter(x=>x.site===m.site&&amIsMain(x,by)&&x.id!==m.id).sort((a,b)=>String(a.line||'').localeCompare(String(b.line||''),undefined,{numeric:true})||amCmp(a,b));
+const lines=[...new Set(dkLive().filter(x=>x.site===m.site&&x.line).map(x=>x.line))].sort();
+const inp=(f,l,v,x)=>`<label>${l}<input data-rf="${f}" value="${esc(v||'')}" autocomplete="off" ${x||''}></label>`;
+const desc=dk.det[m.id];
+box.innerHTML=`<div class="dkrh"><span class="dkbadge ${p?'part':'main'}">${p?'Part':'Big asset'}</span><h2>${esc(dkNm(m))}</h2><small>${esc([m.site,m.line,m.area].filter(Boolean).join(' · '))}${m.hist?' · '+m.hist+' log entries':''}</small>${m.binned?'<div class="dkwarn">In the bin – hidden from reports and the nightly check. History is kept.</div>':''}</div>
+<div class="dkfields">${inp('name','Name',m.name)}${inp('tags','M-number',m.tags)}
+<label>Site<select data-rf="site">${dkSiteOpts(m.site)}</select></label>
+<label>Line<input data-rf="line" list="dkRL" value="${esc(m.line)}" autocomplete="off"><datalist id="dkRL">${lines.map(l=>`<option value="${esc(l)}">`).join('')}</datalist></label>
+${inp('area','Area',m.area)}${inp('equipNo','SAP equipment no.',m.equipNo)}${inp('funcLoc','Functional location',m.funcLoc)}
+<label class="wide">Description<textarea data-rf="desc" rows="3" ${desc==null?'disabled placeholder="Loading…"':''}>${esc(desc==null?'':desc)}</textarea></label>
+<label class="wide">Part of<select data-rf="parent" ${kids.length?'disabled title="It has parts of its own"':''}><option value="">— none (it is a big asset) —</option>${mains.map(x=>`<option value="${esc(x.id)}"${x.id===m.parentId?' selected':''}>${esc(dkNm(x)+(x.line?' – '+x.line:''))}</option>`).join('')}</select></label></div>
+${!p&&!m.binned?`<div class="dkparts"><h3>Parts of this asset (${kids.length})</h3>${kids.map((k,i)=>`<div class="dkpr"><button type="button" class="dkl" data-dk="open" data-id="${esc(k.id)}">${esc(dkNm(k))}<small>${esc(k.tags||'')}</small></button><span><button type="button" class="dkb sm" data-dk="kup" data-id="${esc(k.id)}" ${i?'':'disabled'}>↑</button><button type="button" class="dkb sm" data-dk="kdn" data-id="${esc(k.id)}" ${i<kids.length-1?'':'disabled'}>↓</button><button type="button" class="dkb sm" data-dk="kunlink" data-id="${esc(k.id)}" title="Make it a big asset again">✕</button></span></div>`).join('')||'<p class="dkmuted">No parts yet. Drag rows onto it, or type below.</p>'}
+<input data-rf="addpart" data-parent="${esc(m.id)}" class="dkaddp" placeholder="＋ new part name, Enter" autocomplete="off"></div>`:''}
+<div class="dkrbtns">${m.binned?`<button type="button" class="dkb pri" data-dk="restore1" data-id="${esc(m.id)}">↩︎ Restore</button>`:`<button type="button" class="dkb" data-dk="joinme">⧉ Join with other ticked…</button><button type="button" class="dkb" data-dk="bin1" data-id="${esc(m.id)}">🗑 Bin</button>`}</div>`;}
+function dkNewOpen(){const f=dkE('dkNewForm');f.hidden=false;dkE('dkNS').innerHTML=dkSiteOpts(dk.site);dkE('dkNL').value=dk.line||'';dkE('dkNN').value='';dkPaintNewOpts();dkE('dkNN').focus();}
+function dkNewClose(){const f=dkE('dkNewForm');if(f)f.hidden=true;}
+function dkModal(html,kind){const m=dkE('dkModal');dk.modal=kind;m.innerHTML=`<div class="dkdlg">${html}</div>`;m.hidden=false;const i=m.querySelector('input,button.dkb.pri');if(i)i.focus();}
+function dkModalX(){const m=dkE('dkModal');if(m)m.hidden=true;dk.modal='';}
+function dkPicker(q){const ids=dkTickIds(),by=dkBy();const nq=dbNorm(q||'');
+const first=by[ids[0]]||by[dk.active]||{};const site=first.site||dk.site;
+const L=dkLive().filter(m=>m.site===site&&amIsMain(m,by)&&!dk.tick[m.id]&&(!nq||dbNorm([m.name,m.tags,m.line].join(' ')).indexOf(nq)>=0)).sort((a,b)=>String(a.line||'').localeCompare(String(b.line||''),undefined,{numeric:true})||amCmp(a,b)).slice(0,60);
+dk.pick={list:L.map(m=>m.id),i:0};
+return`<b>Put ${ids.length} under which big asset?</b><input id="dkPQ" placeholder="Type to search…" value="${esc(q||'')}" autocomplete="off"><div class="dkplist" id="dkPL">${L.map((m,i)=>`<button type="button" class="dkpi${i?'':' on'}" data-dk="pickgo" data-id="${esc(m.id)}">${esc(dkNm(m))}<small>${esc([m.line,m.tags].filter(Boolean).join(' · '))}</small></button>`).join('')||'<p class="dkmuted">No big assets found on this site.</p>'}</div><div class="dkdb"><small>↑↓ choose · Enter put under · Esc cancel</small><button type="button" class="dkb" data-dk="modalx">Cancel</button></div>`;}
+function dkPickOpen(){if(!dkTickIds().length){toast('Tick some rows first');return;}dkModal(dkPicker(''),'pick');}
+function dkPutUnder(pid,ids){ids=(ids||dkTickIds()).filter(i=>i!==pid);if(!ids.length)return;const p=dkBy()[pid];
+dkGroup('put under '+dkNm(p),()=>{dkRun('parent',ids,{parentId:pid},'put under');});dk.tick={};dk.target=pid;dk.focusAdd=true;dkPaint();toast('Put under “'+dkNm(p)+'”');}
+function dkJoinOpen(ids){ids=ids||dkTickIds();const by=dkBy();ids=ids.filter(i=>by[i]&&!by[i].binned);if(ids.length<2){toast('Tick two or more to join');return;}
+if(ids.some(i=>by[i].site!==by[ids[0]].site)){toast('They must all be on the same site to join');return;}
+const best=ids.slice().sort((a,b)=>((by[b].tags?1e4:0)+(by[b].hist||0))-((by[a].tags?1e4:0)+(by[a].hist||0)))[0];dk.join={ids:ids,keep:best};
+dkModal(dkJoinHtml(),'join');}
+function dkJoinHtml(){const by=dkBy(),j=dk.join;return`<b>Join ${j.ids.length} into one – which one do you keep?</b><p class="dkmuted">The others’ log, parts, tips and photos move onto the one you keep and their names go under “Also called”. This can’t be undone here.</p>
+${j.ids.map(i=>{const m=by[i];return`<button type="button" class="dkpi${j.keep===i?' on':''}" data-dk="jpick" data-id="${esc(i)}">${j.keep===i?'● ':'○ '}${esc(dkNm(m))}<small>${esc([m.line,m.tags,m.hist?m.hist+' log':''].filter(Boolean).join(' · '))}</small></button>`;}).join('')}
+<div class="dkdb"><small>↑↓ choose · Enter join · Esc cancel</small><button type="button" class="dkb" data-dk="modalx">Cancel</button><button type="button" class="dkb pri" data-dk="dojoin">Join ${j.ids.length-1} into the one kept</button></div>`;}
+async function dkDoJoin(){const j=dk.join;if(!j)return;dkModalX();const by=dkBy();const others=j.ids.filter(i=>i!==j.keep);
+others.forEach(i=>{dkMs().forEach(k=>{if(k.parentId===i)k.parentId=j.keep===k.id?'':j.keep;});});
+dk.d.machines=dk.d.machines.filter(m=>others.indexOf(m.id)<0);dk.tick={};if(others.indexOf(dk.active)>=0)dk.active=j.keep;
+dkQueue(()=>gs('amBulk','join',j.ids,{intoId:j.keep},dkBy2(),adminTok()));dkPaint();toast('Joined into “'+dkNm(by[j.keep])+'”');}
+function dkBinNow(ids){const by=dkBy();ids=(ids||[]).filter(i=>by[i]&&!by[i].binned);if(!ids.length)return;
+const nk=ids.reduce((t,i)=>t+dkKids(i,dkLive()).length,0);
+dkGroup('bin',()=>dkRun('bin',ids,{},'bin'));toast(ids.length+' in the bin'+(nk?' – '+nk+' part(s) became big assets':'')+' · Ctrl+Z undoes');
+if(ids.indexOf(dk.active)>=0)dk.active='';dkPaint();}
+function dkStep(dir){const v=dk.vis;if(!v.length)return;let i=v.indexOf(dk.active);i=i<0?(dir>0?0:v.length-1):Math.max(0,Math.min(v.length-1,i+dir));return v[i];}
+function dkKidMove(id,dir){const m=dkBy()[id];if(!m)return;const s=dkKids(m.parentId,dkLive());const i=s.findIndex(x=>x.id===id),j=i+dir;if(i<0||j<0||j>=s.length)return;s.splice(i,1);s.splice(j,0,m);
+dkGroup('reorder',()=>dkRun('order',[],{items:s.map((x,k)=>({id:x.id,sort:(k+1)*10}))},'reorder'));}
+function dkPlace(ids,parentId,line,siblings,at){const by=dkBy();
+dkGroup('move',()=>{
+if(parentId){const need=ids.filter(i=>by[i].parentId!==parentId);if(need.length)dkRun('parent',need,{parentId:parentId});}
+else{const kids=ids.filter(i=>by[i].parentId);if(kids.length)dkRun('unlink',kids,{});const ch=ids.filter(i=>String(by[i].line||'')!==String(line));if(ch.length)dkRun('move',ch,{line:line});}
+if(siblings){const list=siblings.filter(i=>ids.indexOf(i)<0);list.splice(at<0?list.length:Math.min(at,list.length),0,...ids);dkRun('order',[],{items:list.map((id,k)=>({id,sort:(k+1)*10}))},'reorder');}});}
+function dkZone(tr,y){const by=dkBy();const id=tr.dataset.id;if(!id)return null;const t=by[id];if(!t||!dk.drag||dk.drag.indexOf(id)>=0)return null;
+const rc=tr.getBoundingClientRect(),rel=(y-rc.top)/Math.max(1,rc.height);
+const canInto=tr.dataset.kind==='main'&&!dk.drag.some(i=>dkMs().some(k=>!k.binned&&k.parentId===i));
+return canInto&&rel>0.28&&rel<0.72?'into':(rel<0.5?'before':'after');}
+function dkClrDrop(){document.querySelectorAll('#deskApp .d-before,#deskApp .d-after,#deskApp .d-into,#deskApp .d-over').forEach(x=>x.classList.remove('d-before','d-after','d-into','d-over'));}
+function dkDropExec(e){const by=dkBy();const ids=(dk.drag||[]).filter(i=>by[i]);if(!ids.length){dk.drag=null;return;}try{dkDropExec2(e,by,ids);}finally{dk.drag=null;}}
+function dkDropExec2(e,by,ids){
+const lh=e.target.closest('[data-drop]');const tr=e.target.closest('tr.dkr');
+if(lh&&lh.dataset.drop==='site'){const s=lh.dataset.site;if(s!==dk.site)dkGroup('move',()=>dkRun('move',ids,{site:s},'move site'));toast('Moved to '+s);return;}
+if(lh&&lh.dataset.drop==='line'){const l=lh.dataset.line;dkPlace(ids,'',l,dkSite().filter(m=>amIsMain(m,by)&&String(m.line||'')===l).sort(amCmp).map(m=>m.id),-1);toast('Moved to '+(l||'no line'));return;}
+if(!tr)return;const z=dkZone(tr,e.clientY);if(!z)return;const t=by[tr.dataset.id];
+if(z==='into'){dkPutUnder(t.id,ids);return;}
+const main=amIsMain(t,by);const sib=(main?dkSite().filter(x=>amIsMain(x,by)&&String(x.line||'')===String(t.line||'')):dkKids(t.parentId,dkLive())).sort(amCmp).map(x=>x.id).filter(i=>ids.indexOf(i)<0);
+let at=sib.indexOf(t.id);if(z==='after')at++;
+dkPlace(ids,main?'':t.parentId,main?String(t.line||''):'',sib,at);dkPaint();}
+const DK_COLS=['name','tags','line','area','equipNo'];
+function dkCellEdit(id,f){const tr=dkE('dkMid').querySelector('tr[data-id="'+CSS.escape(id)+'"]');if(!tr)return;const td=tr.querySelector('td[data-f="'+f+'"]');if(!td||td.querySelector('input'))return;
+const m=dkBy()[id];if(!m)return;const old=String(m[f]||'');const inp=document.createElement('input');inp.className='dkcell';inp.value=old;
+if(f==='line'){inp.setAttribute('list','dkLines');dkPaintNewOpts();}
+const keep=f==='name'?td.querySelector('.dktg,.dkel'):null;td.textContent='';if(keep)td.appendChild(keep);td.appendChild(inp);dk.ed=inp;inp.focus();inp.select();
+let fin=false;const done=(save,next)=>{if(fin)return;fin=true;dk.ed=null;const v=inp.value;dkPaint();if(save&&v.trim()!==old)dkEdit(id,f,v);if(next){const i=DK_COLS.indexOf(f)+next;if(i>=0&&i<DK_COLS.length)dkCellEdit(id,DK_COLS[i]);}};
+inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();done(true);const r=dkE('dkMid');if(r)r.focus();}else if(e.key==='Escape'){e.preventDefault();done(false);}else if(e.key==='Tab'){e.preventDefault();done(true,e.shiftKey?-1:1);}});
+inp.addEventListener('blur',()=>done(true));}
+document.addEventListener('click',async e=>{const root=dkE('deskApp');if(!root||root.hidden||!root.contains(e.target))return;
+const b=e.target.closest('[data-dk]');const tr=e.target.closest('tr.dkr');
+if(b){const a=b.dataset.dk,id=b.dataset.id;
+if(a==='tk'){e.stopPropagation();const rid=tr.dataset.id;if(e.shiftKey&&dk.anchor)dkRange(dk.anchor,rid);else dk.tick[rid]=b.checked?1:0;dk.anchor=rid;dkSel();return;}
+if(a==='exit'){deskClose();openAdminSettings();return;}
+if(a==='newbig'){dkNewOpen();return;}if(a==='newx'){dkNewClose();return;}
+if(a==='newgo'){dkCreateBig(dkE('dkNN').value,dkE('dkNS').value,dkE('dkNL').value);return;}
+if(a==='undo'){dkUndo();return;}if(a==='reload'){await dkIdle();dkReload();return;}
+if(a==='help'){dkModal('<b>Keyboard</b><table class="dkkeys"><tr><td>↑ ↓</td><td>move through the list</td></tr><tr><td>Shift + ↑ ↓</td><td>tick as you go</td></tr><tr><td>Space</td><td>tick / untick</td></tr><tr><td>Ctrl-click · Shift-click</td><td>tick one · tick a range</td></tr><tr><td>Enter · U</td><td>put ticked rows under the big asset shown in the bar</td></tr><tr><td>Shift+U</td><td>choose a different big asset</td></tr><tr><td>J</td><td>join ticked rows into one</td></tr><tr><td>Del</td><td>bin ticked (or the open row)</td></tr><tr><td>F2 · double-click</td><td>edit a cell (Enter saves, Esc cancels, Tab next cell)</td></tr><tr><td>← →</td><td>fold / unfold a big asset</td></tr><tr><td>N</td><td>new big asset</td></tr><tr><td>/</td><td>search</td></tr><tr><td>Ctrl+Z</td><td>undo (put under, unlink, bin, move, order, edits)</td></tr></table><div class="dkdb"><button type="button" class="dkb pri" data-dk="modalx">OK</button></div>','help');return;}
+if(a==='f'){dk.f=dk.f===b.dataset.k?'all':b.dataset.k;dk.tick={};dkPaint();return;}
+if(a==='site'){dk.site=b.dataset.site;dk.line='';dk.f=dk.f==='bin'?'all':dk.f;dkPaint();return;}
+if(a==='line'){dk.line=dk.line===b.dataset.line&&b.dataset.line!==''?'':b.dataset.line;if(b.dataset.line===''&&dk.line==='')dk.line='';dkPaint();return;}
+if(a==='shut'){e.stopPropagation();dk.shut[id]=!dk.shut[id];dkPaint();return;}
+if(a==='putt'){if(dk.target)dkPutUnder(dk.target);return;}if(a==='putp'){dkPickOpen();return;}
+if(a==='join'||a==='joinme'){dkJoinOpen(a==='joinme'&&dk.active&&!dk.tick[dk.active]?dkTickIds().concat(dk.active):null);return;}
+if(a==='main'){const ids=dkTickIds();dkGroup('make main',()=>dkRun('unlink',ids,{},'make main'));dk.tick={};dkPaint();toast('Now big assets');return;}
+if(a==='bin'){dkBinNow(dkTickIds().length?dkTickIds():(dk.active?[dk.active]:[]));return;}
+if(a==='bin1'){dkBinNow([id]);return;}
+if(a==='restore'||a==='restore1'){const ids=a==='restore'?dkTickIds():[id];dkGroup('restore',()=>dkRun('restore',ids,{},'restore'));dkPaint();toast('Restored');return;}
+if(a==='tickall'){dk.vis.forEach(i=>dk.tick[i]=1);dkSel();return;}if(a==='clear'){dk.tick={};dkSel();return;}
+if(a==='open'){dkSelect(id);return;}
+if(a==='kup'||a==='kdn'){dkKidMove(id,a==='kup'?-1:1);return;}
+if(a==='kunlink'){dkGroup('unlink',()=>dkRun('unlink',[id],{},'unlink'));dkPaint();return;}
+if(a==='modalx'){dkModalX();return;}
+if(a==='pickgo'){dkModalX();dkPutUnder(id);return;}
+if(a==='jpick'){dk.join.keep=id;dkE('dkModal').firstChild.innerHTML=dkJoinHtml();return;}
+if(a==='dojoin'){dkDoJoin();return;}
+return;}
+if(tr&&!e.target.closest('input')){const id=tr.dataset.id;
+if(e.shiftKey){if(dk.anchor)dkRange(dk.anchor,id);else dk.tick[id]=1;dk.anchor=id;dkSel();}
+else if(e.ctrlKey||e.metaKey){dk.tick[id]=dk.tick[id]?0:1;dk.anchor=id;dkSel();}
+else{dk.anchor=id;dkSelect(id);}}});
+document.addEventListener('dblclick',e=>{const td=e.target.closest&&e.target.closest('#dkMid td[data-f]');if(!td)return;const tr=td.closest('tr.dkr');if(!tr||dk.f==='bin')return;dkCellEdit(tr.dataset.id,td.dataset.f);});
+document.addEventListener('input',e=>{if(e.target.id==='dkQ'){dk.q=e.target.value;clearTimeout(dkPaint.t);dkPaint.t=setTimeout(()=>{dkPaintMid();dkPaintAct();},120);}
+else if(e.target.id==='dkPQ'){clearTimeout(dkPaint.p);dkPaint.p=setTimeout(()=>{const q=e.target.value;dkE('dkModal').firstChild.innerHTML=dkPicker(q);const i=dkE('dkPQ');i.focus();i.setSelectionRange(q.length,q.length);},100);}});
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.rf||!dk.active)return;const f=t.dataset.rf,id=dk.active;
+if(f==='parent'){if(t.value)dkGroup('put under',()=>dkRun('parent',[id],{parentId:t.value},'put under'));else dkGroup('unlink',()=>dkRun('unlink',[id],{},'unlink'));dkPaint();return;}
+if(f==='addpart')return;
+dkGroup('edit',()=>dkEdit(id,f,t.value));dkPaintRight();});
+document.addEventListener('keydown',e=>{const root=dkE('deskApp');if(!root||root.hidden)return;const t=e.target,typing=t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName);
+if(t&&t.id==='dkAdd'&&e.key==='Enter'){e.preventDefault();const v=t.value;t.value='';dkAddPart(t.dataset.parent,v);return;}
+if(t&&t.dataset&&t.dataset.rf==='addpart'&&e.key==='Enter'){e.preventDefault();const v=t.value;t.value='';dkAddPart(t.dataset.parent,v).then(()=>dkPaintRight());return;}
+if(t&&t.id==='dkNN'&&e.key==='Enter'){e.preventDefault();dkCreateBig(t.value,dkE('dkNS').value,dkE('dkNL').value);return;}
+if(t&&t.id==='dkNL'&&e.key==='Enter'){e.preventDefault();dkCreateBig(dkE('dkNN').value,dkE('dkNS').value,t.value);return;}
+if(dk.modal){if(e.key==='Escape'){e.preventDefault();dkModalX();return;}
+if(dk.modal==='pick'){const L=dk.pick&&dk.pick.list||[];if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();dk.pick.i=Math.max(0,Math.min(L.length-1,dk.pick.i+(e.key==='ArrowDown'?1:-1)));dkE('dkPL').querySelectorAll('.dkpi').forEach((x,i)=>{x.classList.toggle('on',i===dk.pick.i);if(i===dk.pick.i)x.scrollIntoView({block:'nearest'});});}
+else if(e.key==='Enter'){e.preventDefault();const id=L[dk.pick.i];if(id){dkModalX();dkPutUnder(id);}}}
+else if(dk.modal==='join'){const ids=dk.join.ids;let i=ids.indexOf(dk.join.keep);if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();i=Math.max(0,Math.min(ids.length-1,i+(e.key==='ArrowDown'?1:-1)));dk.join.keep=ids[i];dkE('dkModal').firstChild.innerHTML=dkJoinHtml();}else if(e.key==='Enter'){e.preventDefault();dkDoJoin();}}
+return;}
+if(e.key==='Escape'){if(!dkE('dkNewForm').hidden){dkNewClose();return;}if(typing){t.blur();return;}if(dkTickIds().length){dk.tick={};dkSel();}return;}
+if(e.key==='z'&&(e.ctrlKey||e.metaKey)&&!typing){e.preventDefault();dkUndo();return;}
+if(typing)return;
+const k=e.key;
+if(k==='ArrowDown'||k==='ArrowUp'){e.preventDefault();const to=dkStep(k==='ArrowDown'?1:-1);if(!to)return;if(e.shiftKey){if(!dk.anchor)dk.anchor=dk.active||to;dk.tick[to]=1;if(dk.active)dk.tick[dk.active]=1;}dkSelect(to);const r=dkE('dkMid').querySelector('tr[data-id="'+CSS.escape(to)+'"]');if(r)r.scrollIntoView({block:'nearest'});return;}
+if(k==='ArrowLeft'||k==='ArrowRight'){const m=dkBy()[dk.active];if(m&&!m.parentId){dk.shut[m.id]=k==='ArrowLeft';dkPaint();}return;}
+if(k===' '){e.preventDefault();if(dk.active){dk.tick[dk.active]=dk.tick[dk.active]?0:1;dk.anchor=dk.active;dkSel();}return;}
+if(k==='Enter'){e.preventDefault();if(dkTickIds().length&&dk.target&&!dk.tick[dk.target])dkPutUnder(dk.target);else if(dkTickIds().length)dkPickOpen();return;}
+if(k==='F2'){e.preventDefault();if(dk.active)dkCellEdit(dk.active,'name');return;}
+if(k==='Delete'||k==='Backspace'){e.preventDefault();if(dk.f==='bin')return;dkBinNow(dkTickIds().length?dkTickIds():(dk.active?[dk.active]:[]));return;}
+if(k==='a'&&(e.ctrlKey||e.metaKey)){e.preventDefault();dk.vis.forEach(i=>dk.tick[i]=1);dkPaint();return;}
+if(e.ctrlKey||e.metaKey||e.altKey)return;
+if(k==='n'||k==='N'){e.preventDefault();dkNewOpen();return;}
+if(k==='j'||k==='J'){e.preventDefault();dkJoinOpen();return;}
+if(k==='u'||k==='U'){e.preventDefault();if(!dkTickIds().length){toast('Tick some rows first');return;}if(!e.shiftKey&&dk.target&&!dk.tick[dk.target])dkPutUnder(dk.target);else dkPickOpen();return;}
+if(k==='/'){e.preventDefault();dkE('dkQ').focus();return;}});
+document.addEventListener('dragstart',e=>{const tr=e.target.closest&&e.target.closest('#dkMid tr.dkr');if(!tr||dk.f==='bin'){return;}const id=tr.dataset.id;dk.drag=dk.tick[id]?dkTickIds():[id];
+try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',dk.drag.join(','));}catch(x){}
+const n=dk.drag.length;if(n>1){const g=document.createElement('div');g.className='dkghost';g.textContent=n+' assets';document.body.appendChild(g);try{e.dataTransfer.setDragImage(g,10,10);}catch(x){}setTimeout(()=>g.remove(),0);}
+document.body.classList.add('dkdragging');});
+document.addEventListener('dragend',()=>{dk.drag=null;dkClrDrop();document.body.classList.remove('dkdragging');});
+document.addEventListener('dragover',e=>{if(!dk.drag)return;const root=dkE('deskApp');if(!root||!root.contains(e.target))return;
+const lh=e.target.closest('[data-drop]'),tr=e.target.closest('tr.dkr');dkClrDrop();
+if(lh){e.preventDefault();e.dataTransfer.dropEffect='move';lh.classList.add('d-over');return;}
+if(tr){const z=dkZone(tr,e.clientY);if(z){e.preventDefault();e.dataTransfer.dropEffect='move';tr.classList.add('d-'+z);}}
+const sc=dkE('dkMid').getBoundingClientRect();if(e.clientY<sc.top+40)dkE('dkMid').scrollTop-=14;else if(e.clientY>sc.bottom-40)dkE('dkMid').scrollTop+=14;});
+document.addEventListener('drop',e=>{if(!dk.drag)return;const root=dkE('deskApp');if(!root||!root.contains(e.target))return;e.preventDefault();dkClrDrop();document.body.classList.remove('dkdragging');dkDropExec(e);});
 function showHowto(force){
 if(!force){try{if(localStorage.getItem(HOWTO_KEY))return;}catch(e){return;}if(window.__demo&&!/[?&]howto=1/.test(location.search))return;}
 let el=$('howto');
