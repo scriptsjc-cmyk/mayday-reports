@@ -832,7 +832,7 @@ result:j.result,parts:j.parts,ticketPhoto:(tickets||[])[i]||null,ticketPhotoId:(
 const issHas=x=>!!(String(x.text||'').trim()||x.photos[0]||x.photos[1]);
 const jobHas=j=>!j.fresh&&!!(j.wo||j.asset||j.motor||j.issues.some(issHas)||(j.parts||[]).some(partHas));
 const isIssue=j=>j.issues.some(issHas);
-const jobResult=j=>{if(j.result==='notdone')return'notdone';const iss=j.issues.filter(issHas);if(!iss.length)return'ok';return iss.every(x=>x.status==='fixed')?'fixed':'issue';};
+const jobResult=j=>{if(j.result==='notdone')return'notdone';const iss=j.issues.filter(issHas);if(!iss.length)return j.result==='issue'?'issue':'ok';return iss.every(x=>x.status==='fixed')?'fixed':'issue';};
 const nPh=j=>j.issues.reduce((t,x)=>t+(x.photos[0]?1:0)+(x.photos[1]?1:0),0);
 const idText=j=>[j.wo?(/^wo/i.test(j.wo)?j.wo:'WO '+j.wo):'',j.asset,j.motor].filter(Boolean).join(' · ')||'(no work order / asset)';
 function miniHtml(j,i){const iss=j.issues.filter(issHas),n=iss.length;
@@ -965,7 +965,7 @@ if(el.type==='checkbox')el.checked=!!v;else el.value=(v==null?'':(typeof v==='ob
 let psaveT;
 function psave(now){if(mode!=='new'||kind!=='ppm')return;clearTimeout(psaveT);psaveT=null;const doSave=()=>{psaveT=null;
 const d={fields:collectP(),jobs:pjobs.filter(jobHas).map(j=>({wo:j.wo,asset:j.asset,motor:j.motor,procArea:j.procArea||'',itype:j.itype,ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,
-parts:cleanParts(j.parts),issues:j.issues.map(x=>({text:x.text,status:x.status,photos:x.photos,orig:x.orig||null})),ticketPhoto:j.ticketPhoto,ticketPhotoId:j.ticketPhotoId,tk:j.tk||null,checks:j.checks||null})),subId:psubId};
+result:j.result||'',parts:cleanParts(j.parts),issues:j.issues.map(x=>({text:x.text,status:x.status,photos:x.photos,orig:x.orig||null})),ticketPhoto:j.ticketPhoto,ticketPhotoId:j.ticketPhotoId,tk:j.tk||null,checks:j.checks||null})),subId:psubId};
 if(!hasUserData(d)){clearPpmDraft();return;}
 const media=d.jobs.some(j=>j.ticketPhoto||j.issues.some(x=>(x.photos||[]).some(Boolean)));
 const idbP=IDB.set('draft-ppm',{subId:psubId,photos:d.jobs.map(j=>j.issues.map(x=>x.photos)),tickets:d.jobs.map(j=>j.ticketPhoto||null)});
@@ -1966,7 +1966,7 @@ f.kind='ppm';f.issuesV=1;if(!f.completedDate)f.completedDate=todayISO();
 jobs.forEach(j=>{j.issues=j.issues.filter(issHas);});
 f.jobs=jobs.map(j=>{const n=j.issues.length;return{wo:j.wo,asset:j.asset,motor:j.motor,procArea:j.procArea||'',itype:j.itype,ireason:j.itype==='visual'?String(j.ireason||'').trim():'',
 task:j.task||'',note:j.note||'',extra:j.extra||'',parts:cleanParts(j.parts),issues:j.issues.map(x=>x.text.trim()),issueStatuses:j.issues.map(x=>issStatus(x.status)),
-notes:j.issues.map((x,q)=>(n>1?(q+1)+') ':'')+(x.text.trim()||'see photo')).join('\n'),result:jobResult(j),tk:j.tk||undefined,checks:j.checks||undefined};});
+notes:(j.issues.length?j.issues.map((x,q)=>(n>1?(q+1)+') ':'')+(x.text.trim()||'see photo')).join('\n'):(j.result==='issue'?'Issue marked – no details written':'')),result:jobResult(j),tk:j.tk||undefined,checks:j.checks||undefined};});
 const slots=pick=>[].concat(...jobs.map(j=>{const a=[];for(let q=0;q<MAXISS;q++)for(let p=0;p<2;p++){const x=j.issues[q];a.push(x?pick(x,p):null);}return a;}));
 const tix=jobs.map(j=>j.ticketPhotoId?'id:'+j.ticketPhotoId:(j.ticketPhoto||null));
 if(!editing){const ph=slots((x,p)=>x.photos[p]||null);
@@ -3185,7 +3185,7 @@ const f=collectP();f.kind='ppm';f.issuesV=1;if(!f.completedDate)f.completedDate=
 const js=pjobs.filter(jobHas).map(j=>Object.assign({},j,{issues:j.issues.filter(issHas)}));
 f.jobs=js.map(j=>{const n=j.issues.length;return{wo:j.wo,asset:j.asset,motor:j.motor,procArea:j.procArea||'',itype:j.itype,ireason:j.itype==='visual'?String(j.ireason||'').trim():'',
 task:j.task||'',note:j.note||'',extra:j.extra||'',parts:cleanParts(j.parts),issues:j.issues.map(x=>x.text.trim()),issueStatuses:j.issues.map(x=>issStatus(x.status)),
-notes:j.issues.map((x,q)=>(n>1?(q+1)+') ':'')+(x.text.trim()||'see photo')).join('\n'),result:jobResult(j),tk:j.tk||undefined,checks:j.checks||undefined};});
+notes:(j.issues.length?j.issues.map((x,q)=>(n>1?(q+1)+') ':'')+(x.text.trim()||'see photo')).join('\n'):(j.result==='issue'?'Issue marked – no details written':'')),result:jobResult(j),tk:j.tk||undefined,checks:j.checks||undefined};});
 const ph=[].concat(...js.map(j=>{const a=[];for(let q=0;q<MAXISS;q++)for(let p=0;p<2;p++){const x=j.issues[q];a.push(!x?null:(x.photoIds&&x.photoIds[p]?'id:'+x.photoIds[p]:(x.photos[p]||null)));}return a;}));
 return{fields:f,photos:ph,ticketPhotos:js.map(j=>j.ticketPhotoId?'id:'+j.ticketPhotoId:(j.ticketPhoto||null))};}
 function saveFile(res){
@@ -4840,7 +4840,7 @@ const x=asCurItem();if(!x||(x.type==='job')!==(kind==='job')){asBody(null);if(el
 if(!el){el=document.createElement('div');el.id='asSteps';el.className='assteps no-print';}el.classList.toggle('r8',x.type==='job'||x.type==='ppm');
 const fm=kind==='ppm'?pform:form;const anchor=$(kind==='ppm'?'pTabTop':'tabTop')||fm.querySelector('fieldset');if(anchor&&el.nextElementSibling!==anchor&&!(el.nextElementSibling&&el.nextElementSibling.id==='asBoardLine'&&el.nextElementSibling.nextElementSibling===anchor))anchor.before(el);
 const many=x.steps.length>9&&x.steps.filter(s=>s.item).length>6;let list=x.steps;let more=0;if(many){const it=x.steps.filter(s=>s.item);const firstOpen=it.filter(s=>!s.done).slice(0,6);more=it.length-firstOpen.length;list=x.steps.filter(s=>!s.item||firstOpen.includes(s));}
-const html=x.type==='job'?asJobScreenHtml(x):x.type==='ppm'?asInsScreenHtml(x):`<div class="ashd2"><button type="button" class="asback" data-as="board">‹ Job board</button>${x.type==='job'?asIcoHtml(x,'job'):`<span>Inspection ${x.pos||''}${x.of?' of '+x.of:''}</span>`}</div>
+const html=(x.type==='job'||x.type==='ppm')?asOneHtml(x):`<div class="ashd2"><button type="button" class="asback" data-as="board">‹ Job board</button>${x.type==='job'?asIcoHtml(x,'job'):`<span>Inspection ${x.pos||''}${x.of?' of '+x.of:''}</span>`}</div>
 <div class="astitle">${asRing(x.pct,56,x.st==='done'?'✓':x.done+'/'+x.total)}<div><b>${esc(x.name)}</b><small>${esc([x.wo&&'WO '+x.wo,x.mno].filter(Boolean).join(' · '))}${x.type==='ppm'?' · 📋 Inspection':' · 🔧 Job '+(x.pos||'')+(x.of?' of '+x.of:'')}</small></div></div>
 ${x.want?`<p class="aswant2"${x.type==='job'?' data-as="brief"':''}>${esc(String(x.want).slice(0,260))}</p>${x.type==='job'?'<button type="button" class="asmore no-print" data-as="brief" hidden>More ›</button>':''}`:''}
 ${x.type==='job'&&chkRead((form.elements[(x.n>1?'j'+x.n+'_':'')+'checks']||{}).value)?`<button type="button" class="asbrief" data-as="brief"><span>🧭</span><span><b>Briefing</b><small>What the ticket asks, the steps, parts, last time on this asset – and ask a question</small></span><span class="go">›</span></button>`:''}
@@ -4888,6 +4888,31 @@ const steps=$('asSteps');const fm=kind==='ppm'?pform:form;const anchor=steps&&st
 if(anchor&&el.previousElementSibling!==anchor)anchor.after(el);
 const L=asBoardLineText();const h=`<span class="asbltxt${L.none?' none':''}">${L.none?'⚠️ ':'🏭 '}${esc(L.t)}</span><button type="button" data-as="capture">${L.none?'Set up on board ›':'Edit on board ›'}</button>`;
 if(el.__h!==h){el.innerHTML=h;el.__h=h;}el.hidden=false;}
+function asOneHtml(x){const job=x.type==='job';const p=job&&x.n>1?'j'+x.n+'_':'';
+const g=n=>{const e=form.elements[p+n];return String((e&&e.value)||'').trim();};
+let rows=[],np=x.np||0,nph=x.nph||0,nvd=0,j=null;
+if(job){let tk={};try{tk=JSON.parse(g('ticketx')||'{}')||{};}catch(e){}
+rows=[['Area',g('area')],['Line',g('line')],['Process area',g('procArea')],['Functional location',tk.funcLoc||''],['M number',g('asset')],['Asset',g('machine')],['WO',g('jobNo')],['Description',g('requested')||String(x.want||'')]];
+try{nvd=mjJobVideos(x.n)||0;}catch(e){}}
+else{j=asInsJob(x)||{};let tk={};try{tk=JSON.parse(j.ticketx||'{}')||{};}catch(e){}
+rows=[['Process area',j.procArea||''],['Functional location',tk.funcLoc||''],['M number',j.motor||''],['Asset',j.asset||''],['WO',j.wo||''],['Description',j.task||'']];
+const iss=(j.issues||[]).filter(i=>{try{return issHas(i);}catch(e){return true;}});nph=iss.reduce((a,i)=>a+((i.photos||[]).filter(Boolean).length),0);
+np=(j.parts||[]).filter(q=>{try{return partHas(q);}catch(e){return true;}}).length;}
+rows=rows.filter(r=>String(r[1]||'').trim());
+const info=`<div class="asinfo"><div class="asinfoh"><b>${job?'Job info':'Inspection info'}</b><button type="button" class="aslink" data-as="${job?'sheet':'isheet'}" data-sh="info" data-k="${x.key}" data-from="job">Edit ›</button></div>${rows.length?`<dl>${rows.map(r=>`<div><dt>${esc(r[0])}</dt><dd>${esc(String(r[1]).slice(0,r[0]==='Description'?200:60))}</dd></div>`).join('')}</dl>`:'<p class="asnone">Nothing filled in yet – tap Edit.</p>'}</div>`;
+const ib=(as,sh,ic,t,n)=>`<button type="button" data-as="${as}"${sh?` data-sh="${sh}"`:''} data-k="${x.key}" data-from="job" aria-label="${esc(t)}"><i>${ic}</i><span>${esc(t)}</span>${n?`<em>${n}</em>`:''}</button>`;
+const isl=`<div class="asisland no-print">${job?ib('fpics','','📷','Photo',nph)+ib('fpics','','🎥','Video',nvd)+ib('fparts','','🔩','Part',np):ib('isheet','pics','📷','Photo',nph)+ib('isheet','parts','🔩','Part',np)}</div>`;
+return`<div class="ascardtop"><div class="ashd2"><button type="button" class="asback" data-as="board">‹ Job board</button><span>${job?'Job':'Inspection'} ${x.pos||''}${x.of?' of '+x.of:''}</span></div>
+<div class="astitle">${asRing(x.pct,52,x.st==='done'?'✓':x.done+'/'+x.total)}<div><b>${esc(x.name)}</b><small>${esc([x.wo&&'WO '+x.wo,x.mno,job?x.line:'📋 Inspection'].filter(Boolean).join(' · '))}</small></div></div></div>
+${isl}${info}${job?asOneExtra(x,g):''}${x.st==='done'?`<div class="asdone">✓ This ${job?'job':'inspection'} is ready${x.next?`<button type="button" data-as="openn" data-k="${x.next.key}">Next: ${esc(x.next.name)} ›</button>`:`<button type="button" data-as="board">Back to the board – Send report ›</button>`}</div>`:''}`;}
+function asOneExtra(x,g){const c=chkRead(g('checks'));if(!c)return'';let h='';
+if((c.items||[]).length&&x.cs)h+=`<button type="button" class="asonebtn" data-as="go" data-s="sheet"><span>☑️ Check sheet</span><em>${x.cs.done}/${x.cs.all}</em></button>`;
+if(c.brief||(c.steps||[]).length){const sH=x.steps.find(q=>q.id==='how');const T=(asS.ticks&&asS.ticks[x.key])||{};h+=`<div class="asbrow"><button type="button" class="asonebtn asbrief" data-as="brief"><span>🧭 Briefing</span><small>What the ticket asks, the steps, parts</small></button>${sH&&!(sH.done&&!T.how)?`<button type="button" class="astick${T.how?' on':''}" data-as="tick" data-s="how">${T.how?'Undo':esc(sH.tick||'Skip')}</button>`:''}</div>`;}
+return h?`<div class="asonerow">${h}</div>`:'';}
+function asFinPaint(x){let el=$('asFinBar');if(!x){if(el)el.hidden=true;return;}
+if(!el){el=document.createElement('div');el.id='asFinBar';el.className='asfinbar no-print';document.body.appendChild(el);}
+const h=`<button type="button" class="asfinbtn" data-as="${x.type==='job'?'sheet':'isheet'}" data-sh="fin" data-k="${x.key}" data-from="job">🏁 Finish</button>`;
+if(el.__h!==h){el.innerHTML=h;el.__h=h;}el.hidden=false;}
 const AS_ISH={info:['✏️','Inspection info','Asset, work order and task'],check:['📋','Result','OK / Issue / Not done'],write:['✍️','Write up / notes','Result, issues and notes'],parts:['🔩','Parts','Parts used on this inspection'],pics:['📷','Photos','Photos of any issues'],fin:['🏁','Finish','Your name']};
 function asInsJob(x){const live=(pjobs||[]).filter(jobHas);return(x&&x.n>=0&&live[x.n])||(pjobs||[]).find(y=>y.k===asCurK)||null;}
 function asInsScreenHtml(x){const j=asInsJob(x)||{};const st=id=>x.steps.find(s=>s.id===id)||null;
@@ -4913,9 +4938,9 @@ ${x.want?`<p class="aswant2">${esc(String(x.want).slice(0,220))}</p>`:''}</div>
 <div class="astiles">${tiles.join('')}</div>
 ${x.st==='done'?`<div class="asdone">✓ This inspection is ready${x.next?`<button type="button" data-as="openn" data-k="${x.next.key}">Next: ${esc(x.next.name)} ›</button>`:`<button type="button" data-as="board">Back to the board – Send report ›</button>`}</div>`:''}`;}
 function asBody(x){const B=document.body.classList;const j=!!(x&&x.type==='job'&&kind==='job');const ins=!!(x&&x.type==='ppm'&&kind==='ppm');const sh=(j||ins)&&asS?(asS.sheet||''):'';
-B.toggle('asjob',j);try{teamPlace();}catch(e){}B.toggle('asins',!!(x&&x.type==='ppm'&&kind==='ppm'));B.toggle('assh',!!sh&&j);Object.keys(AS_SH).forEach(k=>B.toggle('assh-'+k,!!sh&&j&&sh===k));B.toggle('asish',!!sh&&ins);Object.keys(AS_ISH).forEach(k=>B.toggle('asish-'+k,!!sh&&ins&&sh===k));if(ins&&sh){try{const jj=asInsJob(x);if(jj&&openK!==jj.k){openK=jj.k;renderJobs();}}catch(e){}}B.remove('asfparts','asfpics');const asbOn=!!(x&&asS&&asS.screen==='job'&&!asScreen&&mode==='new');B.toggle('asb',asbOn);try{asBoardLinePaint(asbOn);}catch(e){}
+B.toggle('asjob',j);try{teamPlace();}catch(e){}B.toggle('asins',!!(x&&x.type==='ppm'&&kind==='ppm'));B.toggle('assh',!!sh&&j);Object.keys(AS_SH).forEach(k=>B.toggle('assh-'+k,!!sh&&j&&sh===k));B.toggle('assone',(j||ins)&&!sh&&!!asS&&asS.screen==='job'&&!asScreen);B.toggle('asish',!!sh&&ins);Object.keys(AS_ISH).forEach(k=>B.toggle('asish-'+k,!!sh&&ins&&sh===k));if(ins){try{const jj=asInsJob(x);if(jj&&openK!==jj.k){openK=jj.k;renderJobs();}}catch(e){}}B.remove('asfparts','asfpics');const asbOn=!!(x&&asS&&asS.screen==='job'&&!asScreen&&mode==='new');B.toggle('asb',asbOn);try{asBoardLinePaint(asbOn);}catch(e){}
 if(j){const t=$('partsTable');const sc=t&&t.closest('section');if(sc)sc.classList.add('jparts');const w=document.querySelector('#job1Panel .jpbody>section[data-step="2"]:not(#jobSec)');if(w)w.classList.add('jwrite');xjNtwSync();}
-asSheetBar(sh,x,ins);}
+asSheetBar(sh,x,ins);try{asFinPaint(((j||ins)&&!sh&&asS&&asS.screen==='job'&&!asScreen)?x:null);}catch(e){}}
 function asSheetBar(sh,x,ins){let b=$('asSheetBar');if(!sh||!x){if(b)b.hidden=true;return;}
 if(!b){b=document.createElement('div');b.id='asSheetBar';b.className='asshbar no-print';b.setAttribute('role','toolbar');document.body.appendChild(b);asVV();}
 const S=(ins&&AS_ISH[sh])||AS_SH[sh];const h=`<span class="asshi">${S[0]}</span><span class="assht"><b>${esc(S[1])}</b><small>${esc([x.name,x.wo&&'WO '+x.wo].filter(Boolean).join(' · '))}</small></span><button type="button" class="asshdone" data-as="shdone">Done</button>`;
