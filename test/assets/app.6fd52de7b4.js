@@ -4838,7 +4838,7 @@ function asStepsPaint(force){let el=$('asSteps');const on=!!(asS&&asS.screen==='
 if(!on){asBody(null);if(el){el.hidden=true;el.innerHTML='';}asStepSig='';return;}
 const x=asCurItem();if(!x||(x.type==='job')!==(kind==='job')){asBody(null);if(el)el.hidden=true;return;}asBody(x);
 if(!el){el=document.createElement('div');el.id='asSteps';el.className='assteps no-print';}el.classList.toggle('r8',x.type==='job'||x.type==='ppm');
-const fm=kind==='ppm'?pform:form;const anchor=$(kind==='ppm'?'pTabTop':'tabTop')||fm.querySelector('fieldset');if(anchor&&el.nextElementSibling!==anchor)anchor.before(el);
+const fm=kind==='ppm'?pform:form;const anchor=$(kind==='ppm'?'pTabTop':'tabTop')||fm.querySelector('fieldset');if(anchor&&el.nextElementSibling!==anchor&&!(el.nextElementSibling&&el.nextElementSibling.id==='asBoardLine'&&el.nextElementSibling.nextElementSibling===anchor))anchor.before(el);
 const many=x.steps.length>9&&x.steps.filter(s=>s.item).length>6;let list=x.steps;let more=0;if(many){const it=x.steps.filter(s=>s.item);const firstOpen=it.filter(s=>!s.done).slice(0,6);more=it.length-firstOpen.length;list=x.steps.filter(s=>!s.item||firstOpen.includes(s));}
 const html=x.type==='job'?asJobScreenHtml(x):x.type==='ppm'?asInsScreenHtml(x):`<div class="ashd2"><button type="button" class="asback" data-as="board">‹ Job board</button>${x.type==='job'?asIcoHtml(x,'job'):`<span>Inspection ${x.pos||''}${x.of?' of '+x.of:''}</span>`}</div>
 <div class="astitle">${asRing(x.pct,56,x.st==='done'?'✓':x.done+'/'+x.total)}<div><b>${esc(x.name)}</b><small>${esc([x.wo&&'WO '+x.wo,x.mno].filter(Boolean).join(' · '))}${x.type==='ppm'?' · 📋 Inspection':' · 🔧 Job '+(x.pos||'')+(x.of?' of '+x.of:'')}</small></div></div>
