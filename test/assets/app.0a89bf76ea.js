@@ -6025,6 +6025,67 @@ try{const st=document.createElement('style');st.id='dlCss';st.textContent=`
 #dlView .dlt{font-size:12px;background:#eef1f4;border-radius:4px;padding:1px 5px}
 #dlView .dlt-error{background:#fde2e2;color:#c8102e}#dlView .dlt-ai{background:#e6e0fb}#dlView .dlt-scan,#dlView .dlt-sort{background:#fff1cc}
 #dlView pre{margin:3px 0 0;white-space:pre-wrap;font-size:12px;color:#3a4350}`;document.head.appendChild(st);}catch(e){}
+const VB_ITEMS=[
+{id:'vEdit',ico:'✏️',lab:'Edit'},
+{id:'vCopy',ico:'📄',lab:'Copy to a new report'},
+{id:'vEmail',ico:'✉️',lab:'Email report'},
+{id:'pdfBtn',ico:'⬇️',lab:'Download PDF'},
+{id:'printBtn',ico:'🖨️',lab:'Print'},
+{id:'newBtn',ico:'🗑️',lab:'Delete report',dang:true},
+{id:'vBack',ico:'‹',lab:'Back'}];
+let vbOpen=false;
+function vbBuild_(){if($('vbRoot'))return;
+const r=document.createElement('div');r.id='vbRoot';r.className='no-print';r.hidden=true;
+r.innerHTML='<div id="vbBack" hidden></div><div id="vbMenu" role="menu" aria-label="Report options"></div>'+
+'<button type="button" id="vbBtn" aria-label="Report options" aria-haspopup="menu" aria-expanded="false"><span class="vbdrift"><span class="vbd">⋯</span><span class="vbx">✕</span></span></button>';
+document.body.appendChild(r);
+$('vbBtn').addEventListener('click',e=>{e.preventDefault();vbToggle_(!vbOpen);});
+$('vbBack').addEventListener('click',()=>vbToggle_(false));
+$('vbMenu').addEventListener('click',e=>{const b=e.target.closest('[data-vb]');if(!b)return;e.preventDefault();const id=b.dataset.vb;vbToggle_(false);
+setTimeout(()=>{try{const t=$(id);if(t)t.click();}catch(x){}},140);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&vbOpen)vbToggle_(false);});}
+function vbItems_(){return VB_ITEMS.filter(it=>{const t=$(it.id);if(!t)return false;if(it.id==='vBack')return true;return!t.hidden;});}
+function vbPaint_(){const m=$('vbMenu');const its=vbItems_();const n=its.length;
+m.innerHTML=its.map((it,i)=>{const up=(n-1-i);return`<button type="button" role="menuitem" class="vbitem${it.dang?' dang':''}" data-vb="${it.id}" style="--i:${up};--n:${n}"><span class="vblab">${esc(it.lab)}</span><span class="vbico" aria-hidden="true">${it.ico}</span></button>`;}).join('');}
+function vbToggle_(on){vbOpen=!!on;const r=$('vbRoot');if(!r)return;if(vbOpen)vbPaint_();
+r.classList.toggle('open',vbOpen);$('vbBack').hidden=!vbOpen;$('vbBtn').setAttribute('aria-expanded',vbOpen?'true':'false');$('vbBtn').setAttribute('aria-label',vbOpen?'Close report options':'Report options');}
+function vbSync_(){try{vbBuild_();const on=mode==='view';const r=$('vbRoot');
+document.body.classList.toggle('vbm',on);
+if(!on&&vbOpen)vbToggle_(false);
+r.hidden=!on;}catch(e){}}
+try{const sm=setMode;setMode=function(){const x=sm.apply(this,arguments);vbSync_();return x;};}catch(e){}
+try{const st=document.createElement('style');st.id='vbCss';st.textContent=`
+body.vbm #viewBanner .vbtns{display:none!important}
+body.vbm #viewBanner{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.7);border-radius:999px;padding:5px 14px;margin:6px 0 8px;font-weight:700;color:#1f3b57;box-shadow:0 2px 8px rgba(20,40,70,.08)}
+body.vbm .bar{display:none!important}
+body.vbm{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))!important}
+#vbRoot{position:fixed;inset:0;z-index:9000;pointer-events:none}
+#vbRoot[hidden]{display:none}
+#vbBack{position:fixed;inset:0;background:rgba(12,18,28,.38);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);pointer-events:auto;opacity:0;animation:vbfade .22s ease forwards}
+@keyframes vbfade{to{opacity:1}}
+#vbBtn{pointer-events:auto;position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:58px;height:58px;border-radius:50%;border:1px solid rgba(255,255,255,.65);padding:0;
+background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);box-shadow:0 8px 24px rgba(15,25,40,.22),inset 0 1px 0 rgba(255,255,255,.8);color:#1c2430;font-size:30px;line-height:1;display:flex;align-items:center;justify-content:center;transition:background .2s,transform .2s}
+#vbBtn .vbdrift{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;animation:vbdrift 5.5s ease-in-out infinite}
+@keyframes vbdrift{0%,100%{transform:translate(0,0)}25%{transform:translate(-2px,-3px)}50%{transform:translate(1px,-5px)}75%{transform:translate(3px,-2px)}}
+#vbRoot.open #vbBtn .vbdrift{animation-play-state:paused}
+#vbBtn .vbd,#vbBtn .vbx{position:absolute;transition:opacity .2s,transform .3s cubic-bezier(.3,1.4,.5,1)}
+#vbBtn .vbd{transform:translateY(-3px)}
+#vbBtn .vbx{font-size:22px;opacity:0;transform:rotate(-90deg) scale(.5)}
+#vbRoot.open #vbBtn{background:rgba(28,36,48,.78);color:#fff;border-color:rgba(255,255,255,.35)}
+#vbRoot.open #vbBtn .vbd{opacity:0;transform:rotate(90deg) scale(.5)}
+#vbRoot.open #vbBtn .vbx{opacity:1;transform:rotate(0) scale(1)}
+#vbMenu{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:none}
+#vbRoot.open #vbMenu{pointer-events:auto}
+.vbitem{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;min-height:48px;opacity:0;transform:translateY(calc((var(--i) + 1) * 14px)) scale(.4);transform-origin:100% 100%;transition:opacity .18s ease,transform .34s cubic-bezier(.25,1.5,.45,1);transition-delay:calc((var(--n) - 1 - var(--i)) * 12ms);pointer-events:none}
+#vbRoot.open .vbitem{opacity:1;transform:translateY(0) scale(1);transition-delay:calc(var(--i) * 40ms);pointer-events:auto}
+.vbitem .vblab{background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#1c2430;font:600 15px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:11px 14px;border-radius:999px;box-shadow:0 4px 14px rgba(15,25,40,.18);white-space:nowrap}
+.vbitem .vbico{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:21px;background:rgba(255,255,255,.8);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 4px 14px rgba(15,25,40,.2);border:1px solid rgba(255,255,255,.7)}
+.vbitem.dang .vblab{color:#c8102e}
+.vbitem:active .vbico,.vbitem:active .vblab{transform:scale(.95)}
+@media (prefers-reduced-motion:reduce){#vbBtn .vbdrift{animation:none}.vbitem,#vbBtn .vbd,#vbBtn .vbx{transition-duration:.01ms;transition-delay:0ms!important}#vbBack{animation-duration:.01ms}}
+@media print{#vbRoot{display:none!important}}
+`;document.head.appendChild(st);}catch(e){}
+setTimeout(vbSync_,300);
 function showHowto(force){
 if(!force){try{if(localStorage.getItem(HOWTO_KEY))return;}catch(e){return;}if(window.__demo&&!/[?&]howto=1/.test(location.search))return;}
 let el=$('howto');
