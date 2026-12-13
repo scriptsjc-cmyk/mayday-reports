@@ -154,7 +154,8 @@ function showPhotos(){for(let i=0;i<N;i++)showPhoto(i);}
 function photoSlots(){let spare=mode!=='view';const nPic=state.photos.filter(isPic).length;const multi=typeof xjCount==='function'&&xjCount()>0;photosEl.querySelectorAll('.ph').forEach((ph,i)=>{const has=!!state.photos[i];
 const tag=form['pj'+i];if(tag&&!has&&!(typeof xjPendPhoto!=='undefined'&&xjPendPhoto[i]))tag.value='';const other=multi&&tag&&+tag.value>1;
 if(other){ph.hidden=true;return;}if(!multi&&tag&&+tag.value>1&&has)tag.value='';
-const show=has||(spare&&mjPhotoRoom(1));if(!has&&spare&&mjPhotoRoom(1)){spare=false;const h=ph.querySelector('.hint');if(h&&!ph.querySelector('.box.pending'))h.textContent=nPic===0?'+ Add a “before” photo':nPic===1?'+ Add an “after” photo':'+ Add photo';}ph.hidden=!show;
+const show=has||(spare&&mjPhotoRoom(1));if(!has&&spare&&mjPhotoRoom(1)){spare=false;const h=ph.querySelector('.hint');if(h&&!ph.querySelector('.box.pending'))h.textContent='+ Add a photo';
+}ph.hidden=!show;
 const cap=form['cap'+i];const cur=cap?String(cap.value):'';ph.querySelectorAll('.capchips button').forEach(b=>b.classList.toggle('on',cur.indexOf(b.dataset.cap)===0));});
 const multi2=typeof xjCount==='function'&&xjCount()>0;const n=state.photos.filter((p,i)=>isPic(p)&&(!multi2||!(form['pj'+i]&&+form['pj'+i].value>1))).length;const h=photosEl.closest('section').querySelector('h2');if(h)h.textContent='Photos'+(n?' ('+n+'/'+MJ_PH+')':'');if(typeof xjThumbs==='function')xjThumbs();}
 function shrinkURL(src,max,q){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{
@@ -4279,13 +4280,14 @@ if(!String(inp.value||'').trim()||(!rows.length&&!m)){card.hidden=true;card.inne
 const last=rows[0];const n=m&&m.nJobs!=null?m.nJobs:rows.length;
 card.hidden=false;card.classList.add('dbjump');
 card.innerHTML=`<button type="button" class="dbjumpbtn" data-dbjump="1"><span class="dji">🗂</span><span class="djt"><b>View asset data</b><small>${esc([m?dbMName(m):'',n?n+' job'+(n>1?'s':'')+' on file':'',last&&last.date?'last '+last.date.split('-').reverse().join('/'):''].filter(Boolean).join(' · '))}</small></span><span class="djg">›</span></button>`;
-card.querySelector('[data-dbjump]').onclick=()=>openAssetFromReport(inp,m);});
+card.querySelector('[data-dbjump]').onclick=()=>dbFindForReport(inp).then(mm=>dbOpenFromReport_(inp,mm),()=>dbOpenFromReport_(inp,m));});
 if(!window.__dbTapView){window.__dbTapView=1;let sx=0,sy=0,st=0;
 document.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;st=Date.now();},true);
 document.addEventListener('pointerup',e=>{try{const j=e.target.closest&&e.target.closest('[data-dbjump]');if(!j||!j.matches(':disabled')||mode!=='view')return;
 if(Math.abs(e.clientX-sx)>12||Math.abs(e.clientY-sy)>12||Date.now()-st>800)return;
-const card=j.closest('.histcard');const inp=card&&card.previousElementSibling;if(!inp)return;
-dbFindForReport(inp).then(m=>openAssetFromReport(inp,m),()=>openAssetFromReport(inp,null));}catch(x){}},true);}
+const card=j.closest('.histcard');let inp=card&&card.previousElementSibling;if(inp&&inp.tagName!=='INPUT')inp=inp.querySelector('input');
+if(!inp&&card&&card.id==='assetHist')inp=form.asset;if(!inp||inp.tagName!=='INPUT')return;
+dbFindForReport(inp).then(m=>dbOpenFromReport_(inp,m),()=>dbOpenFromReport_(inp,null));}catch(x){}},true);}
 return;}
 if(!rows.length){card.hidden=true;card.innerHTML='';return;}
 card.hidden=false;
@@ -4295,14 +4297,23 @@ function dbOn(){const b=$('tabKb');return!!b&&!b.hidden&&!!$('kbPeekView');}
 async function dbFindForReport(inp){
 const fm=inp.closest('form')||curForm();const site=String(fm.site&&fm.site.value||'').trim();
 let all=(dbData&&dbData.machines)||null;if(!all){const c=await dbLoadCache('db-site-*all');all=c&&c.machines||null;}
-if(!all&&dbxSite&&dbxSite.machines)all=dbxSite.machines;if(!all)return null;
-const ms=all.filter(m=>!site||m.site===site);const v=String(inp.value||'').trim();if(!v)return null;
+if(!all&&site){try{const c=await dbLoadCache('db-site-'+site);if(c&&c.machines)all=c.machines;}catch(e){}}
+if(!all&&dbxSite&&dbxSite.machines)all=dbxSite.machines;
+if(!all&&HAS_GS&&PIN&&netOnline()){try{const d=await gsDb('kbSite2','');if(d&&d.machines){all=d.machines;try{dbSaveCache('db-site-*all',d);}catch(e){}}}catch(e){}}
+if(!all)return null;
+const live=all.filter(m=>!(m.details&&m.details.bin)&&!m.bin);
+try{if(fm===form&&(inp.name==='asset'||inp===form.asset)){const o=dbxGet();if(o.machineId){const k=live.find(m=>String(m.id)===String(o.machineId));if(k)return k;}}}catch(e){}
+const v=String(inp.value||'').trim();if(!v)return null;
+const find=ms=>{
 const one=f=>{const h=ms.filter(f);return h.length===1?h[0]:null;};
 const codes=assetCodes(v).map(codeKey);
 let g=codes.length?one(m=>assetCodes([m.tags,m.name,m.aliases].join(' ')).some(c=>codes.indexOf(codeKey(c))>=0)):null;if(g)return g;
 const eq=v.replace(/\D/g,'');if(eq.length>=8){g=one(m=>String(m.equipNo||'').replace(/\D/g,'')===eq);if(g)return g;}
 const nm=dbNorm(v);if(nm.length>=3)g=one(m=>[m.name].concat(String(m.aliases||'').split('|')).some(x=>dbNorm(x)===nm));
-return g||null;}
+return g||null;};
+let g=find(live.filter(m=>!site||m.site===site));
+if(!g&&site)g=find(live);
+return g;}
 let dbFromReport=null;
 function openAssetFromReport(inp,m){
 dbFromReport={mode:mode,kind:kind,inp:inp};
@@ -4355,6 +4366,25 @@ scheduleAssetHist(assetTarget);
 toast('Asset number filled in from the tag');
 }
 let mkState=null;
+async function dbOpenFromReport_(inp,m){
+if(m){dbMissHide_();openAssetFromReport(inp,m);return;}
+let rows=[];try{rows=await gs('assetHistory',inp.value)||[];}catch(e){rows=[];}
+dbMissShow_(inp,rows);}
+function dbMissHide_(){const el=$('dbMiss');if(el)el.hidden=true;}
+function dbMissShow_(inp,rows){
+let el=$('dbMiss');
+if(!el){el=document.createElement('div');el.id='dbMiss';el.className='no-print';el.setAttribute('role','dialog');document.body.appendChild(el);
+el.addEventListener('click',e=>{if(e.target===el||e.target.closest('[data-dm="close"]')){dbMissHide_();return;}
+const h=e.target.closest('[data-hid]');if(h){dbMissHide_();try{openReport(h.dataset.hid);}catch(x){}return;}
+if(e.target.closest('[data-dm="add"]')){dbMissHide_();try{const inp=el._inp;dbFromReport={mode:mode,kind:kind,inp:inp};dbForm=null;dbStack=[['home']];dbQ='';setMode('kbpeek');dbGo(['newm']);}catch(x){}return;}
+if(e.target.closest('[data-dm="list"]')){dbMissHide_();try{openAssetFromReport(el._inp,null);}catch(x){}}});}
+el._inp=inp;const v=String(inp.value||'').trim();
+el.innerHTML=`<div class="dmbox"><button type="button" class="dmclose" data-dm="close" aria-label="Close">✕</button>
+<h3>This asset isn’t in the database yet</h3><p class="shint">${esc(v)} – no asset with this number or name was found.</p>
+${(rows||[]).length?`<div class="dblbl">Past jobs on this asset</div>`+rows.slice(0,8).map(r=>`<button type="button" class="hitem" data-hid="${esc(r.id)}"><div class="hmeta">${esc(r.date?r.date.split('-').reverse().join('/'):'')} · ${esc(r.reportNo||'')} · ${esc(r.client||'')}</div><div class="hsum">${esc(r.summary||'')}</div></button>`).join(''):'<p class="shint">No past jobs found.</p>'}
+${adminTok()?'<button type="button" class="dbbtn" data-dm="add">＋ Add it to the database</button>':''}
+<button type="button" class="dbbtn ghost" data-dm="list">Open the asset database list</button></div>`;
+el.hidden=false;}
 function openMarkup(i,kind,extra){
 if(!featOn('photoMarkup')||mode==='view')return;
 const src=kind==='ppm'?(extra&&extra.src):state.photos[i];
