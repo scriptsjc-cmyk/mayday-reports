@@ -132,7 +132,7 @@ const safeSrc=u=>{u=String(u||'');return/^(data:image\/|blob:|https:\/\/|\.?\/|[
 const isPend=p=>String(p||'').startsWith('pending:');
 function showOpenSkel(on,msg){const s=$('openSkel');if(!s)return;if(msg){const m=s.querySelector('.sk-msg');if(m)m.textContent=msg;}s.hidden=!on;}
 function addPartRow(){const i=partsBody.children.length;const tr=document.createElement('tr');
-tr.innerHTML=`<td><input type="text" name="pDesc${i}"></td><td><input type="text" name="pNo${i}"></td><td><input type="text" inputmode="decimal" name="pQty${i}"></td>`;
+tr.innerHTML=`<td><input type="text" name="pDesc${i}"></td><td><input type="text" name="pNo${i}"></td><td><input type="text" inputmode="decimal" name="pQty${i}"></td><td><input type="text" name="pBin${i}" autocomplete="off"></td>`;
 partsBody.appendChild(tr);}
 function setParts(n){partsBody.innerHTML='';for(let i=0;i<Math.max(1,n||1);i++)addPartRow();}
 function trimParts(){const rows=[...partsBody.querySelectorAll('tr')];for(let i=rows.length-1;i>0;i--){if([...rows[i].querySelectorAll('input')].some(x=>x.value.trim()))break;rows[i].remove();}}
@@ -404,11 +404,11 @@ function clearHidden(fm){fm.querySelectorAll('input[type=hidden][name]').forEach
 function fill(fields){form.reset();clearHidden(form);xjBuild(fields);if(form.asset&&form.asset.dataset)delete form.asset.dataset.hist;histLast='';form.querySelectorAll('input,select,textarea').forEach(el=>{if(!el.name||el.type==='file')return;const v=fields&&fields[el.name];if(v===undefined)return;
 if(el.type==='checkbox')el.checked=!!v;else if(el.type==='radio')el.checked=(el.value===v);else el.value=(v==null?'':(typeof v==='object'?JSON.stringify(v):v));});
 writePermitFields(form,fields||{});applyExtras(fields||{});unpackFieldExtras(form,fields||{});syncJobTypePick();syncPartsSum();syncContactVis();syncTimePh();if(typeof scheduleAssetHist==='function'&&form.asset)scheduleAssetHist(form.asset);if(typeof dbxPaint==='function')dbxPaint();setTimeout(()=>{try{opInit();}catch(e){}},0);}
-var XJ_MAX=4,XJ_TEXT=['jobNo','line','area','asset','machine','procArea','requested','workDone','cause','further','team'];
+var XJ_MAX=4,XJ_TEXT=['jobNo','line','area','asset','machine','procArea','requested','workDone','cause','further','team','workBoxes'];
 var xjPendPhoto={},xjOwnClick=false;
 function xjTypes(){return[...document.querySelectorAll('#jobTypeChecks input[type=checkbox]')].map(c=>[c.name,(c.closest('label')||{}).textContent||c.name]);}
 function xjCard(n){const nm=k=>'j'+n+'_'+k;
-const ta=(k,lab,cls,ph)=>`<div class="f full"><label>${lab}</label><div class="micwrap"><textarea name="${nm(k)}"${cls?' class="'+cls+'"':''}${ph?' placeholder="'+ph+'"':''}></textarea><button type="button" class="micbtn no-print" data-mic="${nm(k)}" aria-label="Dictate">🎤</button></div></div>`;
+const ta=(k,lab,cls,ph)=>`<div class="f full" data-wb="${k}"><label>${lab}</label><div class="micwrap"><textarea name="${nm(k)}"${cls?' class="'+cls+'"':''}${ph?' placeholder="'+ph+'"':''}></textarea><button type="button" class="micbtn no-print" data-mic="${nm(k)}" aria-label="Dictate">🎤</button></div></div>`;
 const types=xjTypes().map(([id,lab])=>`<label><input type="checkbox" name="${nm(id)}">${esc(lab.trim())}</label>`).join('');
 const st=[['complete','Complete'],['temp','Temporary fix'],['further','Further work needed']].map(([v,l])=>`<label><input type="radio" name="${nm('status')}" value="${v}">${l}</label>`).join('');
 return`<div class="xjob" data-xj="${n}"><button type="button" class="xjhead"><span class="xjnum">🔧 Job ${n}</span><span class="xjsum"></span><span class="jpedit">✎ Edit</span><span class="xjchev">▾</span></button>
@@ -430,7 +430,7 @@ return`<div class="xjob" data-xj="${n}"><button type="button" class="xjhead"><sp
 <button type="button" class="xjdel no-print">Remove Job ${n}</button>
 </div>
 <div data-xpart="work">
-<div class="xjsub">Work done</div>
+<div class="xjsub">Work done</div><input type="hidden" name="${nm('workBoxes')}">
 <div class="grid">${ta('requested','Work Requested')}${ta('workDone','Work Carried Out','tall')}${ta('cause','Root Cause / Issues Found')}</div>
 <div class="xjfin"><div class="xjsub">Job status <span class="req">* required</span></div>
 <div class="grid"><div class="f full"><div class="checks">${st}</div></div>
@@ -447,11 +447,11 @@ ${ta('further','Further Work / Recommendations')}</div></div>
 </div>
 <div class="jpfoot no-print"><button type="button" class="jpdone" data-jpdone="${n}">Done with job ${n} ✓</button></div>
 </div></div>`;}
-function xjPartRow(n,k){return`<div class="xjprow"><label class="xjpl xjpd"><span>Description</span><input type="text" name="j${n}_pd${k}" placeholder="Description"></label><label class="xjpl xjpn"><span>Part no.</span><input type="text" name="j${n}_pn${k}" placeholder="Part no."></label><label class="xjpl xjpq"><span>Qty</span><input type="text" name="j${n}_pq${k}" inputmode="decimal" placeholder="Qty"></label><button type="button" class="xjprm no-print" aria-label="Clear this part">×</button></div>`;}
+function xjPartRow(n,k){return`<div class="xjprow"><label class="xjpl xjpd"><span>Description</span><input type="text" name="j${n}_pd${k}" placeholder="Description"></label><label class="xjpl xjpn"><span>Part no.</span><input type="text" name="j${n}_pn${k}" placeholder="Part no."></label><label class="xjpl xjpq"><span>Qty</span><input type="text" name="j${n}_pq${k}" inputmode="decimal" placeholder="Qty"></label><label class="xjpl xjpb"><span>Bin location</span><input type="text" name="j${n}_pb${k}" placeholder="Bin (optional)"></label><button type="button" class="xjprm no-print" aria-label="Clear this part">×</button></div>`;}
 function xjCount(){return $('moreJobs')?$('moreJobs').children.length:0;}
 function xjCardOf(n){return $('moreJobs')&&$('moreJobs').querySelector('.xjob[data-xj="'+n+'"]');}
 function xjData(card){const o={};card.querySelectorAll('[name]').forEach(el=>{const k=el.name.replace(/^j\d_/,'');if(el.type==='checkbox')o[k]=el.checked;else if(el.type==='radio'){if(el.checked)o[k]=el.value;else if(!(k in o))o[k]='';}else o[k]=el.value;});return o;}
-function xjHas(o){return!!o&&(XJ_TEXT.some(k=>String(o[k]||'').trim())||Object.keys(o).some(k=>/^p[dnq]\d+$/.test(k)&&String(o[k]||'').trim())||!!o.status);}
+function xjHas(o){return!!o&&(XJ_TEXT.some(k=>String(o[k]||'').trim())||Object.keys(o).some(k=>/^p[dnqb]\d+$/.test(k)&&String(o[k]||'').trim())||!!o.status);}
 function xjApply(card,n,o){o=o||{};const parts=Object.keys(o).filter(k=>/^pd\d+$/.test(k)).map(k=>+k.slice(2));const rows=Math.max(1,parts.length?Math.max(...parts)+1:1);
 card.querySelector('.xjparts').innerHTML=Array.from({length:rows},(_,k)=>xjPartRow(n,k)).join('');
 card.querySelectorAll('[name]').forEach(el=>{const k=el.name.replace(/^j\d_/,'');if(!(k in o))return;const v=o[k];
@@ -469,7 +469,7 @@ form.addEventListener('input',e=>{if(/^(permit|machine|jobNo)$/.test(e.target.na
 form.addEventListener('change',e=>{const nm=e.target.name||'';if(/^j\d_sameTeam$/.test(nm)){const c=e.target.closest('.xjob');const tm=c.querySelector('.xjteam');tm.hidden=e.target.checked;if(!e.target.checked)tm.focus();}if(/^j\d_/.test(nm))xjSync();});
 function xjRender(list){const box=$('moreJobs');if(!box)return;const open=[...box.children].map(c=>!c.classList.contains('xjshut'));
 box.innerHTML=list.map((_,i)=>xjCard(i+2)).join('');[...box.children].forEach((c,i)=>{xjApply(c,i+2,list[i]);if(list[i]&&list[i]._shut)c.classList.add('xjshut');});
-if(typeof addAiBars==='function')addAiBars(box);xjSync();}
+if(typeof addAiBars==='function')addAiBars(box);try{wbPaintAll();}catch(e){}xjSync();}
 function xjValues(){return[...$('moreJobs').children].map(c=>Object.assign(xjData(c),{_shut:c.classList.contains('xjshut')}));}
 function xjBuild(fields){fields=fields||{};let last=0;for(let n=2;n<=XJ_MAX;n++)if(Object.keys(fields).some(k=>k.indexOf('j'+n+'_')===0))last=n;
 const list=[];for(let n=2;n<=last;n++){const o={};Object.keys(fields).forEach(k=>{if(k.indexOf('j'+n+'_')===0)o[k.slice(3)]=fields[k];});o._shut=n<last;list.push(o);}xjRender(list);}
@@ -723,8 +723,8 @@ function fieldHasUser_(k,v,f){
 if(v==null||v===false||v==='')return false;
 if(k==='custom')return customHasUser_(v);
 if(k==='safeToStart')return typeof safeStartHas==='function'?safeStartHas(v):jsonHasUser_(v);
-if(/^(ticketx|dbx|checks|permitExtra|permitUrl|safeHazards|safeControls)$/.test(k)||/^j[2-4]_checks$/.test(k))return jsonHasUser_(v);
-if(/^(pDesc|pNo|pQty)\d+$/.test(k)||/^j[2-4]_p[dnq]\d+$/.test(k))return String(v).trim()!=='';
+if(/^(ticketx|dbx|checks|permitExtra|permitUrl|safeHazards|safeControls|workBoxes)$/.test(k)||/^j[2-4]_(checks|workBoxes)$/.test(k))return jsonHasUser_(v);
+if(/^(pDesc|pNo|pQty|pBin)\d+$/.test(k)||/^j[2-4]_p[dnqb]\d+$/.test(k))return String(v).trim()!=='';
 if(k==='completedBy'){const n=String(v).trim();return!!n&&lastCompletedBy_().indexOf(n)<0;}
 if(k==='reportNo'){const n=String(v).trim();return!!n&&n.toLowerCase()!=='auto';}
 if(/^(j[2-4]_)?date$/.test(k))return false;
@@ -1098,10 +1098,10 @@ ${jobs.map(l=>`<div class="bfprev"><small>${esc(typeof dbDate==='function'?dbDat
 function bfRepaint(pre){const card=document.querySelector(`.bfcard[data-bpre="${pre}"]`);const c=bfGet(pre);if(!card||!c)return;card.outerHTML=bfCard(pre,c);bfPastLoad();chkPaint();}
 function bfAddPart(pre,x){const v=(el,val)=>{if(el&&val&&!String(el.value||'').trim()){el.value=val;el.dispatchEvent(new Event('input',{bubbles:true}));}};
 if(!pre){let i=0;for(;form.elements['pDesc'+i];i++){if(!String(form.elements['pDesc'+i].value||form.elements['pNo'+i].value||'').trim())break;}if(!form.elements['pDesc'+i])addPartRow();
-v(form.elements['pDesc'+i],x.desc||x.material);v(form.elements['pNo'+i],x.material);v(form.elements['pQty'+i],x.qty||'1');}
+v(form.elements['pDesc'+i],x.desc||x.material);v(form.elements['pNo'+i],x.material);v(form.elements['pQty'+i],x.qty||'1');v(form.elements['pBin'+i],x.bin);}
 else{const n=Number(pre.slice(1,-1));const box=document.querySelector(`[data-xjparts="${n}"]`);if(!box)return;let k=0;for(;form.elements[pre+'pd'+k];k++){if(!String(form.elements[pre+'pd'+k].value||form.elements[pre+'pn'+k].value||'').trim())break;}
 if(!form.elements[pre+'pd'+k]){if(k>=12){toast('12 parts is the most for one job');return;}box.insertAdjacentHTML('beforeend',xjPartRow(n,k));}
-v(form.elements[pre+'pd'+k],x.desc||x.material);v(form.elements[pre+'pn'+k],x.material);v(form.elements[pre+'pq'+k],x.qty||'1');}
+v(form.elements[pre+'pd'+k],x.desc||x.material);v(form.elements[pre+'pn'+k],x.material);v(form.elements[pre+'pq'+k],x.qty||'1');v(form.elements[pre+'pb'+k],x.bin);}
 if(typeof save==='function')save(true);}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-bstep],[data-bpart],[data-bask],[data-bopen]');if(!b)return;
 if(b.dataset.bopen!==undefined){e.preventDefault();if(tabsOn&&tabsOn())tabGo('job','ov',1);else{const c=bfGet(b.dataset.bopen);if(c)bfModal(b.dataset.bopen);}return;}
@@ -1272,16 +1272,16 @@ function tkAreaFromText(t){const m=String(t||'').match(/\b([A-Z]{3,20})\s+AREA\b
 function tkMotor(list){const t=[];(list||[]).forEach(x=>assetCodes(x).forEach(c=>{if(!t.some(o=>codeKey(o)===codeKey(c)))t.push(c);}));return t.find(x=>/^M\d{4}$/.test(x))||t[0]||'';}
 function tkPartsOk(parts){return(parts||[]).filter(p=>p&&(String(p.material||'').trim()||String(p.bin||'').trim()));}
 function tkAddParts(pre,parts){const L=tkPartsOk(parts);if(!L.length)return 0;
-const rows=()=>{const out=[];if(!pre){for(let i=0;form.elements['pDesc'+i];i++)out.push([form.elements['pDesc'+i],form.elements['pNo'+i],form.elements['pQty'+i]]);}
-else{for(let k=0;form.elements[pre+'pd'+k];k++)out.push([form.elements[pre+'pd'+k],form.elements[pre+'pn'+k],form.elements[pre+'pq'+k]]);}return out;};
+const rows=()=>{const out=[];if(!pre){for(let i=0;form.elements['pDesc'+i];i++)out.push([form.elements['pDesc'+i],form.elements['pNo'+i],form.elements['pQty'+i],form.elements['pBin'+i]]);}
+else{for(let k=0;form.elements[pre+'pd'+k];k++)out.push([form.elements[pre+'pd'+k],form.elements[pre+'pn'+k],form.elements[pre+'pq'+k],form.elements[pre+'pb'+k]]);}return out;};
 const nk=x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const val=el=>String((el&&el.value)||'').trim();let n=0;
 for(const p of L){const no=String(p.material||'').replace(/\s/g,'');const bin=[p.plantStore,p.bin].filter(Boolean).join(' ').trim();const d0=String(p.desc||'').trim();
-const desc=(d0&&bin?d0+' – bin '+bin:d0||(bin?'Bin '+bin:'')).slice(0,160);
+const desc=(d0||(no?'':'Part')).slice(0,160);
 if(rows().some(r=>(no&&nk(val(r[1]))===nk(no))||(!no&&d0&&nk(val(r[0])).indexOf(nk(d0))===0)||(!no&&!d0&&nk(val(r[0]))===nk(desc))))continue;
-let r=rows().find(r=>!val(r[0])&&!val(r[1])&&!val(r[2]));
+let r=rows().find(r=>!val(r[0])&&!val(r[1])&&!val(r[2])&&!val(r[3]));
 if(!r){if(!pre)addPartRow();else{const nn=Number(pre.slice(1,-1));const box=document.querySelector(`[data-xjparts="${nn}"]`);const k=rows().length;if(!box||k>=12)break;box.insertAdjacentHTML('beforeend',xjPartRow(nn,k));}r=rows().pop();}
 const put=(el,v)=>{if(el&&v){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}};
-put(r[0],desc);put(r[1],no);put(r[2],(String(p.qty||'').match(/\d+(?:\.\d+)?/)||[''])[0]);n++;}
+put(r[0],desc);put(r[1],no);put(r[3],bin.slice(0,60));put(r[2],(String(p.qty||'').match(/\d+(?:\.\d+)?/)||[''])[0]);n++;}
 return n;}
 function hvOthers(d,parsed,site,from){const pa=(parsed&&parsed.assets)||[];for(let i=from||0;i<pa.length&&i<12;i++){const a=Object.assign({},pa[i],(d.assets||[])[i]||{});
 hvAdd(ticketDbData(d,a,(parsed&&parsed.more)||{},parsed),{multi:pa.length>1,tag:pa[i].tag||'',site,line:pa[i].line||'',machine:pa[i].machineName||tidyMachineName(d.task,pa[i].equipDesc)});}}
@@ -1745,7 +1745,7 @@ function extractPermitLink(text){const m=String(text||'').match(PERMIT_RE);retur
 function walkersSites(){const row=clients.find(c=>String(c[0]||'').toLowerCase()==='walkers');return(row&&row[1]||['Bursom','Leycroft','Coventry']).map(s=>String(s).toLowerCase());}
 function isWalkersForm(fm){if(!fm||!fm.client)return false;const c=fm.client.value.trim().toLowerCase(),s=fm.site.value.trim().toLowerCase();if(!c)return true;if(c==='walkers'||c.indexOf('walkers')===0)return true;return!!s&&walkersSites().indexOf(s)>=0;}
 function tidyPermitFields(f){if(!f)return f;if(typeof f.permitExtra==='string'){const s=f.permitExtra.trim();if(!s)delete f.permitExtra;else{try{f.permitExtra=JSON.parse(s);}catch(e){delete f.permitExtra;}}}if(f.permitExtra&&typeof f.permitExtra==='object'&&!Object.keys(f.permitExtra).length)delete f.permitExtra;if(!String(f.permitUrl||'').trim())delete f.permitUrl;else f.permitUrl=String(f.permitUrl).trim();return f;}
-function writePermitFields(fm,f){if(!fm||!fm.permitExtra)return;setTimeout(()=>{if(typeof xjSync==='function')xjSync();if(typeof startPaint==='function'&&startOn)startPaint();},0);const ex=f&&f.permitExtra;fm.permitExtra.value=ex?(typeof ex==='string'?ex:JSON.stringify(ex)):'';if(fm.permitUrl)fm.permitUrl.value=(f&&f.permitUrl)||'';renderPermitDetails(fm);syncPermitScan(fm);}
+function writePermitFields(fm,f){if(!fm||!fm.permitExtra)return;setTimeout(()=>{if(typeof xjSync==='function')xjSync();if(typeof startPaint==='function'&&startOn)startPaint();},0);const ex=f&&f.permitExtra;fm.permitExtra.value=ex?(typeof ex==='string'?ex:JSON.stringify(ex)):'';if(fm.permitUrl)fm.permitUrl.value=(f&&f.permitUrl)||'';renderPermitDetails(fm);pxPaint(fm);syncPermitScan(fm);}
 function syncPermitScan(fm){if(!fm)return;fm.classList.remove('nowalkers');}
 const PERMIT_KINDS=[['confined',/confined/i,'A confined space permit was also used on this job.'],['hotwork',/\bhot\s*-?\s*work/i,'A hot work permit was also used on this job.'],['height',/work(ing)?\s+at\s+height|\bwah\b|\bheight/i,'A working at height permit was also used on this job.'],['roof',/\broof/i,'A roof access permit was also used on this job.']];
 const PERMIT_LOTO=/\bloto\b|lock\s*-?\s*out|tag\s*-?\s*out|isolation/i;
@@ -1797,10 +1797,10 @@ return'<details class="psent psfold"><summary><b>From the permit</b>'+(sum?'<spa
 }catch(e){return old;}}
 function renderPermitDetails(fm){const box=fm.querySelector('.pdetails');if(!box)return;let ex=null;try{ex=fm.permitExtra&&fm.permitExtra.value?JSON.parse(fm.permitExtra.value):null;}catch(e){ex=null;}const url=(fm.permitUrl&&fm.permitUrl.value)||(ex&&ex.url)||'';if(!ex&&!url){box.hidden=true;box.querySelector('.pdetbody').innerHTML='';return;}
 const rows=[['Type',ex&&ex.permitType],['Valid from',ex&&ex.startsOn],['Valid to',ex&&ex.expiresOn],['Supervisor',ex&&ex.supervisor],['Job',ex&&ex.jobDetails],['Workers',ex&&ex.workers&&ex.workers.length&&ex.workers.join(', ')],['Isolations',ex&&ex.isolations&&ex.isolations.length&&ex.isolations.join(', ')],['Certificates',ex&&ex.hazards&&ex.hazards.length&&ex.hazards.join(', ')]]
-.filter(x=>x[1]).filter(x=>!(permitSentences(ex).length&&(x[0]==='Isolations'||x[0]==='Certificates')));
+.filter(x=>x[1]).filter(x=>x[0]==='Isolations'||x[0]==='Certificates').filter(x=>!(permitSentences(ex).length));
 const href=url?esc(url):'';
 box.querySelector('.pdetbody').innerHTML=permitSentHtml(ex)+'<div class="psummary">'+rows.map(([l,v],i)=>'<div class="psrow'+(String(v).length>42||l==='Job'||l==='Isolations'||l==='Certificates'?' full':'')+'"><span>'+esc(l)+'</span><b>'+esc(v)+'</b></div>').join('')+(href?'<div class="psrow full"><a href="'+href+'" target="_blank" rel="noopener">Open e-PTW permit</a></div>':'')+'</div>';
-box.hidden=false;box.classList.remove('shut');}
+box.hidden=!String(box.querySelector('.pdetbody').textContent||'').trim()&&!href;box.classList.remove('shut');}
 document.addEventListener('click',e=>{
 const b=e.target.closest('[data-permit-scan]');if(!b)return;const fm=b.closest('form');openPermitScan(fm);});
 let permitForm=null,permitStream=null,permitTimer=null,decodedPermitUrl='';
@@ -1893,6 +1893,7 @@ if(ow||empty(fm.client.value)){fm.client.value='Walkers';delete fm.client.datase
 let extra=null;try{extra=JSON.parse($('permitConfirmPane').dataset.extra||'null');}catch(e){extra=null;}
 if(extra){if(job)extra.jobDetails=job;if(site)extra.site=site;if(area)extra.area=area;if(line)extra.line=line;if(writer)extra.permitWriter=writer;extra.permitNumber=no;}
 const url=decodedPermitUrl||(extra&&extra.url)||'';
+{const old=pxRead(fm);if(extra){PX_KEYS.forEach(k=>{const v=extra[k];if((v==null||v===''||(Array.isArray(v)&&!v.length))&&old[k])extra[k]=old[k];});}else if(Object.keys(old).length)extra=old;}
 writePermitFields(fm,{permitUrl:url,permitExtra:extra});
 let teamAdded=0;try{teamAdded=permitTeamFill(fm,extra&&extra.workers);}catch(e){}
 const subFound=subPermitScan(extra);
@@ -1921,7 +1922,7 @@ box.innerHTML=SUBP.map(([c,key,re,label])=>'<label class="subpno" data-subp="'+c
 checks.after(box);return box;}
 function subPermitSync(fm){const box=subPermitBox(fm);if(!box)return;let any=false;
 SUBP.forEach(([c])=>{const on=!!(fm[c]&&fm[c].checked);const row=box.querySelector('[data-subp="'+c+'"]');if(row)row.hidden=!on;if(on)any=true;});
-box.hidden=!any;}
+const sp=fm.querySelector('#specPermits');if(sp){const has=!!String(fm.permit&&fm.permit.value||'').trim()||any||!!(fm.permitExtra&&fm.permitExtra.value);sp.classList.toggle('spoff',!has);const h=sp.querySelector('.sphint');if(h)h.textContent=has?'Tick any other permit used on this job.':'Add the permit number above (or scan it) to use this.';sp.querySelectorAll('input[type=checkbox]').forEach(c=>{c.disabled=!has&&!c.checked;});}}
 function subPermitFill(fm,found){const box=subPermitBox(fm);if(!box)return;
 found.forEach(x=>{if(!x.on||!x.no)return;const inp=fm['subNo_'+x.key];if(inp&&!String(inp.value||'').trim()){inp.value=x.no;inp.dispatchEvent(new Event('input',{bubbles:true}));}});
 subPermitSync(fm);}
@@ -1934,6 +1935,16 @@ SUBP.forEach(([c,key])=>{const inp=fm.elements['subNo_'+key];if(inp)inp.value=St
 subPermitSync(fm);}catch(e){}}
 document.addEventListener('change',e=>{const t=e.target;if(!t||t.type!=='checkbox')return;if(SUBP.some(x=>x[0]===t.name))subPermitSync(t.form);});
 if(window.__demo){window.__maydayTeamMatch=teamMatch;window.__maydayPermitTeamFill=(k,n)=>permitTeamFill(k==='ppm'?pform:form,n);window.__maydayPermitSentences=permitSentences;window.__maydayRenderPermit=renderPermitDetails;window.__maydayTicketKind=ticketKind;window.__maydayOpenAssetFromReport=(inp,m)=>openAssetFromReport(inp,m);window.__maydayNav=()=>({hist:navHist.slice(),mode});window.__maydayOpenPermitScan=openPermitScan;window.__maydayShowPermitConfirm=showPermitConfirm;window.__maydayLookupPermitUrl=lookupPermitUrl;window.__maydayDecodeQr=decodeQrSource;}
+const PX_KEYS=['permitType','startsOn','expiresOn','supervisor','jobDetails','workers','extraInfo'];
+function pxRead(fm){let ex=null;try{ex=fm&&fm.permitExtra&&fm.permitExtra.value?JSON.parse(fm.permitExtra.value):null;}catch(e){ex=null;}return ex&&typeof ex==='object'&&!Array.isArray(ex)?ex:{};}
+function pxPaint(fm){if(!fm||!fm.querySelector)return;const ex=pxRead(fm);let more=false;
+fm.querySelectorAll('[data-px]').forEach(el=>{const k=el.dataset.px;let v=ex[k];if(k==='workers')v=Array.isArray(v)?v.join(', '):(v||'');v=v==null?'':String(v);if(el!==document.activeElement)el.value=v;if(v&&/^(supervisor|jobDetails|workers)$/.test(k))more=true;});
+const fold=fm.querySelector('.pxfold');if(fold&&more)fold.open=true;if(typeof subPermitSync==='function')subPermitSync(fm);}
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.px)return;const fm=t.form;if(!fm||!fm.permitExtra)return;const ex=pxRead(fm);const k=t.dataset.px;let v=String(t.value||'');
+if(k==='workers'){const a=v.split(/[,;\n]/).map(x=>x.trim()).filter(Boolean);if(a.length)ex.workers=a;else delete ex.workers;}else if(v.trim())ex[k]=v;else delete ex[k];
+fm.permitExtra.value=Object.keys(ex).length?JSON.stringify(ex):'';if(typeof renderPermitDetails==='function')renderPermitDetails(fm);fm.permitExtra.dispatchEvent(new Event('input',{bubbles:true}));},true);
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.form&&(t.name==='permit'||t.name==='permitExtra')&&typeof subPermitSync==='function')subPermitSync(t.form);},true);
+try{subPermitSync(form);}catch(e){}
 async function ppmSubmit(){if(busy)return;
 const f=collectP(),jobs=pjobs.filter(jobHas);
 jobsEl.querySelectorAll('.job.missing').forEach(x=>x.classList.remove('missing'));
@@ -3146,6 +3157,7 @@ document.querySelectorAll('#form .f,#ppmForm .f').forEach(f=>{let empty=view;
 if(view){if(f.querySelector('.photos,.vids,#jobs,table,.sig'))empty=false;
 else f.querySelectorAll('input,textarea,select').forEach(i=>{if(i.type==='checkbox'||i.type==='radio'){if(i.checked)empty=false;}else if(i.type!=='file'&&i.type!=='hidden'&&String(i.value||'').trim())empty=false;});}
 f.classList.toggle('roempty',empty);});
+document.querySelectorAll('#form .pxw').forEach(w=>{const i=w.querySelector('[data-px]');w.classList.toggle('roempty',view&&!(i&&String(i.value||'').trim()));});document.querySelectorAll('#form .pxfold').forEach(d=>d.classList.toggle('roempty',view&&!d.querySelector('.pxw:not(.roempty)')));document.querySelectorAll('#form .sprow').forEach(r=>{const c=r.querySelector('input[type=checkbox]');r.classList.toggle('roempty',view&&!(c&&c.checked));});
 document.querySelectorAll('#form section,#ppmForm section').forEach(sec=>{const fs_=sec.querySelectorAll('.f');
 sec.classList.toggle('roempty',view&&fs_.length>0&&!sec.querySelector('#jobs,.photos,.vids,table')&&[...fs_].every(f=>f.classList.contains('roempty')));});
 if(view)requestAnimationFrame(grow);
@@ -3775,6 +3787,7 @@ if(fm.safeCtrlText)fm.safeCtrlText.value=s.controlsText||fm.safeCtrlText.value||
 if(f.custom){Object.keys(f.custom).forEach(id=>{const el=fm.querySelector('[name="custom__'+id+'"]');const v=f.custom[id];const val=v&&typeof v==='object'?v.value:v;if(!el||val==null||val==='')return;if(el.type==='checkbox')el.checked=/^yes$/i.test(String(val));else el.value=String(val);});}
 syncLegacyBlocks(fm);
 if(fm===form&&typeof subPermitUnpack==='function')subPermitUnpack(fm,f);
+if(fm===form&&typeof wbPaintAll==='function')wbPaintAll();
 }
 function safeStartHas(s){if(!s||typeof s!=='object')return false;return!!(((s.hazards||[]).length)||String(s.hazardsText||'').trim()||((s.controls||[]).length)||String(s.controlsText||'').trim());}
 function syncLegacyBlocks(fm){
@@ -3832,6 +3845,7 @@ function valueMissing(f,id){
 if(id==='safeToStart'||id==='notes')return false;
 if(id==='jobType')return!(f.type_breakdown||f.type_pm||f.type_project||f.type_fab||f.type_other);
 if(id==='status')return!f.status;
+if(typeof wbIsHidden==='function'&&wbIsHidden(f,'',id))return false;
 const v=f[id];
 if(v===true||v===false)return!v;
 return!String(v==null?'':v).trim();
@@ -3840,7 +3854,7 @@ function missingIds(kind,f){
 const out=[];
 if(featOn('requiredChecks')){
 const req=requiredIds(kind);req.filter(id=>valueMissing(f,id)).forEach(id=>out.push(id));
-if(kind==='job'&&typeof xjCount==='function')for(let n=2;n<=xjCount()+1;n++)['tStart','tFinish','workDone','status'].forEach(id=>{if(req.indexOf(id)<0)return;const v=f['j'+n+'_'+id];if(!String(v==null?'':v).trim())out.push('j'+n+'_'+id);});
+if(kind==='job'&&typeof xjCount==='function')for(let n=2;n<=xjCount()+1;n++)['tStart','tFinish','workDone','status'].forEach(id=>{if(req.indexOf(id)<0)return;if(typeof wbIsHidden==='function'&&wbIsHidden(f,'j'+n+'_',id))return;const v=f['j'+n+'_'+id];if(!String(v==null?'':v).trim())out.push('j'+n+'_'+id);});
 }
 if(kind==='job'){const ntw=p=>f[p+'tested']==='no'&&!String(f[p+'notTestedWhy']==null?'':f[p+'notTestedWhy']).trim();
 if(ntw(''))out.push('notTestedWhy');
@@ -3903,27 +3917,20 @@ function closeTypeSheet(){
 $('typeOpts').querySelectorAll('input[data-tid]').forEach(inp=>{if(form[inp.dataset.tid])form[inp.dataset.tid].checked=inp.checked;});
 $('typeSheet').hidden=true;syncJobTypePick();save();
 }
-function partsFromForm(){const rows=[];[...partsBody.querySelectorAll('tr')].forEach(tr=>{const i=[...tr.querySelectorAll('input')];const name=(i[0]&&i[0].value||'').trim(),no=(i[1]&&i[1].value||'').trim(),qty=(i[2]&&i[2].value||'').trim();if(name||no||qty)rows.push({name,partNo:no,qty});});return rows;}
-function writePartsToForm(rows){setParts(Math.max(1,rows.length||1));[...partsBody.querySelectorAll('tr')].forEach((tr,i)=>{const r=rows[i]||{};const inp=tr.querySelectorAll('input');if(inp[0])inp[0].value=r.name||r.desc||'';if(inp[1])inp[1].value=r.partNo||r.no||'';if(inp[2])inp[2].value=r.qty||'';});syncPartsSum();save();}
-function syncPartsSum(){const el=$('partsSum');if(!el)return;const rows=partsFromForm();el.innerHTML=rows.length?('<ul>'+rows.map(r=>'<li>'+esc([r.name,r.partNo,r.qty&&('× '+r.qty)].filter(Boolean).join(' · '))+'</li>').join('')+'</ul>'):'<p class="shint" style="margin:0">No parts added yet.</p>';}
+function partsFromForm(){const rows=[];[...partsBody.querySelectorAll('tr')].forEach(tr=>{const i=[...tr.querySelectorAll('input')];const name=(i[0]&&i[0].value||'').trim(),no=(i[1]&&i[1].value||'').trim(),qty=(i[2]&&i[2].value||'').trim(),bin=(i[3]&&i[3].value||'').trim();if(name||no||qty||bin){const r={name,partNo:no,qty};if(bin)r.bin=bin;rows.push(r);}});return rows;}
+function writePartsToForm(rows){setParts(Math.max(1,rows.length||1));[...partsBody.querySelectorAll('tr')].forEach((tr,i)=>{const r=rows[i]||{};const inp=tr.querySelectorAll('input');if(inp[0])inp[0].value=r.name||r.desc||'';if(inp[1])inp[1].value=r.partNo||r.no||'';if(inp[2])inp[2].value=r.qty||'';if(inp[3])inp[3].value=r.bin||'';});syncPartsSum();save();}
+function syncPartsSum(){const el=$('partsSum');if(!el)return;const rows=partsFromForm();el.innerHTML=rows.length?('<ul>'+rows.map(r=>'<li>'+esc([r.name,r.partNo,r.qty&&('× '+r.qty),r.bin&&('bin '+r.bin)].filter(Boolean).join(' · '))+'</li>').join('')+'</ul>'):'<p class="shint" style="margin:0">No parts added yet.</p>';}
 function openPartsPage(){
 if(mode==='view')return;
 const rows=partsFromForm();
 renderPartRows(rows);
-renderPartCat($('partSearch').value||'');
 $('partsSheet').hidden=false;
 }
 function renderPartRows(rows){
 const hold=$('partRows');
-hold.innerHTML=rows.map((r,i)=>`<div class="prow" data-i="${i}"><input type="text" class="pn" value="${esc(r.name||'')}" placeholder="Description"><input type="text" class="pno" value="${esc(r.partNo||'')}" placeholder="Part no."><input type="text" class="pq" inputmode="decimal" value="${esc(r.qty||'')}" placeholder="Qty"><button type="button" class="ascan pr" aria-label="Remove">×</button></div>`).join('')||'<p class="shint">Nothing added yet.</p>';
+hold.innerHTML=rows.map((r,i)=>`<div class="prow pr4" data-i="${i}"><input type="text" class="pn" value="${esc(r.name||'')}" placeholder="Description"><input type="text" class="pno" value="${esc(r.partNo||'')}" placeholder="Part no."><input type="text" class="pb" value="${esc(r.bin||'')}" placeholder="Bin location"><input type="text" class="pq" inputmode="decimal" value="${esc(r.qty||'')}" placeholder="Qty"><button type="button" class="ascan pr" aria-label="Remove">×</button></div>`).join('')||'<p class="shint">Nothing added yet.</p>';
 }
-function readPartRows(){return[...$('partRows').querySelectorAll('.prow')].map(row=>({name:row.querySelector('.pn').value.trim(),partNo:row.querySelector('.pno').value.trim(),qty:row.querySelector('.pq').value.trim()})).filter(r=>r.name||r.partNo||r.qty);}
-function renderPartCat(q){
-const cat=((APP_CFG&&APP_CFG.lists&&APP_CFG.lists.partsCatalogue)||[]);
-const n=String(q||'').toLowerCase().trim();
-const hits=cat.filter(p=>{const t=((p.name||'')+' '+(p.partNo||'')).toLowerCase();return!n||t.indexOf(n)>=0;}).slice(0,40);
-$('partCat').innerHTML=hits.length?hits.map((p,i)=>`<button type="button" data-cat="${i}" data-name="${esc(p.name||'')}" data-no="${esc(p.partNo||'')}">${esc(p.name||'Part')}${p.partNo?' <small style="color:var(--muted)">'+esc(p.partNo)+'</small>':''}</button>`).join(''):(cat.length?'No matches in the catalogue.':'No catalogue yet – add parts in Admin settings, or type one below.');
-}
+function readPartRows(){return[...$('partRows').querySelectorAll('.prow')].map(row=>({name:row.querySelector('.pn').value.trim(),partNo:row.querySelector('.pno').value.trim(),qty:row.querySelector('.pq').value.trim(),bin:row.querySelector('.pb').value.trim()})).filter(r=>r.name||r.partNo||r.qty||r.bin).map(r=>{if(!r.bin)delete r.bin;return r;});}
 function closePartsPage(){writePartsToForm(readPartRows());$('partsSheet').hidden=true;}
 function canWebSpeech(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return false;const ua=navigator.userAgent||'';const ios=/iP(hone|ad|od)/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(ios)return false;return true;}
 function aiPickPhoto(){return new Promise((res)=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture','environment');i.style.display='none';document.body.appendChild(i);
@@ -4147,14 +4154,6 @@ if($('partLabelBtn'))$('partLabelBtn').addEventListener('click',async()=>{const 
 try{const r=await gs('aiReadPart',img);if(!r||!(r.partNo||r.desc)){toast('Couldn’t read the label – try a closer photo');return;}
 $('partFreeName').value=[r.desc,r.make&&r.desc&&r.desc.indexOf(r.make)<0?'('+r.make+')':''].filter(Boolean).join(' ');$('partFreeNo').value=r.partNo||'';if(!$('partFreeQty').value)$('partFreeQty').value='1';
 toast('Filled in – check it, then tap +');}catch(e){toast(/AI_OFF/.test(errMsg(e))?'Reading part labels is switched off':'Couldn’t read it – try again');}});
-if($('partSuggestBtn'))$('partSuggestBtn').addEventListener('click',async()=>{const o=dbxGet();let id=o.machineId;if(!id){const g=dbxGuess(true);id=g&&g.id;}
-const box=$('partSugg');if(!id){box.hidden=false;box.innerHTML='<p class="dbmuted">Pick the asset first (Client, Site and Asset at the top), then try again.</p>';return;}
-if(!(await aiOk('aiParts'))){toast('Needs signal');return;}
-box.hidden=false;box.innerHTML='<p class="dbmuted"><span class="rspinner" aria-hidden="true"></span> Checking past jobs on this asset…</p>';
-try{const r=await gs('aiSuggestParts',id,[form.requested.value,form.workDone.value,form.cause.value].filter(Boolean).join('\n'));const it=(r&&r.items)||[];
-box.innerHTML=it.length?'<p class="shint">Fitted on this asset before – tap ＋ to add:</p>'+it.map((x,i)=>`<div class="sugrow"><span><b>${esc(x.desc||x.material)}</b><small>${esc([x.material&&x.desc?x.material:'',x.why].filter(Boolean).join(' · '))}</small></span><button type="button" class="ascan" data-sug="${i}">＋</button></div>`).join(''):'<p class="dbmuted">No parts recorded on this asset yet.</p>';
-box.onclick=e=>{const b=e.target.closest('[data-sug]');if(!b)return;const x=it[+b.dataset.sug];const rows=readPartRows();rows.push({name:x.desc||x.material,partNo:x.material||'',qty:x.qty||'1'});renderPartRows(rows);b.textContent='✓';b.disabled=true;};}
-catch(e){box.innerHTML='<p class="dbmuted">No reply from the AI – try again.</p>';}});
 const AI_FIELD={workDone:'workDone',requested:'requested',cause:'cause',further:'further'};
 function aiFieldOf(ta){if(!ta)return'note';if(ta.name&&AI_FIELD[ta.name])return AI_FIELD[ta.name];if(ta.classList.contains('jnotes')||ta.classList.contains('jnote'))return'issue';return'note';}
 function addAiBars(root){if(!root)return;root.querySelectorAll('.micwrap').forEach(w=>{if(w.nextElementSibling&&w.nextElementSibling.classList.contains('aibar'))return;
@@ -4561,9 +4560,7 @@ if($('typeSheet'))$('typeSheet').addEventListener('click',e=>{if(e.target.id==='
 if($('openPartsPage'))$('openPartsPage').addEventListener('click',openPartsPage);
 if($('partsDone'))$('partsDone').addEventListener('click',closePartsPage);
 if($('partsSheet'))$('partsSheet').addEventListener('click',e=>{if(e.target.id==='partsSheet')closePartsPage();});
-if($('partSearch'))$('partSearch').addEventListener('input',e=>renderPartCat(e.target.value));
-if($('partCat'))$('partCat').addEventListener('click',e=>{const b=e.target.closest('[data-name]');if(!b)return;const rows=readPartRows();rows.push({name:b.dataset.name,partNo:b.dataset.no,qty:'1'});renderPartRows(rows);});
-if($('partFreeAdd'))$('partFreeAdd').addEventListener('click',()=>{const name=$('partFreeName').value.trim(),no=$('partFreeNo').value.trim(),qty=$('partFreeQty').value.trim();if(!name&&!no)return;const rows=readPartRows();rows.push({name,partNo:no,qty:qty||'1'});renderPartRows(rows);$('partFreeName').value=$('partFreeNo').value=$('partFreeQty').value='';});
+if($('partFreeAdd'))$('partFreeAdd').addEventListener('click',()=>{const name=$('partFreeName').value.trim(),no=$('partFreeNo').value.trim(),qty=$('partFreeQty').value.trim(),bin=$('partFreeBin').value.trim();if(!name&&!no)return;const rows=readPartRows();const r={name,partNo:no,qty:qty||'1'};if(bin)r.bin=bin;rows.push(r);renderPartRows(rows);$('partFreeName').value=$('partFreeNo').value=$('partFreeBin').value=$('partFreeQty').value='';});
 if($('partRows'))$('partRows').addEventListener('click',e=>{if(!e.target.classList.contains('pr'))return;e.target.closest('.prow').remove();if(!$('partRows').querySelector('.prow'))renderPartRows([]);});
 document.addEventListener('click',e=>{
 const mic=e.target.closest('.micbtn');if(mic){e.preventDefault();startMic(mic.dataset.mic,mic);return;}
@@ -4720,7 +4717,7 @@ return`<div class="ashero"><div class="astop"><button type="button" class="asnav
 <div class="aspad">${res}
 <div class="aschoice manual${last==='manual'?' last':''}"><div role="button" tabindex="0" class="aschit" data-as="manual-job"><span class="asci">✍️</span><span class="asct"><b>Manual</b><span>Fill it in yourself</span><small>The classic report, just like now. Pick the client and site, then type it in.</small></span>${last==='manual'?'<em class="aslast">Last time</em>':''}</div>
 <div class="asmbtns"><button type="button" data-as="manual-job" data-strict="1">🔧 Job report</button><button type="button" data-as="manual-ppm">📋 PPM inspections</button></div></div>
-<div role="button" tabindex="0" class="aschoice assist${last==='assist'?' last':''}" data-as="assist"><div class="aschit"><span class="asci">✨</span><span class="asct"><b>Assisted</b><span>Scan your tickets and permit – we’ll set it all up</span><small>Every job laid out for you, with the steps to finish each one.</small></span>${last==='assist'?'<em class="aslast">Last time</em>':''}</div>
+<div role="button" tabindex="0" class="aschoice assist${last==='assist'?' last':''}" data-as="assist"><div class="aschit"><span class="asci">✨</span><span class="asct"><b>Job board view</b><span>Scan your tickets and permit – we’ll set it all up</span><small>Every job laid out for you, with the steps to finish each one.</small></span>${last==='assist'?'<em class="aslast">Last time</em>':''}</div>
 <ol class="asflow"><li><i>1</i>Scan the permit</li><li><i>2</i>Scan all your tickets</li><li><i>3</i>Tap a job and follow the steps</li></ol><span class="asgo">Start ›</span></div>
 </div>`;}
 function asCaptureHtml(){const cv=String(form.client.value||'').trim(),sv=String(form.site.value||'').trim();const cl=clients.find(c=>c[0].toLowerCase()===cv.toLowerCase());
@@ -4730,7 +4727,7 @@ const rows=[['Type',ex&&ex.permitType],['Valid',ex&&(ex.startsOn||ex.expiresOn)&
 const n1=!!cv,n2=!!sv,n3=!!pn;const busy=asBusyOn;const nItems=asS?asItems().items.length:0;
 const step=(n,done,title,body,on)=>`<section class="ascap${done?' done':''}${on?' on':''}"><div class="ascaph"><span class="asnum">${done?'✓':n}</span><b>${title}</b></div>${body}</section>`;
 const so=asSetupOnly&&nItems>0;
-return`<div class="ashero sm"><div class="astop"><button type="button" class="asnav" data-as="${nItems?'board':'choose'}">‹ ${nItems?'Job board':'Back'}</button><span class="astag">✨ Assisted</span></div><h1>${so?'Permit, client &amp; site':'Set up today’s report'}</h1><p>${so?'Change the permit, client or site for today’s jobs.':'Four quick things – then we lay out your jobs.'}</p>
+return`<div class="ashero sm"><div class="astop"><button type="button" class="asnav" data-as="${nItems?'board':'choose'}">‹ ${nItems?'Job board':'Back'}</button><span class="astag">✨ Job board view</span></div><h1>${so?'Permit, client &amp; site':'Set up today’s report'}</h1><p>${so?'Change the permit, client or site for today’s jobs.':'Four quick things – then we lay out your jobs.'}</p>
 <div class="asdots">${(so?[n1,n2,n3]:[n1,n2,n3,nItems>0]).map(x=>`<i class="${x?'on':''}"></i>`).join('')}</div></div>
 <div class="aspad">
 ${step(1,n1,'Client',`<div class="aschips">${clients.map(c=>`<button type="button" data-as="client" data-v="${esc(c[0])}" class="${cl&&c[0]===cl[0]?'on':''}">${esc(c[0])}</button>`).join('')}<button type="button" class="other${cOther?' on':''}" data-as="client" data-v="">Other…</button></div>${cOther?`<input type="text" id="asClientOther" class="asinput" placeholder="Client name" value="${esc(cl?'':cv)}" autocomplete="off">`:''}`,!n1)}
@@ -4755,7 +4752,7 @@ const card=(x,i)=>{const unf=x.st!=='done'&&x.done<x.total;return`<article class
 <span class="asstat ${x.st}">${x.st==='done'?'✓ Done':x.st==='prog'?'In progress':'Not started'}<i>${x.done} of ${x.total} steps${x.st!=='done'&&x.done<x.total?' · '+(x.total-x.done)+' to fill in':''}</i></span></span><span class="go">›</span></div>
 ${x.type==='job'&&!asEditing?asIcoHtml(x,'board'):''}
 ${asEditing?`<div class="astools"><button type="button" data-as="up" data-k="${x.key}" ${i===0?'disabled':''} aria-label="Move up">↑</button><button type="button" data-as="down" data-k="${x.key}" ${i===it.length-1?'disabled':''} aria-label="Move down">↓</button><button type="button" data-as="type" data-k="${x.key}">${x.type==='ppm'?'🔧 Make it a job':'📋 Make it an inspection'}</button><button type="button" class="rm" data-as="rm" data-k="${x.key}">Remove</button></div>`:''}</article>`;};
-return`<div class="ashero board"><div class="astop"><button type="button" class="asnav" data-as="home" aria-label="Back to Home">‹ Back</button><span class="astag">✨ Assisted</span>${it.length?`<button type="button" class="asnav" data-as="edit">${asEditing?'Done':'✎ Arrange'}</button>`:''}</div>
+return`<div class="ashero board"><div class="astop"><button type="button" class="asnav" data-as="home" aria-label="Back to Home">‹ Back</button><span class="astag">✨ Job board view</span>${it.length?`<button type="button" class="asnav" data-as="edit">${asEditing?'Done':'✎ Arrange'}</button>`:''}</div>
 <div class="ashrow">${asRing(tot?sum/tot:0,64,it.length?Math.round(100*(tot?sum/tot:0))+'%':'–')}<div><h1>Today’s jobs</h1><p>${it.length?`${nj?nj+' job'+(nj>1?'s':''):''}${nj&&ni?' · ':''}${ni?ni+' inspection'+(ni>1?'s':''):''} · ${done} done`:'Nothing on the board yet'}</p></div></div>
 <div role="button" tabindex="0" class="asstrip" data-as="capture"><span><i>🏭</i><b>${esc([f.client,f.site].filter(Boolean).join(' · ')||'Pick the site')}</b></span><span><i>🪪</i><b>${esc(f.permit?'Permit '+f.permit:'No permit yet')}</b></span>${team.length?`<span><i>👷</i><b>${esc(team.slice(0,3).join(', '))}${team.length>3?' +'+(team.length-3):''}</b></span>`:''}<em>Edit ›</em></div></div>
 <div class="aspad">
@@ -4769,7 +4766,7 @@ ${qsInl?`<div class="asqshold" aria-label="Camera"></div>`:asBusyOn?`<div class=
 </div>
 ${it.length&&!qsInl?`<div class="asfoot">${left.length?`<button type="button" class="asprimary wait" data-as="nextleft"><b>${left.reduce((a,x)=>a+x.left.length,0)} must-do step${left.reduce((a,x)=>a+x.left.length,0)>1?'s':''} left</b><small>Tap to go to the next one</small></button>`:`<button type="button" class="asprimary" data-as="saveall"><b>Send report</b><small>${[nj&&nj+' job'+(nj>1?'s':''),ni&&ni+' inspection'+(ni>1?'s':'')].filter(Boolean).join(' + ')} – one report</small></button>`}</div>`:''}`;}
 async function asNewClassic(strict){if(!strict&&!jobDraftHas()&&ppmDraftHas()){openWorking('ppm');return;}if(!(mode==='new'&&kind==='job')&&jobDraftHas())await parkStored('job');openWorking('job');maybeStart();}
-async function asLeaveSession(){if(!asS)return true;if(!await ask('You have an assisted report on the go. Start a new one? The one on the go is kept under “On this phone”.','Start new','Keep going'))return false;
+async function asLeaveSession(){if(!asS)return true;if(!await ask('You have a job board report on the go. Start a new one? The one on the go is kept under “On this phone”.','Start new','Keep going'))return false;
 asFlush();if(jobDraftHas())await parkStored('job');if(ppmDraftHas())await parkStored('ppm');asEnd();return true;}
 async function asStart(){asPick('assist');if(asS){asOpenSession();return;}
 if(jobDraftHas())await parkStored('job');if(ppmDraftHas())await parkStored('ppm');
@@ -4798,13 +4795,13 @@ return h.st==='ok'?`<small class="ashv ok">🗂 Saved to asset${pt}</small>`:h.s
 function asSortFailed(n,why){asCapturing=false;asBusyOn=null;clearInterval(asBusyT);asSortSum='';if(!asS)return;asS.sum='';asS.note='Couldn’t sort these '+n+' pages into jobs'+(why?' ('+why+')':'')+' – try again. Your pages are kept: tap “Scan more tickets”, then Done.';asSave();asShow('board');}
 function asScanFailed(m){asCapturing=false;asBusyOn=null;clearInterval(asBusyT);if(!asS)return;asS.note='The tickets couldn’t be read'+(m?' ('+m+')':'')+'. Try the scan again when you have signal – or use Manual for today.';asSave();
 asShow('board');}
-const AS_J1=k=>XJ_TEXT.concat(['status','checks','ticketx','tkScanned','tested','testedHow','handback','notTestedWhy','tStart','tFinish']).includes(k)||/^type_/.test(k)||/^(pDesc|pNo|pQty)\d+$/.test(k);
+const AS_J1=k=>XJ_TEXT.concat(['status','checks','ticketx','tkScanned','tested','testedHow','handback','notTestedWhy','tStart','tFinish']).includes(k)||/^type_/.test(k)||/^(pDesc|pNo|pQty|pBin)\d+$/.test(k);
 function asJobPhotos(n){const a=[];for(let i=0;i<N;i++){if(!state.photos[i])continue;const t=+((form['pj'+i]||{}).value||1)||1;if(t===n)a.push(i);}return a;}
 async function asRemoveJob(n){if(kind!=='job'||mode!=='new')await partSwitch('job',{quiet:true});save(true);const f=collect();
-const jobs=[{}];Object.keys(f).forEach(k=>{if(AS_J1(k)&&k!=='area')jobs[0][k.replace(/^pDesc/,'pd').replace(/^pNo/,'pn').replace(/^pQty/,'pq')]=f[k];});
+const jobs=[{}];Object.keys(f).forEach(k=>{if(AS_J1(k)&&k!=='area')jobs[0][k.replace(/^pDesc/,'pd').replace(/^pNo/,'pn').replace(/^pQty/,'pq').replace(/^pBin/,'pb')]=f[k];});
 for(let m=2;m<=XJ_MAX;m++){const pre='j'+m+'_';if(!((pre+'machine')in f))break;const o={};Object.keys(f).forEach(k=>{if(k.indexOf(pre)===0)o[k.slice(pre.length)]=f[k];});jobs.push(o);}
 jobs.splice(n-1,1);if(!jobs.length)jobs.push({});const g={};Object.keys(f).forEach(k=>{if((!AS_J1(k)||k==='area')&&!/^j\d_/.test(k))g[k]=f[k];});
-Object.keys(jobs[0]).forEach(k=>{const kk=k.replace(/^pd(\d+)$/,'pDesc$1').replace(/^pn(\d+)$/,'pNo$1').replace(/^pq(\d+)$/,'pQty$1');if(AS_J1(kk)&&kk!=='area')g[kk]=jobs[0][k];});
+Object.keys(jobs[0]).forEach(k=>{const kk=k.replace(/^pd(\d+)$/,'pDesc$1').replace(/^pn(\d+)$/,'pNo$1').replace(/^pq(\d+)$/,'pQty$1').replace(/^pb(\d+)$/,'pBin$1');if(AS_J1(kk)&&kk!=='area')g[kk]=jobs[0][k];});
 jobs.slice(1).forEach((o,i)=>{Object.keys(o).forEach(k=>{if(k!=='_shut')g['j'+(i+2)+'_'+k]=o[k];});});
 const gone=asJobPhotos(n);gone.forEach(i=>{state.photos[i]=null;if(state.photoIds)state.photoIds[i]=null;if(state.photoOrig)state.photoOrig[i]=null;g['cap'+i]='';g['pj'+i]='';});
 for(let i=0;i<N;i++){const k='pj'+i;if(!(k in g)||gone.includes(i))continue;const t=+(g[k]||1)||1;if(t===n)g[k]='';else if(t>n)g[k]=String(t-1);}
@@ -5971,7 +5968,7 @@ try{const sv=save;save=function(now){const r=sv.apply(this,arguments);try{const 
 try{const cd=clearDraft;clearDraft=function(){try{if(localStorage.getItem(KEY))dlog('draft','Job draft cleared from the phone');}catch(e){}return cd.apply(this,arguments);};}catch(e){}
 try{const cp=clearPpmDraft;clearPpmDraft=function(){try{if(localStorage.getItem(PPMKEY))dlog('draft','PPM draft cleared from the phone');}catch(e){}return cp.apply(this,arguments);};}catch(e){}
 try{const sw=sweepEmptyDrafts;sweepEmptyDrafts=async function(){const r=await sw.apply(this,arguments);try{if(r)dlog('draft','Empty-draft sweep removed an empty draft / parked draft (nothing filled in)');}catch(e){}return r;};}catch(e){}
-try{const ad=asDropEmpty_;asDropEmpty_=async function(){const r=await ad.apply(this,arguments);try{if(r)dlog('draft','Empty job board / Assisted session dropped (nothing scanned, typed or added)');}catch(e){}return r;};}catch(e){}
+try{const ad=asDropEmpty_;asDropEmpty_=async function(){const r=await ad.apply(this,arguments);try{if(r)dlog('draft','Empty job board dropped (nothing scanned, typed or added)');}catch(e){}return r;};}catch(e){}
 try{const pk=parkStored;parkStored=async function(k){const r=await pk.apply(this,arguments);try{dlog('draft','Draft parked on the phone ('+k+')');}catch(e){}return r;};}catch(e){}
 try{const sn=submitNew;submitNew=async function(item){try{const f=item&&item.fields||{};dlog('outbox','Report queued to send',{kind:item&&item.kind||'job',client:f.client,site:f.site,photos:(item&&item.photos||[]).filter(Boolean).length,videos:(item&&item.videos||[]).length});}catch(e){}return sn.apply(this,arguments);};}catch(e){}
 try{const ro=runOutbox;runOutbox=function(){const p=ro.apply(this,arguments);try{Promise.resolve(p).then(o=>{try{if(!o)return;const s=Object.keys(o.sent||{}),f=Object.keys(o.failed||{}),l=Object.keys(o.later||{});
@@ -5979,10 +5976,10 @@ if(s.length||f.length||l.length||o.net)dlog('outbox','Outbox run: '+s.length+' s
 try{const rt=readTicket;readTicket=async function(){const t0=Date.now();try{const r=await rt.apply(this,arguments);try{const txt=r&&(r.text||r.raw||'')||'';dlog('scan','Ticket read on the phone ('+(Date.now()-t0)+' ms)',{text:String(txt).slice(0,300),wo:r&&r.wo,asset:r&&(r.asset||r.machine),motor:r&&r.motor,confidence:r&&r.confidence});}catch(e){}return r;}
 catch(e){try{dlog('error','Ticket read failed: '+String(e&&e.message||e));}catch(x){}throw e;}};}catch(e){}
 try{const asc=asScanned;asScanned=async function(items,skipped){const r=await asc.apply(this,arguments);try{
-dlog('sort','Assisted scan sorted into jobs',{pages:(items||[]).length,skipped:(skipped||[]).map(x=>({page:x.page,why:x.why})),
+dlog('sort','Job board scan sorted into jobs',{pages:(items||[]).length,skipped:(skipped||[]).map(x=>({page:x.page,why:x.why})),
 read:(items||[]).map(j=>{const p=j.parsed||{};return{wo:p.wo,assets:(p.assets||[]).map(a=>a&&(a.name||a.asset||a.tag||a.motor)).slice(0,5),ok:p.ok,why:p.why||p.reason};}),
 board:asS?asItems().items.map(x=>({key:x.key,st:x.st,title:x.title||x.label})):null,summary:asS&&asS.sum,note:asS&&asS.note});}catch(e){}return r;};}catch(e){}
-try{const asf=asSortFailed;asSortFailed=function(n,why){try{dlog('sort','Assisted sort failed for '+n+' pages',{why:why});}catch(e){}return asf.apply(this,arguments);};}catch(e){}
+try{const asf=asSortFailed;asSortFailed=function(n,why){try{dlog('sort','Job board sort failed for '+n+' pages',{why:why});}catch(e){}return asf.apply(this,arguments);};}catch(e){}
 try{dlLoad_().then(()=>{let st='';try{st=(navigator.standalone?'home-screen app':'browser');}catch(e){}
 dlog('app','App started – version '+(window.MAYDAY_VER||'?'),{ua:navigator.userAgent,mode:st,online:navigator.onLine,admin:!!adminTok(),screen:screen.width+'x'+screen.height});});}catch(e){}
 function dlGs_(fn,a,r,err,ms){try{if(/^(adminUnlock|unlockCode|checkPin|adminLeave)$/.test(fn))a=[fn];if(DL_SKIP.test(fn)&&!err)return;
@@ -6122,6 +6119,65 @@ background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(14px) saturate(1.4
 @media print{#vbRoot{display:none!important}}
 `;document.head.appendChild(st);}catch(e){}
 setTimeout(vbSync_,300);
+const WB_DEF={requested:'Work Requested',workDone:'Work Carried Out',cause:'Root Cause / Issues Found'};
+const WB_MAXX=8;
+function wbIsHidden(f,pre,id){try{if(!WB_DEF[id])return false;let o=f[pre+'workBoxes'];if(typeof o==='string')o=o?JSON.parse(o):null;return!!(o&&Array.isArray(o.hide)&&o.hide.indexOf(id)>=0);}catch(e){return false;}}
+function wbInps(){return[...document.querySelectorAll('#form input[type=hidden][name$="workBoxes"]')];}
+function wbGridOf(inp){return inp&&inp.parentElement?inp.parentElement.querySelector(':scope>.grid'):null;}
+function wbInpOf(el){const g=el.closest('.grid');return g&&g.parentElement?g.parentElement.querySelector(':scope>input[type=hidden][name$="workBoxes"]'):null;}
+function wbGet(inp){let o=null;try{o=inp&&inp.value?JSON.parse(inp.value):null;}catch(e){o=null;}if(!o||typeof o!=='object')o={};
+return{labels:(o.labels&&typeof o.labels==='object'&&!Array.isArray(o.labels))?o.labels:{},hide:Array.isArray(o.hide)?o.hide.filter(x=>WB_DEF[x]):[],order:Array.isArray(o.order)?o.order.map(String):[],
+extra:(Array.isArray(o.extra)?o.extra:[]).filter(x=>x&&x.id).slice(0,WB_MAXX).map(x=>({id:String(x.id),label:String(x.label||''),text:String(x.text||'')}))};}
+function wbPut(inp,st){const o={};if(Object.keys(st.labels).length)o.labels=st.labels;if(st.hide.length)o.hide=st.hide;if(st.order.length)o.order=st.order;if(st.extra.length)o.extra=st.extra;
+inp.value=Object.keys(o).length?JSON.stringify(o):'';inp.dispatchEvent(new Event('input',{bubbles:true}));}
+function wbIds(st){const ids=Object.keys(WB_DEF).filter(k=>st.hide.indexOf(k)<0).concat(st.extra.map(x=>x.id));const out=[];st.order.forEach(i=>{if(ids.indexOf(i)>=0&&out.indexOf(i)<0)out.push(i);});ids.forEach(i=>{if(out.indexOf(i)<0)out.push(i);});return out;}
+function wbLabelOf(st,id){if(WB_DEF[id])return String(st.labels[id]||'').trim()||WB_DEF[id];const x=st.extra.find(e=>e.id===id);return(x&&x.label.trim())||'Extra notes';}
+function wbLabelText(f,txt){const lab=f.querySelector(':scope>label');if(!lab)return;let n=[...lab.childNodes].find(c=>c.nodeType===3);if(!n){n=document.createTextNode('');lab.insertBefore(n,lab.firstChild);}if(n.nodeValue!==txt)n.nodeValue=txt;}
+function wbPaint(inp,keepEdit){const grid=wbGridOf(inp);if(!grid)return;const st=wbGet(inp);const edit=!!keepEdit&&grid.dataset.wbedit==='1';
+grid.dataset.wbedit=edit?'1':'0';grid.classList.toggle('wbedit',edit);
+grid.querySelectorAll(':scope>.wbx,:scope>.wbfoot').forEach(x=>x.remove());grid.querySelectorAll(':scope>.f>.wbbar').forEach(x=>x.remove());
+Object.keys(WB_DEF).forEach(k=>{const f=grid.querySelector(':scope>[data-wb="'+k+'"]');if(!f)return;f.classList.toggle('wbgone',st.hide.indexOf(k)>=0);wbLabelText(f,wbLabelOf(st,k));});
+st.extra.forEach(x=>{const f=document.createElement('div');f.className='f full wbx';f.dataset.wb=x.id;
+f.innerHTML='<label></label><div class="micwrap"><textarea class="wbta"></textarea><button type="button" class="micbtn no-print" data-mic="wbx" aria-label="Dictate">🎤</button></div>';
+f.querySelector('label').textContent=wbLabelOf(st,x.id);f.querySelector('textarea').value=x.text;grid.appendChild(f);});
+const ids=wbIds(st);ids.forEach(id=>{const f=grid.querySelector(':scope>[data-wb="'+id+'"]');if(f)grid.appendChild(f);});
+if(edit){ids.forEach((id,i)=>{const f=grid.querySelector(':scope>[data-wb="'+id+'"]');if(!f)return;const bar=document.createElement('div');bar.className='wbbar no-print';
+bar.innerHTML='<input type="text" class="wbl" maxlength="60" aria-label="Box name" autocomplete="off"><button type="button" data-wbact="up" aria-label="Move up"'+(i?'':' disabled')+'>▲</button><button type="button" data-wbact="down" aria-label="Move down"'+(i<ids.length-1?'':' disabled')+'>▼</button><button type="button" data-wbact="del" class="wbdel" aria-label="Remove this box">🗑</button>';
+bar.querySelector('.wbl').value=wbLabelOf(st,id);f.insertBefore(bar,f.firstChild);});
+const foot=document.createElement('div');foot.className='wbfoot no-print';
+const back=Object.keys(WB_DEF).filter(k=>st.hide.indexOf(k)>=0);
+foot.innerHTML=(st.extra.length<WB_MAXX?'<div class="wbnew"><input type="text" class="wbnn" maxlength="60" placeholder="Name of a new box, e.g. Parts they asked for" autocomplete="off"><button type="button" data-wbact="add">＋ Add box</button></div>':'<p class="shint">8 extra boxes is the most.</p>')+
+(back.length?'<div class="wbback"><span>Put back:</span>'+back.map(k=>'<button type="button" data-wbact="back" data-k="'+k+'">'+esc(WB_DEF[k])+'</button>').join('')+'</div>':'')+'<button type="button" class="wbdone" data-wbact="done">✓ Done editing</button>';
+grid.appendChild(foot);}
+wbPens();}
+function wbPens(){wbInps().forEach(inp=>{const grid=wbGridOf(inp);if(!grid)return;const edit=grid.dataset.wbedit==='1';const host=inp.parentElement.matches('[data-xpart="work"]')?inp.parentElement:inp.closest('section');if(!host)return;let b=host.querySelector('.wbpen');
+if(!b){b=document.createElement('button');b.type='button';b.className='wbpen no-print';
+const sec=host;const sub=inp.parentElement.matches('[data-xpart="work"]')?inp.parentElement.querySelector(':scope>.xjsub'):null;
+if(sub){b.classList.add('inl');sub.appendChild(b);}else if(sec){const info=sec.querySelector(':scope>.secinfo');if(info)info.after(b);else sec.appendChild(b);}else return;}
+b.textContent=edit?'✓':'✏️';b.title=edit?'Finish editing the boxes':'Edit the boxes';b.setAttribute('aria-label',edit?'Finish editing the boxes':'Edit the Work done boxes');b.classList.toggle('on',edit);});}
+function wbPaintAll(){wbInps().forEach(i=>{const g=wbGridOf(i);if(g)g.dataset.wbedit='0';wbPaint(i,false);});}
+function wbPenInp(b){const sec=b.closest('[data-xpart="work"]')||b.closest('section');return sec?sec.querySelector('input[type=hidden][name$="workBoxes"]'):null;}
+document.addEventListener('click',async e=>{
+const pen=e.target.closest('.wbpen');if(pen){e.preventDefault();const inp=wbPenInp(pen);const g=wbGridOf(inp);if(!g)return;g.dataset.wbedit=g.dataset.wbedit==='1'?'0':'1';wbPaint(inp,true);if(g.dataset.wbedit==='1'){const f=g.querySelector('.wbl');if(f)setTimeout(()=>{try{g.scrollIntoView({block:'nearest'});}catch(_){}},30);}return;}
+const b=e.target.closest('[data-wbact]');if(!b)return;e.preventDefault();const inp=wbInpOf(b);if(!inp)return;const grid=wbGridOf(inp);const st=wbGet(inp);const act=b.dataset.wbact;
+const box=b.closest('.f');const id=box&&box.dataset.wb;
+if(act==='done'){grid.dataset.wbedit='0';wbPaint(inp,true);return;}
+if(act==='up'||act==='down'){const ids=wbIds(st);const i=ids.indexOf(id),j=act==='up'?i-1:i+1;if(i<0||j<0||j>=ids.length)return;const t=ids[i];ids[i]=ids[j];ids[j]=t;st.order=ids;wbPut(inp,st);wbPaint(inp,true);return;}
+if(act==='back'){st.hide=st.hide.filter(k=>k!==b.dataset.k);wbPut(inp,st);wbPaint(inp,true);return;}
+if(act==='add'){const nn=grid.querySelector('.wbnn');const label=String(nn&&nn.value||'').replace(/\s+/g,' ').trim().slice(0,60);if(st.extra.length>=WB_MAXX)return;
+let n=1;while(st.extra.some(x=>x.id==='x'+n))n++;st.extra.push({id:'x'+n,label:label||'Extra notes',text:''});st.order=wbIds(st);wbPut(inp,st);wbPaint(inp,true);
+const ta=grid.querySelector('[data-wb="x'+n+'"] textarea');if(ta)setTimeout(()=>{try{ta.focus();}catch(_){}},30);return;}
+if(act==='del'){if(!id)return;const ta=box.querySelector('textarea');const has=!!(ta&&String(ta.value||'').trim());
+if(has&&!(await ask('This box has text in it. Remove it and the text?','Remove','Keep')))return;
+if(WB_DEF[id]){if(ta&&ta.value){ta.value='';ta.dispatchEvent(new Event('input',{bubbles:true}));}if(st.hide.indexOf(id)<0)st.hide.push(id);delete st.labels[id];}
+else st.extra=st.extra.filter(x=>x.id!==id);
+st.order=st.order.filter(x=>x!==id);wbPut(inp,st);wbPaint(inp,true);}});
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.closest)return;
+if(t.classList.contains('wbl')){const box=t.closest('.f'),inp=wbInpOf(t);if(!box||!inp)return;const st=wbGet(inp);const id=box.dataset.wb;const v=t.value.replace(/\s+/g,' ').trim().slice(0,60);
+if(WB_DEF[id]){if(v&&v!==WB_DEF[id])st.labels[id]=v;else delete st.labels[id];}else{const x=st.extra.find(e2=>e2.id===id);if(x)x.label=v;}
+wbPut(inp,st);const lab=box.querySelector(':scope>label');if(lab&&box.classList.contains('wbx'))lab.textContent=v||'Extra notes';else wbLabelText(box,v||WB_DEF[id]);return;}
+if(t.classList.contains('wbta')){const box=t.closest('.f'),inp=wbInpOf(t);if(!box||!inp)return;const st=wbGet(inp);const x=st.extra.find(e2=>e2.id===box.dataset.wb);if(x){x.text=t.value;wbPut(inp,st);}}},true);
+try{wbPaintAll();}catch(e){}
 function showHowto(force){
 if(!force){try{if(localStorage.getItem(HOWTO_KEY))return;}catch(e){return;}if(window.__demo&&!/[?&]howto=1/.test(location.search))return;}
 let el=$('howto');
