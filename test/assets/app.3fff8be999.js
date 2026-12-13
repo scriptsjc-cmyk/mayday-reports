@@ -4875,8 +4875,21 @@ ${brief?`<div class="asbrow"><button type="button" class="asbrief" data-as="brie
 ${miss.setup?`<button type="button" class="asneed" data-as="capture">❗ ${esc(miss.setup.map(lab).join(', '))} – fill in on the set-up page ›</button>`:''}</div>
 <div class="astiles">${tiles.join('')}</div>
 ${x.st==='done'?`<div class="asdone">✓ This job is ready${x.next?`<button type="button" data-as="openn" data-k="${x.next.key}">Next: ${esc(x.next.name)} ›</button>`:`<button type="button" data-as="board">Back to the board – Send report ›</button>`}</div>`:''}`;}
+const AS_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function asBoardLineText(){const fm=kind==='ppm'?pform:form;const g=n=>{const e=fm.elements[n];return String((e&&e.value)||'').trim();};
+const d=g('date');const m=d.match(/^(\d{4})-(\d{2})-(\d{2})$/);const ds=m?(+m[3])+' '+AS_MON[+m[2]-1]:d;
+const c=g('client'),si=g('site'),pn=g('permit');
+if(!c&&!si)return{none:true,t:'No client / site yet'+(ds?' · '+ds:'')};
+return{none:false,t:[c,si,ds,pn?'Permit '+pn:''].filter(Boolean).join(' · ')};}
+function asBoardLinePaint(on){let el=$('asBoardLine');
+if(!on){if(el)el.hidden=true;return;}
+if(!el){el=document.createElement('div');el.id='asBoardLine';el.className='asbline no-print';}
+const steps=$('asSteps');const fm=kind==='ppm'?pform:form;const anchor=steps&&steps.parentElement&&fm.contains(steps)?steps:(fm.querySelector('fieldset'));
+if(anchor&&el.previousElementSibling!==anchor)anchor.after(el);
+const L=asBoardLineText();const h=`<span class="asbltxt${L.none?' none':''}">${L.none?'⚠️ ':'🏭 '}${esc(L.t)}</span><button type="button" data-as="capture">${L.none?'Set up on board ›':'Edit on board ›'}</button>`;
+if(el.__h!==h){el.innerHTML=h;el.__h=h;}el.hidden=false;}
 function asBody(x){const B=document.body.classList;const j=!!(x&&x.type==='job'&&kind==='job');const sh=j&&asS?(asS.sheet||''):'';
-B.toggle('asjob',j);try{teamPlace();}catch(e){}B.toggle('asins',!!(x&&x.type==='ppm'&&kind==='ppm'));B.toggle('assh',!!sh);Object.keys(AS_SH).forEach(k=>B.toggle('assh-'+k,sh===k));B.remove('asfparts','asfpics');
+B.toggle('asjob',j);try{teamPlace();}catch(e){}B.toggle('asins',!!(x&&x.type==='ppm'&&kind==='ppm'));B.toggle('assh',!!sh);Object.keys(AS_SH).forEach(k=>B.toggle('assh-'+k,sh===k));B.remove('asfparts','asfpics');const asbOn=!!(x&&asS&&asS.screen==='job'&&!asScreen&&mode==='new');B.toggle('asb',asbOn);try{asBoardLinePaint(asbOn);}catch(e){}
 if(j){const t=$('partsTable');const sc=t&&t.closest('section');if(sc)sc.classList.add('jparts');const w=document.querySelector('#job1Panel .jpbody>section[data-step="2"]:not(#jobSec)');if(w)w.classList.add('jwrite');xjNtwSync();}
 asSheetBar(sh,x);}
 function asSheetBar(sh,x){let b=$('asSheetBar');if(!sh||!x){if(b)b.hidden=true;return;}
