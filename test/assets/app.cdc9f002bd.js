@@ -4837,10 +4837,10 @@ return x?Object.assign(x,{of:R.items.length,pos:R.items.indexOf(x)+1,next:R.item
 function asStepsPaint(force){let el=$('asSteps');const on=!!(asS&&asS.screen==='job'&&asS.cur&&mode==='new'&&!asScreen);
 if(!on){asBody(null);if(el){el.hidden=true;el.innerHTML='';}asStepSig='';return;}
 const x=asCurItem();if(!x||(x.type==='job')!==(kind==='job')){asBody(null);if(el)el.hidden=true;return;}asBody(x);
-if(!el){el=document.createElement('div');el.id='asSteps';el.className='assteps no-print';}el.classList.toggle('r8',x.type==='job');
+if(!el){el=document.createElement('div');el.id='asSteps';el.className='assteps no-print';}el.classList.toggle('r8',x.type==='job'||x.type==='ppm');
 const fm=kind==='ppm'?pform:form;const anchor=$(kind==='ppm'?'pTabTop':'tabTop')||fm.querySelector('fieldset');if(anchor&&el.nextElementSibling!==anchor)anchor.before(el);
 const many=x.steps.length>9&&x.steps.filter(s=>s.item).length>6;let list=x.steps;let more=0;if(many){const it=x.steps.filter(s=>s.item);const firstOpen=it.filter(s=>!s.done).slice(0,6);more=it.length-firstOpen.length;list=x.steps.filter(s=>!s.item||firstOpen.includes(s));}
-const html=x.type==='job'?asJobScreenHtml(x):`<div class="ashd2"><button type="button" class="asback" data-as="board">‹ Job board</button>${x.type==='job'?asIcoHtml(x,'job'):`<span>Inspection ${x.pos||''}${x.of?' of '+x.of:''}</span>`}</div>
+const html=x.type==='job'?asJobScreenHtml(x):x.type==='ppm'?asInsScreenHtml(x):`<div class="ashd2"><button type="button" class="asback" data-as="board">‹ Job board</button>${x.type==='job'?asIcoHtml(x,'job'):`<span>Inspection ${x.pos||''}${x.of?' of '+x.of:''}</span>`}</div>
 <div class="astitle">${asRing(x.pct,56,x.st==='done'?'✓':x.done+'/'+x.total)}<div><b>${esc(x.name)}</b><small>${esc([x.wo&&'WO '+x.wo,x.mno].filter(Boolean).join(' · '))}${x.type==='ppm'?' · 📋 Inspection':' · 🔧 Job '+(x.pos||'')+(x.of?' of '+x.of:'')}</small></div></div>
 ${x.want?`<p class="aswant2"${x.type==='job'?' data-as="brief"':''}>${esc(String(x.want).slice(0,260))}</p>${x.type==='job'?'<button type="button" class="asmore no-print" data-as="brief" hidden>More ›</button>':''}`:''}
 ${x.type==='job'&&chkRead((form.elements[(x.n>1?'j'+x.n+'_':'')+'checks']||{}).value)?`<button type="button" class="asbrief" data-as="brief"><span>🧭</span><span><b>Briefing</b><small>What the ticket asks, the steps, parts, last time on this asset – and ask a question</small></span><span class="go">›</span></button>`:''}
@@ -4888,16 +4888,40 @@ const steps=$('asSteps');const fm=kind==='ppm'?pform:form;const anchor=steps&&st
 if(anchor&&el.previousElementSibling!==anchor)anchor.after(el);
 const L=asBoardLineText();const h=`<span class="asbltxt${L.none?' none':''}">${L.none?'⚠️ ':'🏭 '}${esc(L.t)}</span><button type="button" data-as="capture">${L.none?'Set up on board ›':'Edit on board ›'}</button>`;
 if(el.__h!==h){el.innerHTML=h;el.__h=h;}el.hidden=false;}
-function asBody(x){const B=document.body.classList;const j=!!(x&&x.type==='job'&&kind==='job');const sh=j&&asS?(asS.sheet||''):'';
-B.toggle('asjob',j);try{teamPlace();}catch(e){}B.toggle('asins',!!(x&&x.type==='ppm'&&kind==='ppm'));B.toggle('assh',!!sh);Object.keys(AS_SH).forEach(k=>B.toggle('assh-'+k,sh===k));B.remove('asfparts','asfpics');const asbOn=!!(x&&asS&&asS.screen==='job'&&!asScreen&&mode==='new');B.toggle('asb',asbOn);try{asBoardLinePaint(asbOn);}catch(e){}
+const AS_ISH={info:['✏️','Inspection info','Asset, work order and task'],check:['📋','Result','OK / Issue / Not done'],write:['✍️','Write up / notes','Result, issues and notes'],parts:['🔩','Parts','Parts used on this inspection'],pics:['📷','Photos','Photos of any issues'],fin:['🏁','Finish','Your name']};
+function asInsJob(x){const live=(pjobs||[]).filter(jobHas);return(x&&x.n>=0&&live[x.n])||(pjobs||[]).find(y=>y.k===asCurK)||null;}
+function asInsScreenHtml(x){const j=asInsJob(x)||{};const st=id=>x.steps.find(s=>s.id===id)||null;
+const tile=(o)=>`<button type="button" class="astile${o.done?' on':''}${o.need?' need':''}${o.wide?' wide':''}" data-as="${o.as}"${o.sh?` data-sh="${o.sh}"`:''} data-k="${x.key}" data-from="job" aria-label="${esc(o.aria||o.t)}"><span class="atic">${o.ic}</span><span class="att"><b>${esc(o.t)}</b><small>${esc(o.sub||'')}</small></span><span class="atst">${o.done?'✓':o.count?`<em>${o.count}</em>`:o.need?'!':''}</span></button>`;
+const c=j.checks&&j.checks.items&&j.checks.items.length?j.checks:null;let cc=null;try{cc=c?chkCount(c):null;}catch(e){}
+const iss=(j.issues||[]).filter(i=>{try{return issHas(i);}catch(e){return true;}});
+const nph=iss.reduce((a,i)=>a+((i.photos||[]).filter(Boolean).length),0);
+const np=(j.parts||[]).filter(p=>{try{return partHas(p);}catch(e){return true;}}).length;
+const res=j.result||'';const resT={ok:'OK',issue:'Issue',notdone:'Not done',fixed:'Fixed'}[res]||'';
+const by=String(pform.completedBy&&pform.completedBy.value||'').trim();
+const sId=st('id');
+const tiles=[
+tile({as:'isheet',sh:'info',ic:'✏️',t:'Inspection info',done:!!(sId&&sId.done),need:!!(sId&&!sId.done),sub:[j.wo&&'WO '+j.wo,j.motor||j.asset].filter(Boolean).join(' · ')||'Work order, asset, task'}),
+c?tile({as:'ichk',ic:'☑️',t:'Check sheet',done:!!(cc&&cc.done>=cc.all),need:!!(cc&&cc.bad),count:cc&&cc.done<cc.all?cc.done+'/'+cc.all:'',sub:cc?cc.done+' of '+cc.all+' checked':'Each check: OK / Issue'}):'',
+tile({as:'isheet',sh:'check',ic:'📋',t:'Result',done:!!resT,sub:resT||'OK / Issue / Not done'}),
+tile({as:'isheet',sh:'write',ic:'✍️',t:'Write up / notes',done:!!(String(j.note||'').trim()||iss.length),sub:iss.length?iss.length+' issue'+(iss.length>1?'s':''):String(j.note||'').trim()?String(j.note).slice(0,40):'Issues and notes'}),
+tile({as:'isheet',sh:'parts',ic:'🔩',t:'Parts',count:np||0,sub:np?np+' added':'None yet'}),
+tile({as:'isheet',sh:'pics',ic:'📷',t:'Photos',count:nph||0,sub:nph?nph+' photo'+(nph>1?'s':''):'Photos of any issues'}),
+tile({as:'isheet',sh:'fin',ic:'🏁',t:'Finish',done:!!by,need:!by,sub:by||'Sign off with your name'})].filter(Boolean);
+return`<div class="ascardtop"><div class="ashd2"><button type="button" class="asback" data-as="board">‹ Job board</button><span>Inspection ${x.pos||''}${x.of?' of '+x.of:''}</span></div>
+<div class="astitle">${asRing(x.pct,52,x.st==='done'?'✓':x.done+'/'+x.total)}<div><b>${esc(x.name)}</b><small>${esc([x.wo&&'WO '+x.wo,x.mno].filter(Boolean).join(' · '))} · 📋 Inspection</small></div></div>
+${x.want?`<p class="aswant2">${esc(String(x.want).slice(0,220))}</p>`:''}</div>
+<div class="astiles">${tiles.join('')}</div>
+${x.st==='done'?`<div class="asdone">✓ This inspection is ready${x.next?`<button type="button" data-as="openn" data-k="${x.next.key}">Next: ${esc(x.next.name)} ›</button>`:`<button type="button" data-as="board">Back to the board – Send report ›</button>`}</div>`:''}`;}
+function asBody(x){const B=document.body.classList;const j=!!(x&&x.type==='job'&&kind==='job');const ins=!!(x&&x.type==='ppm'&&kind==='ppm');const sh=(j||ins)&&asS?(asS.sheet||''):'';
+B.toggle('asjob',j);try{teamPlace();}catch(e){}B.toggle('asins',!!(x&&x.type==='ppm'&&kind==='ppm'));B.toggle('assh',!!sh&&j);Object.keys(AS_SH).forEach(k=>B.toggle('assh-'+k,!!sh&&j&&sh===k));B.toggle('asish',!!sh&&ins);Object.keys(AS_ISH).forEach(k=>B.toggle('asish-'+k,!!sh&&ins&&sh===k));if(ins&&sh){try{const jj=asInsJob(x);if(jj&&openK!==jj.k){openK=jj.k;renderJobs();}}catch(e){}}B.remove('asfparts','asfpics');const asbOn=!!(x&&asS&&asS.screen==='job'&&!asScreen&&mode==='new');B.toggle('asb',asbOn);try{asBoardLinePaint(asbOn);}catch(e){}
 if(j){const t=$('partsTable');const sc=t&&t.closest('section');if(sc)sc.classList.add('jparts');const w=document.querySelector('#job1Panel .jpbody>section[data-step="2"]:not(#jobSec)');if(w)w.classList.add('jwrite');xjNtwSync();}
-asSheetBar(sh,x);}
-function asSheetBar(sh,x){let b=$('asSheetBar');if(!sh||!x){if(b)b.hidden=true;return;}
+asSheetBar(sh,x,ins);}
+function asSheetBar(sh,x,ins){let b=$('asSheetBar');if(!sh||!x){if(b)b.hidden=true;return;}
 if(!b){b=document.createElement('div');b.id='asSheetBar';b.className='asshbar no-print';b.setAttribute('role','toolbar');document.body.appendChild(b);asVV();}
-const S=AS_SH[sh];const h=`<span class="asshi">${S[0]}</span><span class="assht"><b>${esc(S[1])}</b><small>${esc([x.name,x.wo&&'WO '+x.wo].filter(Boolean).join(' · '))}</small></span><button type="button" class="asshdone" data-as="shdone">Done</button>`;
+const S=(ins&&AS_ISH[sh])||AS_SH[sh];const h=`<span class="asshi">${S[0]}</span><span class="assht"><b>${esc(S[1])}</b><small>${esc([x.name,x.wo&&'WO '+x.wo].filter(Boolean).join(' · '))}</small></span><button type="button" class="asshdone" data-as="shdone">Done</button>`;
 if(b.__h!==h){b.innerHTML=h;b.__h=h;}b.hidden=false;asMoreCheck(b);}
 function asVV(){const vv=window.visualViewport;if(!vv)return;const f=()=>{const b=$('asSheetBar');if(b)b.style.transform=vv.offsetTop>0?'translateY('+Math.round(vv.offsetTop)+'px)':'';};vv.addEventListener('resize',f);vv.addEventListener('scroll',f);window.addEventListener('scroll',f,{passive:true});}
-async function asSheetOpen(key,what,from){if(!asS||!AS_SH[what])return;if(asS.cur!==key||asScreen||asS.screen!=='job')await asOpen(key);asS.sheet=what;asS.sheetFrom=from==='board'?'board':'job';asSave();asStepsPaint(true);window.scrollTo({top:0,behavior:'auto'});}
+async function asSheetOpen(key,what,from){if(!asS||!(AS_SH[what]||AS_ISH[what]))return;if(asS.cur!==key||asScreen||asS.screen!=='job')await asOpen(key);asS.sheet=what;asS.sheetFrom=from==='board'?'board':'job';asSave();asStepsPaint(true);window.scrollTo({top:0,behavior:'auto'});}
 function asSheetDone(){if(!asS)return;const x=asCurItem();
 if(asS.sheet==='fin'&&x&&x.type==='job'){const p=x.n>1?'j'+x.n+'_':'';const r=form.elements[p+'notTestedWhy'];if(asRadio(p+'tested')==='no'&&r&&!String(r.value||'').trim()){toast('Say why it couldn’t be tested');try{r.focus({preventScroll:true});}catch(e){}scrollToEl(r);asFlash(r.parentElement||r);return;}}
 const back=asS.sheetFrom;asS.sheet=null;asS.sheetFrom=null;asFlush();if(back==='board'){asShow('board');return;}asSave();asStepsPaint(true);window.scrollTo({top:0,behavior:'auto'});}
@@ -4954,6 +4978,8 @@ if(a==='brief'){const x=asCurItem();if(x&&x.type==='job')bfModal(x.n>1?'j'+x.n+'
 if(a==='go'){asJump(b.dataset.s);return;}
 if(a==='fparts'||a==='fpics'){if(asEditing)return;await asSheetOpen(b.dataset.k,a==='fparts'?'parts':'pics',b.dataset.from);return;}
 if(a==='sheet'){await asSheetOpen(b.dataset.k,b.dataset.sh,'job');return;}
+if(a==='isheet'){await asSheetOpen(b.dataset.k,b.dataset.sh,'job');return;}
+if(a==='ichk'){try{const x=asCurItem();const j=asInsJob(x);if(j)chkOpenPpm(j.k);}catch(e){}return;}
 if(a==='shdone'||a==='unfocus'){asSheetDone();return;}
 if(a==='godb'){asGoDb();return;}
 if(a==='tick'){const x=asCurItem();if(!x)return;const t=asS.ticks[x.key]||(asS.ticks[x.key]={});if(t[b.dataset.s])delete t[b.dataset.s];else t[b.dataset.s]=1;asSave();asStepsPaint(true);return;}});
