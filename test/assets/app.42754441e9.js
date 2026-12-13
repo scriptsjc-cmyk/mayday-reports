@@ -403,7 +403,7 @@ function clearHidden(fm){fm.querySelectorAll('input[type=hidden][name]').forEach
 function fill(fields){form.reset();clearHidden(form);xjBuild(fields);if(form.asset&&form.asset.dataset)delete form.asset.dataset.hist;histLast='';form.querySelectorAll('input,select,textarea').forEach(el=>{if(!el.name||el.type==='file')return;const v=fields&&fields[el.name];if(v===undefined)return;
 if(el.type==='checkbox')el.checked=!!v;else if(el.type==='radio')el.checked=(el.value===v);else el.value=(v==null?'':(typeof v==='object'?JSON.stringify(v):v));});
 writePermitFields(form,fields||{});applyExtras(fields||{});unpackFieldExtras(form,fields||{});syncJobTypePick();syncPartsSum();syncContactVis();syncTimePh();if(typeof scheduleAssetHist==='function'&&form.asset)scheduleAssetHist(form.asset);if(typeof dbxPaint==='function')dbxPaint();setTimeout(()=>{try{opInit();}catch(e){}},0);}
-var XJ_MAX=4,XJ_TEXT=['jobNo','line','area','asset','machine','requested','workDone','cause','further','team'];
+var XJ_MAX=4,XJ_TEXT=['jobNo','line','area','asset','machine','procArea','requested','workDone','cause','further','team'];
 var xjPendPhoto={},xjOwnClick=false;
 function xjTypes(){return[...document.querySelectorAll('#jobTypeChecks input[type=checkbox]')].map(c=>[c.name,(c.closest('label')||{}).textContent||c.name]);}
 function xjCard(n){const nm=k=>'j'+n+'_'+k;
@@ -420,7 +420,8 @@ return`<div class="xjob" data-xj="${n}"><button type="button" class="xjhead"><sp
 <div class="f"><label>Job / WO no.</label><input type="text" name="${nm('jobNo')}"></div><div class="f"><label>Date</label><input type="date" name="${nm('date')}"></div>
 <div class="f"><label>Area</label><input type="text" name="${nm('area')}"></div><div class="f"><label>Line</label><input type="text" name="${nm('line')}" placeholder="e.g. 3"><small class="lnhint no-print">Just the number</small></div>
 <div class="f full"><label>Asset</label><input type="text" name="${nm('machine')}" placeholder="e.g. De-oiler outfeed belt"></div>
-<div class="f full"><label>Asset No. / Motor</label><input type="text" name="${nm('asset')}"></div>
+<div class="f"><label>Asset No. / Motor</label><input type="text" name="${nm('asset')}"></div>
+<div class="f" data-field="procArea"><label>Process area <button type="button" class="painfo no-print" data-painfo aria-label="What is the process area?">ⓘ</button></label><input type="text" name="${nm('procArea')}" list="procList" placeholder="e.g. Frying" autocomplete="off"></div>
 <div class="f full"><label>Team on Job</label><div class="checks"><label><input type="checkbox" name="${nm('sameTeam')}" checked>Same team as on the permit</label></div><input type="text" name="${nm('team')}" class="xjteam" placeholder="Who worked on this job" hidden></div>
 <div class="f"><label>Time Start</label><input type="time" name="${nm('tStart')}"></div><div class="f"><label>Time Finish</label><input type="time" name="${nm('tFinish')}"></div>
 <div class="f full"><label>Job Type</label><div class="checks">${types}</div></div>
@@ -800,7 +801,7 @@ const newPart=p=>({name:(p&&p.name)||'',partNo:(p&&(p.partNo||p.no))||'',qty:(p&
 const newIss=x=>({text:(x&&x.text)||'',status:issStatus(x&&x.status),photos:((x&&x.photos)||[null,null]).slice(0,2),photoIds:((x&&x.photoIds)||[null,null]).slice(0,2)});
 function newJob(src){src=src||{};let iss=src.issues;
 if(!iss&&(src.notes||(src.photos&&(src.photos[0]||src.photos[1]))))iss=[{text:src.notes||'',photos:src.photos,photoIds:src.photoIds,status:(src.issueStatuses&&src.issueStatuses[0])||'open'}];
-return{k:++pk,wo:src.wo||'',asset:src.asset||src.line||'',motor:src.motor||src.machine||'',task:src.task||'',note:src.note||'',extra:src.extra||'',
+return{k:++pk,wo:src.wo||'',asset:src.asset||src.line||'',motor:src.motor||src.machine||'',procArea:src.procArea||'',task:src.task||'',note:src.note||'',extra:src.extra||'',
 itype:src.itype==='visual'?'visual':src.itype===''?'':'full',ireason:src.ireason||'',issues:(iss||[]).map(newIss),
 result:src.result==='notdone'?'notdone':src.result==='issue'?'issue':'',moreOpen:!!src.moreOpen,
 parts:cleanParts(src.parts),partsOpen:!!src.partsOpen,
@@ -808,7 +809,7 @@ ticketPhoto:src.ticketPhoto||null,ticketPhotoId:src.ticketPhotoId||null,extraOpe
 function jobFromSaved(j,i,photos,ids,v,tickets,ticketIds){const per=v?PER:2,ph=n=>(photos||[])[i*per+n]||null,id=n=>(ids||[])[i*per+n]||null;
 const iss=v?(j.issues||[]).map((t,q)=>({text:t||'',status:(j.issueStatuses||[])[q],photos:[ph(q*2),ph(q*2+1)],photoIds:[id(q*2),id(q*2+1)]}))
 :((j.notes||ph(0)||ph(1))?[{text:j.notes||'',photos:[ph(0),ph(1)],photoIds:[id(0),id(1)]}]:[]);
-return newJob({wo:j.wo,asset:j.asset||j.line,motor:j.motor||j.machine,itype:j.itype||'',ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,issues:iss,
+return newJob({wo:j.wo,asset:j.asset||j.line,motor:j.motor||j.machine,procArea:j.procArea,itype:j.itype||'',ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,issues:iss,
 result:j.result,parts:j.parts,ticketPhoto:(tickets||[])[i]||null,ticketPhotoId:(ticketIds||[])[i]||null,tk:j.tk||null,checks:j.checks||null});}
 const issHas=x=>!!(String(x.text||'').trim()||x.photos[0]||x.photos[1]);
 const jobHas=j=>!j.fresh&&!!(j.wo||j.asset||j.motor||j.issues.some(issHas)||(j.parts||[]).some(partHas));
@@ -820,7 +821,7 @@ function miniHtml(j,i){const iss=j.issues.filter(issHas),n=iss.length;
 const thumbs=mode==='view'?iss.map(x=>x.photos.map(p=>isPic(p)?`<img class="mthumb" src="${safeSrc(p)}" alt="">`:isPend(p)?`<span class="mthumb ph-pending">…</span>`:'').join('')).join(''):'';
 const res=jobResult(j),badge=res==='notdone'?'Not done':res==='issue'?(n>1?n+' issues':'Issue'):res==='fixed'?'Fixed':'OK';
 return`<div class="job mini ${res==='notdone'?'r-notdone':res==='issue'?'r-issue':'r-ok'}" data-k="${j.k}"><button type="button" class="jopen">
-      <span class="jn">${i+1}</span><span class="jtxt"><b>${esc(idText(j))}</b>${j.task?`<small>${esc(j.task)}</small>`:''}${j.itype==='visual'?`<small class="jvis">👁 Visual only${j.ireason?' – '+esc(j.ireason):''}</small>`:''}${j.note?`<small>${res==='notdone'?'Not done – ':''}${esc(j.note)}</small>`:''}${iss.map((x,q)=>`<small class="jprob">${n>1?(q+1)+'. ':''}${esc(x.text||'(photo only)')}${x.status==='fixed'?' (fixed)':x.status==='temp'?' (temporary fix)':n?' (not fixed)':''}</small>`).join('')}</span>
+      <span class="jn">${i+1}</span><span class="jtxt"><b>${esc(idText(j))}</b>${j.task?`<small>${esc(j.task)}</small>`:''}${String(j.procArea||'').trim()?`<small class="jpa">Process area: ${esc(j.procArea)}</small>`:''}${j.itype==='visual'?`<small class="jvis">👁 Visual only${j.ireason?' – '+esc(j.ireason):''}</small>`:''}${j.note?`<small>${res==='notdone'?'Not done – ':''}${esc(j.note)}</small>`:''}${iss.map((x,q)=>`<small class="jprob">${n>1?(q+1)+'. ':''}${esc(x.text||'(photo only)')}${x.status==='fixed'?' (fixed)':x.status==='temp'?' (temporary fix)':n?' (not fixed)':''}</small>`).join('')}</span>
       <span class="jside"><span class="jbadge ${res==='notdone'?'notdone':res==='issue'?'issue':res==='fixed'?'ok':'ok'}">${badge}</span>${nPh(j)&&mode!=='view'?`<small>📷 ${nPh(j)}</small>`:''}${j.ticketPhoto?`<small>🎫 Ticket</small>`:''}${(j.parts||[]).filter(partHas).length?`<small>🔧 ${(j.parts||[]).filter(partHas).length} part${(j.parts||[]).filter(partHas).length>1?'s':''}</small>`:''}</span></button>${thumbs?`<div class="mthumbs">${thumbs}</div>`:''}${j.ticketPhoto&&mode==='view'?(isPic(j.ticketPhoto)?`<div class="mthumbs"><img class="mthumb" src="${safeSrc(j.ticketPhoto)}" alt="Job ticket"></div>`:isPend(j.ticketPhoto)?`<div class="mthumbs"><span class="mthumb ph-pending">…</span></div>`:''):''}${mode==='view'&&(j.parts||[]).some(partHas)?`<table class="mparts"><thead><tr><th>Part</th><th>Part No.</th><th>Qty</th></tr></thead><tbody>${(j.parts||[]).filter(partHas).map(pr=>`<tr><td>${esc(pr.name)}</td><td>${esc(pr.partNo)}</td><td>${esc(pr.qty)}</td></tr>`).join('')}</tbody></table>`:''}</div>`;}
 function cardHtml(j,i){
 const ph=x=>[0,1].map(p=>`<div class="box${isPic(x.photos[p])?' has':''}${isPend(x.photos[p])?' pending':''}" data-p="${p}"${p===1&&!x.photos[0]&&!x.photos[1]?' hidden':''}><span class="hint"${isPic(x.photos[p])||isPend(x.photos[p])?' hidden':''}>${isPend(x.photos[p])?'Loading…':'+ Photo'}</span><img alt=""${isPic(x.photos[p])?` src="${safeSrc(x.photos[p])}"`:' hidden'}>
@@ -840,6 +841,7 @@ return`<div class="job open ${pick==='notdone'?'r-notdone':pick==='issue'?'r-iss
       ${j.checks&&j.checks.items&&j.checks.items.length?chkBtnHtml(j.checks,`data-pchk="${j.k}"`):''}
       ${j.ticketPhoto?`<div class="jticket">${isPic(j.ticketPhoto)?`<img src="${safeSrc(j.ticketPhoto)}" alt="Job ticket">`:`<span class="ph-pending">Loading ticket…</span>`}<span>Scanned job ticket</span><button type="button" class="rmtix">Remove</button></div>`:''}
       <div class="jgrid"><input type="text" class="jwo" placeholder="Work order" value="${esc(j.wo)}" enterkeyhint="next" autocapitalize="characters"><input type="text" class="jasset" placeholder="Asset" value="${esc(j.asset)}" enterkeyhint="next" autocapitalize="characters"></div>
+      <div class="jprocrow"><input type="text" class="jproc" list="procList" placeholder="Process area, e.g. Frying" value="${esc(j.procArea||'')}" enterkeyhint="next" autocomplete="off"><button type="button" class="painfo no-print" data-painfo aria-label="What is the process area?">ⓘ</button></div>
       ${showMotor?`<div class="assetrow"><input type="text" class="jmotor" placeholder="Motor / ID number" value="${esc(j.motor)}" enterkeyhint="next" autocapitalize="characters"><button type="button" class="ascan jscanasset no-print" title="Scan asset tag">📷</button></div>`:''}
       ${showTask?`<input type="text" class="jtask" placeholder="Task / Description" value="${esc(j.task)}" enterkeyhint="next">`:''}
       <div class="jres" role="radiogroup" aria-label="Result"><button type="button" class="ok${pick==='ok'?' on':''}" data-r="ok" aria-pressed="${pick==='ok'}">OK</button><button type="button" class="issue${pick==='issue'?' on':''}" data-r="issue" aria-pressed="${pick==='issue'}">Issue</button><button type="button" class="notdone${pick==='notdone'?' on':''}" data-r="notdone" aria-pressed="${pick==='notdone'}">Not done</button></div>
@@ -878,7 +880,7 @@ if(card){const el=focusSel?card.querySelector(focusSel):null;scrollToEl(el||card
 function closeJob(){const j=pjobs.find(x=>x.k===openK);if(j)j.issues=j.issues.filter(issHas);psave(true);
 openK=null;pjobs=pjobs.filter(x=>!x.fresh);renderJobs();psave();}
 jobsEl.addEventListener('input',e=>{const j=jobOf(e.target);if(!j)return;const t=e.target;j.fresh=false;
-if(t.classList.contains('jwo'))j.wo=t.value;else if(t.classList.contains('jasset')){j.asset=t.value;if(typeof scheduleAssetHist==='function')scheduleAssetHist(t);}else if(t.classList.contains('jmotor')){j.motor=t.value;if(typeof scheduleAssetHist==='function')scheduleAssetHist(t);}else if(t.classList.contains('jtask'))j.task=t.value;else if(t.classList.contains('jnote'))j.note=t.value;else if(t.classList.contains('jex')){j.extra=t.value;t.closest('.jextra').classList.toggle('has',!!t.value.trim());}else if(t.classList.contains('jreason')){j.ireason=t.value;t.classList.remove('need');}
+if(t.classList.contains('jwo'))j.wo=t.value;else if(t.classList.contains('jproc')){j.procArea=t.value;}else if(t.classList.contains('jasset')){j.asset=t.value;if(typeof scheduleAssetHist==='function')scheduleAssetHist(t);}else if(t.classList.contains('jmotor')){j.motor=t.value;if(typeof scheduleAssetHist==='function')scheduleAssetHist(t);}else if(t.classList.contains('jtask'))j.task=t.value;else if(t.classList.contains('jnote'))j.note=t.value;else if(t.classList.contains('jex')){j.extra=t.value;t.closest('.jextra').classList.toggle('has',!!t.value.trim());}else if(t.classList.contains('jreason')){j.ireason=t.value;t.classList.remove('need');}
 else if(t.classList.contains('pname')||t.classList.contains('pno')||t.classList.contains('pqty')){
 const row=t.closest('.prow'),i=+row.dataset.i;if(!j.parts)j.parts=[];if(!j.parts[i])j.parts[i]=newPart({qty:''});
 if(t.classList.contains('pname'))j.parts[i].name=t.value;else if(t.classList.contains('pno'))j.parts[i].partNo=t.value;else j.parts[i].qty=t.value;
@@ -926,7 +928,7 @@ if(issHas(j.issues[q])&&!t.classList.contains('sure')){t.classList.add('sure');t
 j.issues.splice(q,1);renderJobs();psave();return;}
 if(t.classList.contains('jdone')){if(j.fresh||!jobHas(j)){j.fresh=true;closeJob();return;}
 if(!(j.wo||j.asset||j.motor)){cardOf(j.k).classList.add('missing');toast('Add a work order, asset or motor / ID number');return;}closeJob();return;}
-if(t.classList.contains('jcopy')){const nj=newJob({wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,result:j.result,ticketPhoto:j.ticketPhoto,ticketPhotoId:j.ticketPhotoId});pjobs.splice(i+1,0,nj);psave();openJob(nj.k,'.jwo');
+if(t.classList.contains('jcopy')){const nj=newJob({wo:j.wo,asset:j.asset,motor:j.motor,procArea:j.procArea||'',itype:j.itype,ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,result:j.result,ticketPhoto:j.ticketPhoto,ticketPhotoId:j.ticketPhotoId});pjobs.splice(i+1,0,nj);psave();openJob(nj.k,'.jwo');
 toast('Copied – change the work order or asset if this is a different asset');return;}
 if(t.classList.contains('jdel')){if(jobHas(j)&&!t.classList.contains('sure')){t.classList.add('sure');t.textContent='Tap to confirm';setTimeout(()=>{t.classList.remove('sure');t.textContent='Remove';},3000);return;}
 pjobs.splice(i,1);openK=null;renderJobs();psave();}});
@@ -944,7 +946,7 @@ function fillP(f){pform.reset();clearHidden(pform);pform.querySelectorAll('input
 if(el.type==='checkbox')el.checked=!!v;else el.value=(v==null?'':(typeof v==='object'?JSON.stringify(v):v));});writePermitFields(pform,f||{});ppmExtras(f||{});unpackFieldExtras(pform,f||{});setTimeout(()=>{try{pvInit();}catch(e){}},0);}
 let psaveT;
 function psave(now){if(mode!=='new'||kind!=='ppm')return;clearTimeout(psaveT);psaveT=null;const doSave=()=>{psaveT=null;
-const d={fields:collectP(),jobs:pjobs.filter(jobHas).map(j=>({wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,
+const d={fields:collectP(),jobs:pjobs.filter(jobHas).map(j=>({wo:j.wo,asset:j.asset,motor:j.motor,procArea:j.procArea||'',itype:j.itype,ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,
 parts:cleanParts(j.parts),issues:j.issues.map(x=>({text:x.text,status:x.status,photos:x.photos,orig:x.orig||null})),ticketPhoto:j.ticketPhoto,ticketPhotoId:j.ticketPhotoId,tk:j.tk||null,checks:j.checks||null})),subId:psubId};
 if(!hasUserData(d)){clearPpmDraft();return;}
 const media=d.jobs.some(j=>j.ticketPhoto||j.issues.some(x=>(x.photos||[]).some(Boolean)));
@@ -1867,7 +1869,7 @@ const ow=$('pcOverwrite').checked;
 const empty=v=>!String(v||'').trim();
 fm.permit.value=no;if(fm.permitWriter)fm.permitWriter.value=writer;
 if(site&&(ow||empty(fm.site.value))){fm.site.value=site;delete fm.site.dataset.typing;}
-if(area&&fm.area&&(ow||empty(fm.area.value)))fm.area.value=area;
+if(area&&fm.permitArea&&(ow||empty(fm.permitArea.value))){fm.permitArea.value=area;fm.permitArea.dispatchEvent(new Event('input',{bubbles:true}));}
 if(line&&fm.line&&(ow||empty(fm.line.value)))fm.line.value=line;
 if(ow||empty(fm.client.value)){fm.client.value='Walkers';delete fm.client.dataset.typing;}
 let extra=null;try{extra=JSON.parse($('permitConfirmPane').dataset.extra||'null');}catch(e){extra=null;}
@@ -1933,7 +1935,7 @@ busy=true;submitWaiting=true;const btn=$('submitBtn');btn.disabled=true;setSubmi
 try{
 f.kind='ppm';f.issuesV=1;if(!f.completedDate)f.completedDate=todayISO();
 jobs.forEach(j=>{j.issues=j.issues.filter(issHas);});
-f.jobs=jobs.map(j=>{const n=j.issues.length;return{wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.itype==='visual'?String(j.ireason||'').trim():'',
+f.jobs=jobs.map(j=>{const n=j.issues.length;return{wo:j.wo,asset:j.asset,motor:j.motor,procArea:j.procArea||'',itype:j.itype,ireason:j.itype==='visual'?String(j.ireason||'').trim():'',
 task:j.task||'',note:j.note||'',extra:j.extra||'',parts:cleanParts(j.parts),issues:j.issues.map(x=>x.text.trim()),issueStatuses:j.issues.map(x=>issStatus(x.status)),
 notes:j.issues.map((x,q)=>(n>1?(q+1)+') ':'')+(x.text.trim()||'see photo')).join('\n'),result:jobResult(j),tk:j.tk||undefined,checks:j.checks||undefined};});
 const slots=pick=>[].concat(...jobs.map(j=>{const a=[];for(let q=0;q<MAXISS;q++)for(let p=0;p<2;p++){const x=j.issues[q];a.push(x?pick(x,p):null);}return a;}));
@@ -1966,6 +1968,8 @@ requested:['Work requested','What work you were asked to do, before you touched 
 workDone:['Work carried out','What you actually did, step by step, in short lines. Tap a quick chip or the 🎤 to talk instead of typing.',['Isolated and locked off. Removed guard, replaced 2× UCF208 bearings, re-tensioned belt, refitted guard. Ran on test 15 min, no noise.','Visual inspection only – line running, no access to drive end.']],
 cause:['Root cause / issues found','Why it went wrong, and anything else you noticed that the client should know.',['Bearing ran dry – grease line blocked','Belt worn on edges from misaligned return roller','Guard bolt missing on LHS']],
 permit:['Permit','The site permit number and who issued it. On Walkers sites tap "Scan permit QR" on the permit plaque and it fills everything in – including confined space, hot works, working at height and roof access – but only when that permit is attached.',['PEP17575 – Mark Coyles','McCain hot-work permit HW-1032']],
+permitArea:['Permit area','The area written on the permit – where the permit was issued. It fills in when you scan the permit. It is NOT the asset’s location or process area.',['Process','Intake']],
+procArea:['Process area','The stage of the line the asset is in. Please fill this in as accurately as possible – it keeps the asset database right.',['Intake','Slicing','Cutting','Receiving','Bagging','Frying','Seasoning','Direct feed','Packaging']],
 permitWriter:['Permit writer','The person who issued the permit (not your supervisor).',['Mark Coyles','Shift engineer on nights']],
 loto:['Safety','Tick everything that applied to this job. Scanning a permit ticks confined space, hot works, working at height and roof access only if that permit is attached, and fills its number when it can read it.',['LOTO applied – you locked off the isolator','Guards refitted – every guard back on before handover','Safe for handover / use – the asset is safe to run']],
 status:['Job status','Required. Complete = finished. Temporary fix = running but needs proper repair. Further work needed = could not finish – say what in "Further work".',['Complete – new bearings fitted, running fine','Temporary fix – belt clipped, new belt on order']],
@@ -2102,7 +2106,7 @@ fm.client.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement=
 fm.site.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement===fm.client)return;if(!fm.site.value.trim()&&!fm.client.dataset.typing)delete fm.site.dataset.typing;renderChips(fm);},150));});
 const LASTKEY={job:sk('mayday-last-job'),ppm:sk('mayday-last-ppm')};
 function rememberLast(item){const f=item.fields||{},o={};
-(item.kind==='ppm'?['client','site','area','engineers','teamTicked','teamOther','completedBy','permit','permitWriter','date']:['client','site','area','line','contact','engineers','teamTicked','teamOther','completedBy','permit','permitWriter','date'])
+(item.kind==='ppm'?['client','site','area','engineers','teamTicked','teamOther','completedBy','permit','permitWriter','permitArea','date']:['client','site','area','line','contact','engineers','teamTicked','teamOther','completedBy','permit','permitWriter','permitArea','date'])
 .forEach(k=>{if(f[k])o[k]=f[k];});o.at=todayISO();
 try{localStorage.setItem(LASTKEY[item.kind],JSON.stringify(o));}catch(e){}
 learnSuggest(f);try{localStorage.setItem(sk('mayday-last-today'),JSON.stringify({kind:item.kind||'job',...o}));}catch(e){}}
@@ -2956,7 +2960,7 @@ const nm=dbNorm(form.machine.value);if(nm.length>=4){const line=form.line.value.
 return null;}
 function dbxUseDbDetails(m){if(!m||mode==='view')return;
 const put=(name,v)=>{const el=form[name];if(!el||!v||String(el.value).trim()===String(v))return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));};
-put('machine',m.name);put('line',m.line);put('area',m.area);
+put('machine',m.name);put('line',m.line);put('area',m.area);if(form.procArea&&!String(form.procArea.value).trim())put('procArea',m.area);
 const codes=assetCodes(m.tags);if(codes.length&&!assetCodes(form.asset.value).some(c=>codes.some(x=>codeKey(x)===codeKey(c))))put('asset',codes[0]);
 if(typeof renderChips==='function')renderChips(form);if(typeof save==='function')save(true);}
 async function dbxAutoMatch(){try{await dbxLoadSite();dbxTryAuto();}catch(e){}}
@@ -3064,7 +3068,7 @@ const e=(await parkedAll()).find(p=>p.id===id);if(!e){parked=parked.filter(p=>p.
 if(workingHas(e.kind))await parkStored(e.kind);
 let all;try{all=await parkedAll(true);}catch(er){toast('⚠️ Couldn’t read the drafts on this phone – try again');return;}
 const d=e.data,sid=newSubId();let wrote=false;
-if(e.kind==='ppm'){const st={fields:d.fields,jobs:(d.jobs||[]).map(j=>({wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,
+if(e.kind==='ppm'){const st={fields:d.fields,jobs:(d.jobs||[]).map(j=>({wo:j.wo,asset:j.asset,motor:j.motor,procArea:j.procArea||'',itype:j.itype,ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,
 parts:cleanParts(j.parts),issues:(j.issues||[]).map(x=>({text:x.text,status:x.status,photos:[null,null],orig:x.orig||null})),ticketPhoto:null,ticketPhotoId:j.ticketPhotoId})),subId:sid};
 try{localStorage.setItem(PPMKEY,JSON.stringify(st));}catch(er){}
 wrote=await IDB.set('draft-ppm',{subId:sid,photos:(d.jobs||[]).map(j=>(j.issues||[]).map(x=>x.photos||[null,null])),tickets:(d.jobs||[]).map(j=>j.ticketPhoto||null)}).then(()=>true,()=>false);}
@@ -3080,12 +3084,12 @@ function openWorking(k){if(selecting)endSelect();viewing=null;
 if(k==='ppm'){kind='ppm';loadPpmDraft();setMode('new');}
 else{if(mode==='view')videos=newVideos;kind='job';videos=[];loadDraft();setMode('new');renderVideos();}}
 async function copyToNew(src,k,extra){
-const f=Object.assign({},src);(k==='ppm'?PPMINFO:JOBINFO).forEach(x=>delete f[x]);Object.keys(f).forEach(x=>{if(/^j[2-4]_/.test(x)||/^pj\d+$/.test(x))delete f[x];});delete f.jobs;delete f.issuesV;delete f.kind;['permit','permitWriter','permitUrl','permitExtra'].forEach(x=>delete f[x]);
+const f=Object.assign({},src);(k==='ppm'?PPMINFO:JOBINFO).forEach(x=>delete f[x]);Object.keys(f).forEach(x=>{if(/^j[2-4]_/.test(x)||/^pj\d+$/.test(x))delete f[x];});delete f.jobs;delete f.issuesV;delete f.kind;['permit','permitWriter','permitArea','permitUrl','permitExtra'].forEach(x=>delete f[x]);
 const today=todayISO();
 if(workingHas(k))await parkStored(k);
 viewing=null;
 if(k==='ppm'){clearPpmDraft();kind='ppm';mode='new';psubId=newSubId();fillP(f);pform.date.value=today;
-pjobs=(extra.jobs||[]).map(j=>newJob({wo:j.wo,asset:j.asset||j.line,motor:j.motor||j.machine,itype:j.itype,ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,ticketPhoto:j.ticketPhoto,ticketPhotoId:j.ticketPhotoId}));openK=null;setMode('new');renderJobs();psave(true);}
+pjobs=(extra.jobs||[]).map(j=>newJob({wo:j.wo,asset:j.asset||j.line,motor:j.motor||j.machine,procArea:j.procArea,itype:j.itype,ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,ticketPhoto:j.ticketPhoto,ticketPhotoId:j.ticketPhotoId}));openK=null;setMode('new');renderJobs();psave(true);}
 else{clearDraft();kind='job';mode='new';state={photos:Array(N).fill(null),sigs:{},parts:5,subId:newSubId()};setParts(extra.parts||1);fill(f);form.date.value=today;trimParts();showPhotos();
 videos=[];newVideos=[];setMode('new');renderVideos();grow();save(true);}
 markDraft(k,true);scrollTo(0,0);}
@@ -3137,7 +3141,7 @@ $('draftBtn').addEventListener('click',async()=>{const k=kind==='ppm'?'ppm':'job
 viewing=null;setMode('home');toast('Saved to phone – open it again from Home');});
 $('mCopy').addEventListener('click',async()=>{
 if(mode==='view'){$('vCopy').click();return;}if(mode!=='new')return;
-if(kind==='ppm'){const src=collectP(),jobs=pjobs.filter(jobHas).map(j=>({wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,ticketPhoto:j.ticketPhoto,ticketPhotoId:j.ticketPhotoId}));markDraft('ppm',true);await parkStored('ppm');await copyToNew(src,'ppm',{jobs});}
+if(kind==='ppm'){const src=collectP(),jobs=pjobs.filter(jobHas).map(j=>({wo:j.wo,asset:j.asset,motor:j.motor,procArea:j.procArea||'',itype:j.itype,ireason:j.ireason,task:j.task,note:j.note,extra:j.extra,ticketPhoto:j.ticketPhoto,ticketPhotoId:j.ticketPhotoId}));markDraft('ppm',true);await parkStored('ppm');await copyToNew(src,'ppm',{jobs});}
 else{keepCaps();const src=collect(),parts=partsBody.children.length;markDraft('job',true);await parkStored('job');await copyToNew(src,'job',{parts});}
 renderHome();toast('📄 Copy started – the first one is saved as a draft on Home. Fill in the Job information for this one.');});
 $('mEmail').addEventListener('click',()=>{if(mode==='view'){$('vEmail').click();return;}
@@ -3146,7 +3150,7 @@ function pdfPayload(){
 if(kind!=='ppm'){keepCaps();return{fields:collect(),photos:state.photos.map((p,i)=>state.photoIds&&state.photoIds[i]?'id:'+state.photoIds[i]:p),photoOrig:(state.photoOrig||[]).map((p,i)=>p?p:null)};}
 const f=collectP();f.kind='ppm';f.issuesV=1;if(!f.completedDate)f.completedDate=todayISO();
 const js=pjobs.filter(jobHas).map(j=>Object.assign({},j,{issues:j.issues.filter(issHas)}));
-f.jobs=js.map(j=>{const n=j.issues.length;return{wo:j.wo,asset:j.asset,motor:j.motor,itype:j.itype,ireason:j.itype==='visual'?String(j.ireason||'').trim():'',
+f.jobs=js.map(j=>{const n=j.issues.length;return{wo:j.wo,asset:j.asset,motor:j.motor,procArea:j.procArea||'',itype:j.itype,ireason:j.itype==='visual'?String(j.ireason||'').trim():'',
 task:j.task||'',note:j.note||'',extra:j.extra||'',parts:cleanParts(j.parts),issues:j.issues.map(x=>x.text.trim()),issueStatuses:j.issues.map(x=>issStatus(x.status)),
 notes:j.issues.map((x,q)=>(n>1?(q+1)+') ':'')+(x.text.trim()||'see photo')).join('\n'),result:jobResult(j),tk:j.tk||undefined,checks:j.checks||undefined};});
 const ph=[].concat(...js.map(j=>{const a=[];for(let q=0;q<MAXISS;q++)for(let p=0;p<2;p++){const x=j.issues[q];a.push(!x?null:(x.photoIds&&x.photoIds[p]?'id:'+x.photoIds[p]:(x.photos[p]||null)));}return a;}));
@@ -3312,7 +3316,7 @@ showOpenSkel(false);learnSuggest(r.fields||{});setTimeout(partPaint,0);if(pendin
 }catch(e){$('viewText').textContent='Could not load report';showOpenSkel(false);}}
 $('tabNew').addEventListener('click',async()=>{if(typeof asChooserOn==='function'&&asChooserOn()){asShow('choose');return;}if(!jobDraftHas()&&ppmDraftHas()){openWorking('ppm');return;}if(!(mode==='new'&&kind==='job')&&jobDraftHas())await parkStored('job');openWorking('job');maybeStart();});
 let scanAuto=false;
-const PART_SHARED=['client','site','date','area','permit','permitWriter','permitUrl','permitExtra','engineers','teamTicked','teamOther','safeHazText','safeHazards','safeCtrlText','safeControls','completedBy','clientEmail','bundle'];
+const PART_SHARED=['client','site','date','area','permit','permitWriter','permitArea','permitUrl','permitExtra','engineers','teamTicked','teamOther','safeHazText','safeHazards','safeCtrlText','safeControls','completedBy','clientEmail','bundle'];
 function partBundle(){let b=(form.bundle&&form.bundle.value)||(pform.bundle&&pform.bundle.value)||'';if(!b)b='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 [form,pform].forEach(f=>{if(f.bundle&&f.bundle.value!==b){f.bundle.value=b;}});try{if(kind==='ppm')psave(true);else save(true);}catch(e){}return b;}
 function partDraft(k){try{return JSON.parse(localStorage.getItem(k==='ppm'?PPMKEY:KEY)||'null');}catch(e){return null;}}
@@ -4013,8 +4017,8 @@ function sugCheckCard(s,gkey){if(s.doneMsg)return sugDoneCard(s);const c=s.check
 return`<div class="dbcard sugcard sugchk"><div class="sughead"><span class="sugico">❓</span><b>Check this${c.field&&c.field!=='Other'?' · '+esc(c.field):''}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div>
 <p class="chknow">${esc(s.text)}</p>${c.why?`<div class="chkwhy"><b>Why the AI isn’t sure</b><span>${esc(c.why)}</span></div>`:''}${c.how?`<div class="chkhow"><b>How to fix it</b><span>${esc(c.how)}</span></div>`:''}
 ${ed?`<label class="chkfix"><span>${esc(c.field)}${c.suggest?' – AI’s best guess, change it if wrong':''}</span><input type="text" data-chk="${esc(s.id)}" value="${esc(s.typed!=null?s.typed:(c.suggest||c.now||''))}" autocomplete="off"></label>`:''}
-${c.field==='Site'?sugSiteBlock(s):''}${sugTools(s)}${gkey?`<div class="sugquick">${sugNotBtn(gkey)}</div>`:''}
-<div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">${ed||c.field==='Site'?'Leave it':'Ignore'}</button>${c.field==='Site'?'':`<button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${ed?'Save':'Done – sorted'}</button>`}</div>${sugChat(s)}</div>`;}
+${sugIsPick(c)?sugSiteBlock(s):''}${sugTools(s)}${gkey?`<div class="sugquick">${sugNotBtn(gkey)}</div>`:''}
+<div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">${ed||sugIsPick(c)?'Leave it':'Ignore'}</button>${sugIsPick(c)?'':`<button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${ed?'Save':'Done – sorted'}</button>`}</div>${sugChat(s)}</div>`;}
 function sugKeepTyped(){try{document.querySelectorAll('[data-chk]').forEach(i=>{const s=(dbSug||[]).find(x=>x.id===i.dataset.chk);if(s)s.typed=i.value;});}catch(e){}}
 var SUG_NOT_RX=/\b(not\s+(an?\s+|a\s+real\s+)?(asset|machine)|isn'?t\s+(an?\s+)?(asset|machine)|is\s+not\s+(an?\s+)?(asset|machine)|(don'?t|do\s+not|dont|never|no\s+need\s+to)\s+(add|record|save|log|put|keep|create)|(remove|delete)\s+(it|this|the\s+asset))\b/i;
 function sugGroupKey(s){return String(s.reportNo||s.reportId||'')+'|'+String(s.machineId||'');}
@@ -4038,17 +4042,18 @@ function sugNotBtn(key,sid){return`<button type="button" class="dbbtn small ghos
 function sugRowHtml(s){const c=s.check||{};const ed=CHK_EDIT.indexOf(c.field)>=0&&s.machineId;const id=esc(s.id);
 return`<div class="grprow"><div class="grprh"><b>${esc(c.field&&c.field!=='Other'?c.field:'Check')}</b><span class="chknow">${esc(s.text)}</span></div>${c.why?`<div class="chkwhy"><b>Why the AI isn’t sure</b><span>${esc(c.why)}</span></div>`:''}${c.how?`<div class="chkhow"><b>How to fix it</b><span>${esc(c.how)}</span></div>`:''}
 ${ed?`<label class="chkfix"><span>${esc(c.field)}${c.suggest?' – AI’s best guess, change it if wrong':''}</span><input type="text" data-chk="${id}" value="${esc(s.typed!=null?s.typed:(c.suggest||c.now||''))}" autocomplete="off"></label>`:''}
-${c.field==='Site'?sugSiteBlock(s):''}${s.err?`<p class="sugerr">${esc(s.err)}</p>`:''}
-<div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${id}">${ed||c.field==='Site'?'Leave it':'Ignore'}</button>${c.field==='Site'?'':`<button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${id}">${ed?'Save':'Done – sorted'}</button>`}</div></div>`;}
-function sugSiteBlock(s){const c=s.check||{};const id=esc(s.id);const opts=c.options||[];
-return`<div class="sitepick"><div class="sitepicks">${opts.map(o=>`<button type="button" class="dbbtn small ${c.suggest===o?'primary':'ghost'}" data-db="sitepick" data-id="${id}" data-site="${esc(o)}">${esc(o)}${c.suggest===o?' (best guess)':''}</button>`).join('')}<button type="button" class="dbbtn small ghost" data-db="sitenew" data-id="${id}">＋ Add new site</button></div>
-${s.siteNew?`<div class="sitenew"><input type="text" data-sitenew="${id}" placeholder="New site name" autocomplete="off"><button type="button" class="dbbtn small primary" data-db="sitenewgo" data-id="${id}">Create and use</button></div>`:''}
-${c.clue?`<label class="siteredl"><input type="checkbox" data-sitered="${id}" checked> Remember “${esc(c.clue)}” as that site, for next time</label>`:''}
+${sugIsPick(c)?sugSiteBlock(s):''}${s.err?`<p class="sugerr">${esc(s.err)}</p>`:''}
+<div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${id}">${ed||sugIsPick(c)?'Leave it':'Ignore'}</button>${sugIsPick(c)?'':`<button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${id}">${ed?'Save':'Done – sorted'}</button>`}</div></div>`;}
+function sugIsPick(c){return!!c&&(c.field==='Site'||c.field==='ProcArea');}
+function sugSiteBlock(s){const c=s.check||{};const id=esc(s.id);const opts=c.options||[];const isA=c.field==='ProcArea';
+return`<div class="sitepick"><div class="sitepicks">${opts.map(o=>`<button type="button" class="dbbtn small ${c.suggest===o?'primary':'ghost'}" data-db="sitepick" data-id="${id}" data-site="${esc(o)}">${esc(o)}${c.suggest===o?' (best guess)':''}</button>`).join('')}<button type="button" class="dbbtn small ghost" data-db="sitenew" data-id="${id}">${isA?'＋ Add new area':'＋ Add new site'}</button></div>
+${s.siteNew?`<div class="sitenew"><input type="text" data-sitenew="${id}" placeholder="${isA?'New process area':'New site name'}" autocomplete="off"><button type="button" class="dbbtn small primary" data-db="sitenewgo" data-id="${id}">Create and use</button></div>`:''}
+${c.clue&&!isA?`<label class="siteredl"><input type="checkbox" data-sitered="${id}" checked> Remember “${esc(c.clue)}” as that site, for next time</label>`:''}
 ${c.clues&&c.clues.length?`<div class="chkhow"><b>What the report says</b><span>${esc(c.clues.join(' · ').slice(0,300))}</span></div>`:''}</div>`;}
 async function dbSugSite(id,isNew,site){const s=(dbSug||[]).find(x=>x.id===id);if(!s)return;const q=k=>document.querySelector('['+k+'="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');
-if(isNew){const i=q('data-sitenew');site=i?i.value.trim():'';if(!site){toast('Type the new site name');if(i)i.focus();return;}}
+if(isNew){const i=q('data-sitenew');site=i?i.value.trim():'';if(!site){toast('Type the new name');if(i)i.focus();return;}}
 if(!(await needNet({msg:'This needs signal'})))return;const rc=q('data-sitered');const red=!rc||rc.checked;
-try{await gs('aiSuggestAct',id,'accept',dbBy()||'',JSON.stringify({site:site,add:!!isNew,redirect:red}),adminTok());sugDrop([id]);toast('Filed under '+site);try{dbLoadSite(true);}catch(e){}dbPaintSug();}
+try{await gs('aiSuggestAct',id,'accept',dbBy()||'',JSON.stringify({site:site,area:site,add:!!isNew,redirect:red}),adminTok());sugDrop([id]);toast('Filed under '+site);try{dbLoadSite(true);}catch(e){}dbPaintSug();}
 catch(e){s.err=errMsg(e).replace(/^Error:\s*/,'');dbPaintSug();}}
 function sugGroupCard(g){const r0=g.rows[0]||g.joins[0];const key=esc(g.key);
 const nEd=g.rows.filter(s=>CHK_EDIT.indexOf((s.check||{}).field)>=0&&s.machineId).length;const nFx=g.rows.filter(s=>sugAiFix(s)&&!(sugAiFix(s)==='link'&&s.reportId===undefined)).length;
@@ -4675,7 +4680,7 @@ return`<div class="ashero sm"><div class="astop"><button type="button" class="as
 ${step(1,n1,'Client',`<div class="aschips">${clients.map(c=>`<button type="button" data-as="client" data-v="${esc(c[0])}" class="${cl&&c[0]===cl[0]?'on':''}">${esc(c[0])}</button>`).join('')}<button type="button" class="other${cOther?' on':''}" data-as="client" data-v="">Other…</button></div>${cOther?`<input type="text" id="asClientOther" class="asinput" placeholder="Client name" value="${esc(cl?'':cv)}" autocomplete="off">`:''}`,!n1)}
 ${step(2,n2,'Site',!cv?'<p class="ashint">Pick the client first</p>':`<div class="aschips">${sites.map(x=>`<button type="button" data-as="site" data-v="${esc(x)}" class="${sm===x?'on':''}">${esc(x)}</button>`).join('')}<button type="button" class="other${sOther?' on':''}" data-as="site" data-v="">Other…</button></div>${sOther?`<input type="text" id="asSiteOther" class="asinput" placeholder="Site name" value="${esc(sm?'':sv)}" autocomplete="off">`:''}`,n1&&!n2)}
 ${step(3,n3,'Permit',`<button type="button" class="asbig ghost" data-as="permit"><span>🪪</span><span><b>${pn?'Scan the permit again':'Scan the permit'}</b><small>Point the camera at the QR code – or take a photo</small></span></button>
-<div class="asgrid"><label>Permit no.<input type="text" id="asPermit" class="asinput" value="${esc(pn)}" autocomplete="off"></label><label>Permit writer<input type="text" id="asWriter" class="asinput" value="${esc(pw)}" autocomplete="off"></label></div>
+<div class="asgrid"><label>Permit no.<input type="text" id="asPermit" class="asinput" value="${esc(pn)}" autocomplete="off"></label><label>Permit writer<input type="text" id="asWriter" class="asinput" value="${esc(pw)}" autocomplete="off"></label><label class="asfull">Permit area<input type="text" id="asPArea" class="asinput" value="${esc(String((form.permitArea&&form.permitArea.value)||''))}" placeholder="e.g. Process, Intake" autocomplete="off"></label></div>
 ${rows.length?`<div class="asinfo">${rows.map(r=>`<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`:''}${permitSentHtml(ex)}`,n2&&!n3)}
 ${so?'':step(4,nItems>0,'Your tickets',busy?asBusyHtml():`<button type="button" class="asbig" data-as="scan"><span>📷</span><span><b>${nItems?'Scan more tickets':'Scan your tickets'}</b><small>Every page, any order – up to ${SCAN_MAX}. Mixed paperwork is fine, we sort it.</small></span></button>
 <div class="asrow"><button type="button" class="aslink" data-as="scanlib">🖼 Choose photos instead</button></div>`,n2)}
@@ -4891,8 +4896,9 @@ document.addEventListener('input',e=>{const t=e.target;if(!t||!t.id)return;
 if(t.id==='asClientOther'){form.client.dataset.typing='1';form.client.value=t.value;form.client.dispatchEvent(new Event('input',{bubbles:true}));save();}
 else if(t.id==='asSiteOther'){form.site.dataset.typing='1';form.site.value=t.value;form.site.dispatchEvent(new Event('input',{bubbles:true}));save();}
 else if(t.id==='asPermit'){form.permit.value=t.value;form.permit.dispatchEvent(new Event('input',{bubbles:true}));save();}
-else if(t.id==='asWriter'){form.permitWriter.value=t.value;form.permitWriter.dispatchEvent(new Event('input',{bubbles:true}));save();}});
-document.addEventListener('change',e=>{const t=e.target;if(t&&/^as(ClientOther|SiteOther|Permit|Writer)$/.test(t.id||'')){try{renderChips(form);syncPermitScan(form);xjSync();}catch(x){}save(true);setTimeout(()=>asPaint(),450);}});
+else if(t.id==='asWriter'){form.permitWriter.value=t.value;form.permitWriter.dispatchEvent(new Event('input',{bubbles:true}));save();}
+else if(t.id==='asPArea'&&form.permitArea){form.permitArea.value=t.value;form.permitArea.dispatchEvent(new Event('input',{bubbles:true}));save();}});
+document.addEventListener('change',e=>{const t=e.target;if(t&&/^as(ClientOther|SiteOther|Permit|Writer|PArea)$/.test(t.id||'')){try{renderChips(form);syncPermitScan(form);xjSync();}catch(x){}save(true);setTimeout(()=>asPaint(),450);}});
 setInterval(()=>{if(!asS)return;try{if(asScreen==='board')asPaint();else if(asScreen==='capture'&&!asBusyOn&&!(document.activeElement&&/^as/.test(document.activeElement.id||'')))asPaint();asStepsPaint();if(!asScreen&&mode==='new')asPillPaint();}catch(e){}},900);
 window.addEventListener('pagehide',()=>{asFlush();asSave();});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){asFlush();asSave();}});
@@ -5275,8 +5281,9 @@ const keys=Object.keys(lines).filter(l=>!am.line||l===am.line).sort((a,b)=>!a?1:
 if(!keys.length)return'<p class="dbmuted">No assets on this site yet.</p>';
 return keys.map(l=>{const ms=lines[l].sort(amCmp);const shut=am.shut['l:'+l];const n=ms.reduce((t,m)=>t+1+amKids(m.id,list).length,0);
 return`<div class="amline" data-amline="${esc(l)}"><button type="button" class="amlh" data-am="shut" data-k="${esc('l:'+l)}">${shut?'▸':'▾'} ${esc(l||'No line given')} <span>${n}</span></button></div>
-${shut?'':`<div class="amlb">${ms.map(m=>{const ks=amKids(m.id,list);const ms2=am.shut['m:'+m.id];
-return`<div class="amgrp">${amRow(m,false,ks.length)}${ks.length?`<button type="button" class="amtog" data-am="shut" data-k="${esc('m:'+m.id)}">${ms2?'▸ Show':'▾ Hide'} ${ks.length} part${ks.length>1?'s':''}</button>${ms2?'':`<div class="amkids">${ks.map(k=>amRow(k,true)).join('')}</div>`}`:''}</div>`;}).join('')}</div>`}`;}).join('');}
+${shut?'':`<div class="amlb">${amAreaGroups(ms).map(g=>`<div class="amarea">${g.a?esc(g.a):'<i>Unassigned area</i>'} <span>${g.ms.length}</span></div>`+g.ms.map(m=>{const ks=amKids(m.id,list);const ms2=am.shut['m:'+m.id];
+return`<div class="amgrp">${amRow(m,false,ks.length)}${ks.length?`<button type="button" class="amtog" data-am="shut" data-k="${esc('m:'+m.id)}">${ms2?'▸ Show':'▾ Hide'} ${ks.length} part${ks.length>1?'s':''}</button>${ms2?'':`<div class="amkids">${ks.map(k=>amRow(k,true)).join('')}</div>`}`:''}</div>`;}).join('')).join('')}</div>`}`;}).join('');}
+function amAreaGroups(ms){const AL=(am.d&&am.d.areas&&am.d.areas[am.site])||[];const G={};ms.forEach(m=>{const a=String(m.area||'');const k=a&&AL.indexOf(a)>=0?a:'';(G[k]=G[k]||[]).push(m);});return AL.filter(a=>G[a]).concat(G['']?['']:[]).map(a=>({a:a,ms:G[a]}));}
 function amFlat(){const by=amBy();const list=am.f==='bin'?amMs().filter(m=>m.binned).sort((a,b)=>String(b.binAt).localeCompare(String(a.binAt))):amSiteMs().filter(amMatch).sort((a,b)=>String(a.line||'').localeCompare(String(b.line||''),undefined,{numeric:true})||amCmp(a,b));
 if(am.f==='bin'&&am.q){const q=dbNorm(am.q);list.splice(0,list.length,...list.filter(m=>dbNorm([m.name,m.tags,m.line,m.site].join(' ')).indexOf(q)>=0));}
 if(!list.length)return`<p class="dbmuted">${am.f==='bin'?'The bin is empty.':'Nothing matches.'}</p>`;
@@ -5295,7 +5302,7 @@ return`<div class="amsheet" id="amSheet"><b>Move ${ids.length} – leave a box e
 <label class="amlab">Site<select id="amMvSite"><option value="">(keep)</option>${sites.map(s=>`<option>${esc(s)}</option>`).join('')}</select></label>
 <label class="amlab">Or a new site name<input id="amMvSite2" autocomplete="off" placeholder="Only if it isn't in the list"></label>
 <label class="amlab">Line<input id="amMvLine" list="amLines" autocomplete="off" placeholder="(keep)"><datalist id="amLines">${lines.map(l=>`<option value="${esc(l)}">`).join('')}</datalist></label>
-<label class="amlab">Area<input id="amMvArea" autocomplete="off" placeholder="(keep)"></label>
+<label class="amlab">Process area<input id="amMvArea" list="amAreasL" autocomplete="off" placeholder="(keep)"><datalist id="amAreasL">${((am.d&&am.d.areas&&am.d.areas[am.site])||[]).map(a=>`<option value="${esc(a)}">`).join('')}</datalist></label>
 <p class="dbhint">Main machines take their parts with them. A part moved to another site stops being a part.</p>
 <div class="amsrow"><button type="button" class="dbbtn" data-am="domove">Move</button><button type="button" class="dbbtn ghost" data-am="pclose">Cancel</button></div></div>`;}
 return'';}
@@ -5402,6 +5409,7 @@ try{const u=new URL(location.href);u.searchParams.delete('desk');history.replace
 function dkBuild(el){el.innerHTML=`<header class="dkbar"><b class="dklogo">MAYDAY</b><span class="dktitle">Asset manager</span><span id="dkInd" class="dkind"></span><span class="dksp"></span>
 <button type="button" class="dkb pri" data-dk="newbig" title="N">＋ New big asset <kbd>N</kbd></button>
 <button type="button" class="dkb" data-dk="sites" title="Rename, merge, add or delete sites">🏭 Sites</button>
+<button type="button" class="dkb" data-dk="areas" title="Add, rename, reorder or delete the process areas of this site">🧩 Process areas</button>
 <button type="button" class="dkb" data-dk="undo" id="dkUndoB" title="Ctrl+Z">↶ Undo <kbd>Ctrl+Z</kbd></button>
 <button type="button" class="dkb" data-dk="reload" title="Reload from the sheet">↻</button>
 <button type="button" class="dkb" data-dk="help">⌨ Keys</button>
@@ -5509,17 +5517,18 @@ function dkRange(a,b){const v=dk.vis,i=v.indexOf(a),j=v.indexOf(b);if(i<0||j<0){
 function dkPaint(){if(!dk.open||!dkE('dkMid'))return;dkPaintFil();dkPaintMid();dkPaintRight();dkPaintAct();dkInd();dkPaintNewOpts();}
 function dkFlat(){return dk.q||dk.f!=='all';}
 function dkMatch(m){const q=dbNorm(dk.q);if(q&&dbNorm([m.name,m.tags,m.equipNo,m.funcLoc,m.area,m.line,m.desc].join(' ')).indexOf(q)<0)return false;
-if(dk.line&&String(m.line||'')!==dk.line)return false;const by=dkBy(),f=dk.f;
+if(dk.line&&String(m.line||'')!==dk.line)return false;if(dk.area&&dkAreaKey(m)!==dk.area)return false;const by=dkBy(),f=dk.f;
 return f==='main'?amIsMain(m,by):f==='part'?!amIsMain(m,by):f==='nom'?amNoM(m):f==='noname'?amNoName(m):true;}
 function dkPaintFil(){const live=dkLive(),nb=dkMs().filter(m=>m.binned).length,by=dkBy();
 const F=[['all','All assets'],['main','Big assets (main)'],['part','Parts'],['nom','No M-number'],['noname','No proper name'],['bin','🗑 Bin'+(nb?' ('+nb+')':'')]];
 dkE('dkFil').innerHTML=F.map(f=>`<button type="button" data-dk="f" data-k="${f[0]}" class="${dk.f===f[0]?'on':''}">${esc(f[1])}</button>`).join('');
 const sites=(dk.d&&dk.d.sites)||[];
-dkE('dkTree').innerHTML=sites.map(s=>{const ms=live.filter(m=>m.site===s);const on=s===dk.site&&dk.f!=='bin';
+const cl=(dk.d&&dk.d.clients)||{};let lastC=null;
+dkE('dkTree').innerHTML=dkSitesByClient(sites).map(s=>{const ms=live.filter(m=>m.site===s);const on=s===dk.site&&dk.f!=='bin';const c=s==='Unsorted'?'':(cl[s]||'Other');const ch=c!==lastC&&s!=='Unsorted'?`<div class="dkcli">${esc(c)}</div>`:'';lastC=c;
 let h=`<button type="button" class="dksite${on&&!dk.line?' on':''}" data-dk="site" data-site="${esc(s)}" data-drop="site">▾ ${esc(s)} <span>${ms.length}</span></button>`;
 if(on){const L={};ms.forEach(m=>{const l=String(m.line||'');L[l]=(L[l]||0)+1;});
-h+=Object.keys(L).sort((a,b)=>!a?1:!b?-1:a.localeCompare(b,undefined,{numeric:true})).map(l=>`<button type="button" class="dkline${dk.line===l&&dk.line!==''?' on':''}" data-dk="line" data-line="${esc(l)}" data-drop="line">${esc(l||'No line given')} <span>${L[l]}</span></button>`).join('');}
-return h;}).join('')||'<p class="dkmuted">No sites yet.</p>';}
+h+=Object.keys(L).sort((a,b)=>!a?1:!b?-1:a.localeCompare(b,undefined,{numeric:true})).map(l=>`<button type="button" class="dkline${dk.line===l&&dk.line!==''?' on':''}" data-dk="line" data-line="${esc(l)}" data-drop="line">${esc(l||'No line given')} <span>${L[l]}</span></button>`+(dk.line===l&&l!==''?dkAreaBtns(ms.filter(m=>String(m.line||'')===l),l):'')).join('');}
+return ch+h;}).join('')||'<p class="dkmuted">No sites yet.</p>';}
 function dkRowHtml(m,kind,nk){const on=!!dk.tick[m.id],by=dkBy();const p=m.parentId&&by[m.parentId]&&!by[m.parentId].binned?by[m.parentId]:null;
 const cell=(f,v)=>`<td class="c-${f}" data-f="${f}">${esc(v||'')}</td>`;
 const tg=kind==='main'&&nk?`<button type="button" class="dktg" data-dk="shut" data-id="${esc(m.id)}">${dk.shut[m.id]?'▸':'▾'}</button>`:'<span class="dktg0"></span>';
@@ -5539,9 +5548,12 @@ else{const list=dkSite(),mains=list.filter(m=>amIsMain(m,by)),Ls={};mains.forEac
 const keys=Object.keys(Ls).filter(l=>!dk.line||l===dk.line).sort((a,b)=>!a?1:!b?-1:a.localeCompare(b,undefined,{numeric:true}));
 keys.forEach(l=>{const ms=Ls[l].sort(amCmp);const n=ms.reduce((t,m)=>t+1+dkKids(m.id,list).length,0);
 rows.push(`<tr class="dklh" data-line="${esc(l)}" data-drop="line"><td colspan="9">${esc(l||'No line given')} <span>${n}</span></td></tr>`);
-ms.forEach(m=>{const ks=dkKids(m.id,list);vis.push(m.id);rows.push(dkRowHtml(m,'main',ks.length));
+const AL=dkAreas(),G={};ms.forEach(m=>{const a=dkAreaKey(m,AL);(G[a]=G[a]||[]).push(m);});
+AL.filter(a=>G[a]).concat(G[DK_UNA]?[DK_UNA]:[]).filter(a=>!dk.area||a===dk.area).forEach(a=>{const gm=G[a];const na=gm.reduce((t,m)=>t+1+dkKids(m.id,list).length,0);
+rows.push(`<tr class="dkah" data-line="${esc(l)}" data-area="${esc(a===DK_UNA?'':a)}" data-drop="area"><td colspan="9">${a===DK_UNA?'<i>Unassigned area</i>':esc(a)} <span>${na}</span></td></tr>`);
+gm.forEach(m=>{const ks=dkKids(m.id,list);vis.push(m.id);rows.push(dkRowHtml(m,'main',ks.length));
 if(!dk.shut[m.id])ks.forEach(k=>{vis.push(k.id);rows.push(dkRowHtml(k,'kid',0));});
-});});
+});});});
 if(!keys.length)rows.push('<tr><td colspan="9" class="dkmuted dkbig">No assets here yet – press <b>N</b> to make a big asset.</td></tr>');}
 dk.vis=vis;box.innerHTML=`<table class="dkt">${head}<tbody>${rows.join('')}</tbody></table>`;box.scrollTop=st;
 dkQuick();if(dk.focusAdd){dk.focusAdd=false;const a=dkE('dkAdd');if(a&&!a.disabled)a.focus();}}
@@ -5617,6 +5629,7 @@ function dkDropExec(e){const by=dkBy();const ids=(dk.drag||[]).filter(i=>by[i]);
 function dkDropExec2(e,by,ids){
 const lh=e.target.closest('[data-drop]');const tr=e.target.closest('tr.dkr');
 if(lh&&lh.dataset.drop==='site'){const s=lh.dataset.site;if(s!==dk.site)dkGroup('move',()=>dkRun('move',ids,{site:s},'move site'));toast('Moved to '+s);return;}
+if(lh&&lh.dataset.drop==='area'){const l=lh.dataset.line,a=lh.dataset.area===DK_UNA?'':lh.dataset.area;dkGroup('move',()=>{const kids=ids.filter(i=>by[i].parentId&&ids.indexOf(by[i].parentId)<0);if(kids.length)dkRun('unlink',kids,{});dkRun('move',ids,{line:l,area:a},'move area');});toast('Moved to '+(a||'Unassigned area'));dkPaint();return;}
 if(lh&&lh.dataset.drop==='line'){const l=lh.dataset.line;dkPlace(ids,'',l,dkSite().filter(m=>amIsMain(m,by)&&String(m.line||'')===l).sort(amCmp).map(m=>m.id),-1);toast('Moved to '+(l||'no line'));return;}
 if(!tr)return;const z=dkZone(tr,e.clientY);if(!z)return;const t=by[tr.dataset.id];
 if(z==='into'){dkPutUnder(t.id,ids);return;}
@@ -5641,8 +5654,10 @@ if(a==='newgo'){dkCreateBig(dkE('dkNN').value,dkE('dkNS').value,dkE('dkNL').valu
 if(a==='undo'){dkUndo();return;}if(a==='reload'){await dkIdle();dkReload();return;}
 if(a==='help'){dkModal('<b>Keyboard</b><table class="dkkeys"><tr><td>↑ ↓</td><td>move through the list</td></tr><tr><td>Shift + ↑ ↓</td><td>tick as you go</td></tr><tr><td>Space</td><td>tick / untick</td></tr><tr><td>Ctrl-click · Shift-click</td><td>tick one · tick a range</td></tr><tr><td>Enter · U</td><td>put ticked rows under the big asset shown in the bar</td></tr><tr><td>Shift+U</td><td>choose a different big asset</td></tr><tr><td>J</td><td>join ticked rows into one</td></tr><tr><td>Del</td><td>bin ticked (or the open row)</td></tr><tr><td>F2 · double-click</td><td>edit a cell (Enter saves, Esc cancels, Tab next cell)</td></tr><tr><td>← →</td><td>fold / unfold a big asset</td></tr><tr><td>N</td><td>new big asset</td></tr><tr><td>/</td><td>search</td></tr><tr><td>Ctrl+Z</td><td>undo (put under, unlink, bin, move, order, edits)</td></tr></table><div class="dkdb"><button type="button" class="dkb pri" data-dk="modalx">OK</button></div>','help');return;}
 if(a==='f'){dk.f=dk.f===b.dataset.k?'all':b.dataset.k;dk.tick={};dkPaint();return;}
-if(a==='site'){dk.site=b.dataset.site;dk.line='';dk.f=dk.f==='bin'?'all':dk.f;dkPaint();return;}
-if(a==='line'){dk.line=dk.line===b.dataset.line&&b.dataset.line!==''?'':b.dataset.line;if(b.dataset.line===''&&dk.line==='')dk.line='';dkPaint();return;}
+if(a==='areas'){dkaOpen();return;}
+if(a==='area'){dk.area=dk.area===b.dataset.area?'':b.dataset.area;dkPaint();return;}
+if(a==='site'){dk.site=b.dataset.site;dk.line='';dk.area='';dk.f=dk.f==='bin'?'all':dk.f;dkPaint();return;}
+if(a==='line'){dk.area='';dk.line=dk.line===b.dataset.line&&b.dataset.line!==''?'':b.dataset.line;if(b.dataset.line===''&&dk.line==='')dk.line='';dkPaint();return;}
 if(a==='shut'){e.stopPropagation();dk.shut[id]=!dk.shut[id];dkPaint();return;}
 if(a==='putt'){if(dk.target)dkPutUnder(dk.target);return;}if(a==='putp'){dkPickOpen();return;}
 if(a==='join'||a==='joinme'){dkJoinOpen(a==='joinme'&&dk.active&&!dk.tick[dk.active]?dkTickIds().concat(dk.active):null);return;}
@@ -5744,6 +5759,61 @@ if(a==='s-bin'){if(!await ask('Put EVERY asset on “'+site+'” in the bin? The
 if(a==='s-rdel'){const r=await dksCall('redirect',{from:b.dataset.from,to:''});if(r){dks.msg='Redirect removed';dksPaint();}return;}}
 function dkSelectSiteAfter(name){if(name)dk.site=name;dk.line='';dk.tick={};dk.active='';dk.target='';}
 document.addEventListener('keydown',e=>{if(dk.modal!=='sites'||e.key!=='Enter')return;const t=e.target;if(t.id==='dksTo'){e.preventDefault();dksClick('s-prev',null);}else if(t.id==='dksNew'){e.preventDefault();dksClick('s-add',null);}});
+const DK_UNA='__unassigned__';
+function dkAreas(site){site=site||dk.site;const a=dk.d&&dk.d.areas&&dk.d.areas[site];return Array.isArray(a)?a:[];}
+function dkAreaKey(m,list){list=list||dkAreas(m.site);const a=String(m.area||'');return a&&list.indexOf(a)>=0?a:DK_UNA;}
+function dkSitesByClient(sites){const cl=(dk.d&&dk.d.clients)||{};return sites.slice().sort((a,b)=>(a==='Unsorted')-(b==='Unsorted')||String(cl[a]||'~').localeCompare(String(cl[b]||'~'))||a.localeCompare(b));}
+function dkAreaBtns(ms,l){const AL=dkAreas(),n={};ms.forEach(m=>{const k=dkAreaKey(m,AL);n[k]=(n[k]||0)+1;});
+return AL.concat([DK_UNA]).filter(a=>a!==DK_UNA||n[DK_UNA]).map(a=>`<button type="button" class="dkarea${dk.area===a?' on':''}" data-dk="area" data-area="${esc(a)}" data-line="${esc(l)}" data-drop="area">${a===DK_UNA?'<i>Unassigned area</i>':esc(a)} <span>${n[a]||0}</span></button>`).join('');}
+const dka={list:null,busy:false,err:'',ren:''};
+async function dkaCall(op,arg){if(!netOnline()){toast('No signal – try again with signal');return;}dka.busy=true;dka.err='';dkaPaint();
+try{const r=op?await gs('amAreaOp',op,Object.assign({site:dk.site},arg||{}),dkBy2(),adminTok()):await gs('amAreas',adminTok());dka.list=r;dka.ren='';if(op){await dkReload();}}catch(e){dka.err=amErr(e);}dka.busy=false;dkaPaint();}
+function dkaOpen(){if(!dk.site||dk.site==='Unsorted'){toast('Pick a site first');return;}dka.list=null;dka.err='';dka.ren='';dkModal('<div id="dkaBox"></div>','areas');dkE('dkModal').firstChild.classList.add('dksites');dkaPaint();dkaCall('',null);}
+function dkaPaint(){const box=dkE('dkaBox');if(!box||dk.modal!=='areas')return;const S=dka.list&&(dka.list.sites||[]).find(x=>x.site===dk.site);
+const L=S?S.areas:[];box.innerHTML=`<div class="dkshead"><b>Process areas – ${esc((S&&S.client?S.client+' · ':'')+dk.site)}</b><button type="button" class="dkb" data-dka="x">Close</button></div>
+<p class="dkmuted">The stages of the line, in order (shared by all of ${esc(dk.site)}’s lines). Reports fill the process area from the asset, or from what the engineer types – only names in this list are used; anything else goes to “Unassigned area” and the nightly check asks you.</p>
+${dka.err?`<p class="dkerr">${esc(dka.err)}</p>`:''}${!dka.list?'<p class="dkmuted">Loading…</p>':''}
+<table class="dkst"><tbody>${L.map((a,i)=>`<tr data-i="${i}"><td>${dka.ren===a.name?`<input id="dkaRen" value="${esc(a.name)}" autocomplete="off">`:`<b>${esc(a.name)}</b>`}</td><td class="c-n">${a.n} asset${a.n===1?'':'s'}</td>
+<td class="dksact"><button type="button" class="dkb sm" data-dka="up" data-i="${i}" ${i?'':'disabled'} title="Move up">↑</button><button type="button" class="dkb sm" data-dka="dn" data-i="${i}" ${i<L.length-1?'':'disabled'} title="Move down">↓</button>
+${dka.ren===a.name?`<button type="button" class="dkb sm pri" data-dka="rengo" data-i="${i}">Save</button>`:`<button type="button" class="dkb sm" data-dka="ren" data-i="${i}">Rename</button>`}<button type="button" class="dkb sm" data-dka="del" data-i="${i}">Delete</button></td></tr>`).join('')}</tbody></table>
+${S&&S.unassigned?`<p class="dkmuted">${S.unassigned} asset${S.unassigned===1?' has':'s have'} no process area yet (Unassigned area) – drag them onto an area in the list.</p>`:''}
+<div class="dksadd"><input id="dkaNew" placeholder="New process area, e.g. Frying" autocomplete="off"><button type="button" class="dkb pri" data-dka="add">＋ Add</button></div>${dka.busy?'<p class="dkmuted">Saving…</p>':''}`;
+const r=dkE('dkaRen');if(r){r.focus();r.select();}}
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-dka]');if(!b||dk.modal!=='areas'||dka.busy)return;const a=b.dataset.dka;
+const S=dka.list&&(dka.list.sites||[]).find(x=>x.site===dk.site);const L=S?S.areas.map(x=>x.name):[];const i=+b.dataset.i,nm=L[i];
+if(a==='x'){dkModalX();return;}
+if(a==='add'){const v=(dkE('dkaNew').value||'').trim();if(!v){toast('Type the area name');return;}dkaCall('add',{name:v});return;}
+if(a==='up'||a==='dn'){const j=a==='up'?i-1:i+1;if(j<0||j>=L.length)return;const o=L.slice();[o[i],o[j]]=[o[j],o[i]];dkaCall('order',{areas:o});return;}
+if(a==='ren'){dka.ren=nm;dkaPaint();return;}
+if(a==='rengo'){const v=(dkE('dkaRen').value||'').trim();if(!v||v===nm){dka.ren='';dkaPaint();return;}dkaCall('rename',{from:nm,name:v});return;}
+if(a==='del'){const n=S.areas[i].n;if(!(await ask('Delete the process area “'+nm+'”?'+(n?' Its '+n+' asset'+(n===1?'':'s')+' go to Unassigned area (nothing else changes).':''),'Delete')))return;dkaCall('delete',{from:nm});return;}});
+document.addEventListener('keydown',e=>{if(dk.modal!=='areas')return;if(e.key==='Enter'&&e.target&&e.target.id==='dkaNew'){e.preventDefault();const b=document.querySelector('[data-dka="add"]');if(b)b.click();}else if(e.key==='Enter'&&e.target&&e.target.id==='dkaRen'){e.preventDefault();const b=document.querySelector('[data-dka="rengo"]');if(b)b.click();}});
+const PA_INFO='The process area is the stage of the line the asset is in, e.g. Intake, Slicing, Cutting, Receiving, Bagging, Frying, Seasoning, Direct feed, Packaging. Please fill this in as accurately as possible – it keeps the asset database right.';
+const paMem={};let paT=null;
+async function paSite(site){site=String(site||'').trim();if(!site)return null;if(paMem[site]&&paMem[site].at>Date.now()-5*60e3)return paMem[site].d;
+let d=null;try{d=await dbLoadCache('db-site-'+site);}catch(e){}if(d)paMem[site]={d:d,at:0};
+if(typeof HAS_GS!=='undefined'&&HAS_GS&&PIN&&netOnline()){try{d=await gsDb('kbSite2',site);paMem[site]={d:d,at:Date.now()};try{dbSaveCache('db-site-'+site,d);}catch(e){}}catch(e){}}
+return d;}
+function paAreasOf(d){if(!d)return[];if(Array.isArray(d.procAreas)&&d.procAreas.length)return d.procAreas.map(String);const o={};(d.machines||[]).forEach(m=>{const a=String(m.area||'').trim();if(a)o[a]=(o[a]||0)+1;});return Object.keys(o).sort((a,b)=>o[b]-o[a]);}
+function paSiteOf(el){const fm=el&&el.closest?el.closest('form'):null;const s=fm&&fm.elements&&fm.elements.site;return s?String(s.value||'').trim():'';}
+async function paFillList(el){const d=await paSite(paSiteOf(el));const dl=$('procList');if(!dl)return;const list=paAreasOf(d);const h=list.map(a=>`<option value="${esc(a)}"></option>`).join('');if(dl.__h!==h){dl.innerHTML=h;dl.__h=h;}}
+function paFind(d,codesTxt,name){const ms=(d&&d.machines)||[];if(!ms.length)return null;const one=f=>{const h=ms.filter(f);return h.length===1?h[0]:null;};
+const codes=assetCodes(codesTxt).map(codeKey);let g=codes.length?one(m=>assetCodes([m.tags,m.name,m.aliases].join(' ')).some(c=>codes.indexOf(codeKey(c))>=0)):null;if(g)return g;
+const eq=String(codesTxt||'').replace(/\D/g,'');if(eq.length>=8){g=one(m=>String(m.equipNo||'').replace(/\D/g,'')===eq);if(g)return g;}
+const nm=dbNorm(name);if(nm.length>=4)g=one(m=>[m.name].concat(String(m.aliases||'').split('|')).some(x=>dbNorm(x)===nm));return g;}
+async function paAuto(el){try{if(typeof mode!=='undefined'&&mode==='view')return;const site=paSiteOf(el);if(!site)return;
+if(el.closest('#jobs')){const card=el.closest('.job');const box=card&&card.querySelector('.jproc');if(!box||String(box.value).trim())return;const d=await paSite(site);
+const m=paFind(d,[(card.querySelector('.jasset')||{}).value,(card.querySelector('.jmotor')||{}).value].join(' '),(card.querySelector('.jasset')||{}).value);
+if(m&&String(m.area||'').trim()&&!String(box.value).trim()){box.value=m.area;box.dispatchEvent(new Event('input',{bubbles:true}));}return;}
+const fm=el.form;if(!fm)return;const p=(String(el.name||'').match(/^j\d_/)||[''])[0];const box=fm.elements[p+'procArea'];if(!box||String(box.value).trim())return;const d=await paSite(site);
+const m=paFind(d,[(fm.elements[p+'asset']||{}).value,(fm.elements[p+'machine']||{}).value].join(' '),(fm.elements[p+'machine']||{}).value);
+if(m&&String(m.area||'').trim()&&!String(box.value).trim()){box.value=m.area;box.dispatchEvent(new Event('input',{bubbles:true}));}}catch(e){}}
+document.addEventListener('input',e=>{const t=e.target;if(!t)return;const nm=String(t.name||'');
+if(/^(j\d_)?(asset|machine)$/.test(nm)||(t.classList&&(t.classList.contains('jasset')||t.classList.contains('jmotor')))){clearTimeout(paT);paT=setTimeout(()=>paAuto(t),700);}});
+document.addEventListener('focusin',e=>{const t=e.target;if(t&&(/^(j\d_)?procArea$/.test(String(t.name||''))||(t.classList&&t.classList.contains('jproc'))))paFillList(t);});
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-painfo]');if(!b)return;e.preventDefault();e.stopPropagation();
+const host=b.closest('.f')||b.closest('.jprocrow');if(!host)return;let box=host.querySelector('.painfobox');if(box){box.remove();return;}
+box=document.createElement('div');box.className='painfobox no-print';box.setAttribute('role','note');box.textContent=PA_INFO;host.appendChild(box);},true);
 function showHowto(force){
 if(!force){try{if(localStorage.getItem(HOWTO_KEY))return;}catch(e){return;}if(window.__demo&&!/[?&]howto=1/.test(location.search))return;}
 let el=$('howto');
