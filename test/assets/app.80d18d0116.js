@@ -4280,6 +4280,12 @@ const last=rows[0];const n=m&&m.nJobs!=null?m.nJobs:rows.length;
 card.hidden=false;card.classList.add('dbjump');
 card.innerHTML=`<button type="button" class="dbjumpbtn" data-dbjump="1"><span class="dji">🗂</span><span class="djt"><b>View asset data</b><small>${esc([m?dbMName(m):'',n?n+' job'+(n>1?'s':'')+' on file':'',last&&last.date?'last '+last.date.split('-').reverse().join('/'):''].filter(Boolean).join(' · '))}</small></span><span class="djg">›</span></button>`;
 card.querySelector('[data-dbjump]').onclick=()=>openAssetFromReport(inp,m);});
+if(!window.__dbTapView){window.__dbTapView=1;let sx=0,sy=0,st=0;
+document.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;st=Date.now();},true);
+document.addEventListener('pointerup',e=>{try{const j=e.target.closest&&e.target.closest('[data-dbjump]');if(!j||!j.matches(':disabled')||mode!=='view')return;
+if(Math.abs(e.clientX-sx)>12||Math.abs(e.clientY-sy)>12||Date.now()-st>800)return;
+const card=j.closest('.histcard');const inp=card&&card.previousElementSibling;if(!inp)return;
+dbFindForReport(inp).then(m=>openAssetFromReport(inp,m),()=>openAssetFromReport(inp,null));}catch(x){}},true);}
 return;}
 if(!rows.length){card.hidden=true;card.innerHTML='';return;}
 card.hidden=false;
