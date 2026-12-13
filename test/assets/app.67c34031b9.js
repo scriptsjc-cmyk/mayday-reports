@@ -1939,7 +1939,7 @@ const PX_KEYS=['permitType','startsOn','expiresOn','supervisor','jobDetails','wo
 function pxRead(fm){let ex=null;try{ex=fm&&fm.permitExtra&&fm.permitExtra.value?JSON.parse(fm.permitExtra.value):null;}catch(e){ex=null;}return ex&&typeof ex==='object'&&!Array.isArray(ex)?ex:{};}
 function pxPaint(fm){if(!fm||!fm.querySelector)return;const ex=pxRead(fm);let more=false;
 fm.querySelectorAll('[data-px]').forEach(el=>{const k=el.dataset.px;let v=ex[k];if(k==='workers')v=Array.isArray(v)?v.join(', '):(v||'');v=v==null?'':String(v);if(el!==document.activeElement)el.value=v;if(v&&/^(supervisor|jobDetails|workers)$/.test(k))more=true;});
-const fold=fm.querySelector('.pxfold');if(fold&&more)fold.open=true;if(typeof subPermitSync==='function')subPermitSync(fm);}
+if(typeof subPermitSync==='function')subPermitSync(fm);}
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.px)return;const fm=t.form;if(!fm||!fm.permitExtra)return;const ex=pxRead(fm);const k=t.dataset.px;let v=String(t.value||'');
 if(k==='workers'){const a=v.split(/[,;\n]/).map(x=>x.trim()).filter(Boolean);if(a.length)ex.workers=a;else delete ex.workers;}else if(v.trim())ex[k]=v;else delete ex[k];
 fm.permitExtra.value=Object.keys(ex).length?JSON.stringify(ex):'';if(typeof renderPermitDetails==='function')renderPermitDetails(fm);fm.permitExtra.dispatchEvent(new Event('input',{bubbles:true}));},true);
