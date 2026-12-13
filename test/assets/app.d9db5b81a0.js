@@ -2859,6 +2859,8 @@ else if(a==='aodesc'){const v=b.dataset.v||'';const mm=dbM&&dbM.machine;if(!mm)r
 b.disabled=true;try{await gs('kbSaveMachine',mm.id,{details:{Description:v}},dbBy()||'');mm.details=Object.assign({},mm.details||{},{Description:v});const lm=dbData&&(dbData.machines||[]).find(x=>x.id===mm.id);if(lm)lm.details=mm.details;toast('Description saved');dbPaintMachine();}catch(x){b.disabled=false;toast(errMsg(x).replace(/^Error:\s*/,''));}}
 else if(a==='aisug'){dbSug=null;dbGo(['aisug']);dbLoadSug();}
 else if(a==='sugyes'||a==='sugno'){dbSugAct(b.dataset.id,a==='sugyes');}
+else if(a==='sitenew'){const s0=(dbSug||[]).find(x=>x.id===b.dataset.id);if(s0){s0.siteNew=!s0.siteNew;dbPaintSug();}}
+else if(a==='sitepick'||a==='sitenewgo'){dbSugSite(b.dataset.id,a==='sitenewgo',b.dataset.site);}
 else if(a==='sugdiff'){dbSugDiff(b.dataset.id);}
 else if(a==='sugsort'){dbSugSortOne(b.dataset.id);}
 else if(a==='grpsave'||a==='grpsort'||a==='grpleave'){dbSugGrp(a.slice(3),b.dataset.key);}
@@ -4011,8 +4013,8 @@ function sugCheckCard(s,gkey){if(s.doneMsg)return sugDoneCard(s);const c=s.check
 return`<div class="dbcard sugcard sugchk"><div class="sughead"><span class="sugico">❓</span><b>Check this${c.field&&c.field!=='Other'?' · '+esc(c.field):''}</b><small>${esc([s.reportNo,s.site].filter(Boolean).join(' · '))}</small></div>
 <p class="chknow">${esc(s.text)}</p>${c.why?`<div class="chkwhy"><b>Why the AI isn’t sure</b><span>${esc(c.why)}</span></div>`:''}${c.how?`<div class="chkhow"><b>How to fix it</b><span>${esc(c.how)}</span></div>`:''}
 ${ed?`<label class="chkfix"><span>${esc(c.field)}${c.suggest?' – AI’s best guess, change it if wrong':''}</span><input type="text" data-chk="${esc(s.id)}" value="${esc(s.typed!=null?s.typed:(c.suggest||c.now||''))}" autocomplete="off"></label>`:''}
-${sugTools(s)}${gkey?`<div class="sugquick">${sugNotBtn(gkey)}</div>`:''}
-<div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">${ed?'Leave it':'Ignore'}</button><button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${ed?'Save':'Done – sorted'}</button></div>${sugChat(s)}</div>`;}
+${c.field==='Site'?sugSiteBlock(s):''}${sugTools(s)}${gkey?`<div class="sugquick">${sugNotBtn(gkey)}</div>`:''}
+<div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${esc(s.id)}">${ed||c.field==='Site'?'Leave it':'Ignore'}</button>${c.field==='Site'?'':`<button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${esc(s.id)}">${ed?'Save':'Done – sorted'}</button>`}</div>${sugChat(s)}</div>`;}
 function sugKeepTyped(){try{document.querySelectorAll('[data-chk]').forEach(i=>{const s=(dbSug||[]).find(x=>x.id===i.dataset.chk);if(s)s.typed=i.value;});}catch(e){}}
 var SUG_NOT_RX=/\b(not\s+(an?\s+|a\s+real\s+)?(asset|machine)|isn'?t\s+(an?\s+)?(asset|machine)|is\s+not\s+(an?\s+)?(asset|machine)|(don'?t|do\s+not|dont|never|no\s+need\s+to)\s+(add|record|save|log|put|keep|create)|(remove|delete)\s+(it|this|the\s+asset))\b/i;
 function sugGroupKey(s){return String(s.reportNo||s.reportId||'')+'|'+String(s.machineId||'');}
@@ -4036,8 +4038,18 @@ function sugNotBtn(key,sid){return`<button type="button" class="dbbtn small ghos
 function sugRowHtml(s){const c=s.check||{};const ed=CHK_EDIT.indexOf(c.field)>=0&&s.machineId;const id=esc(s.id);
 return`<div class="grprow"><div class="grprh"><b>${esc(c.field&&c.field!=='Other'?c.field:'Check')}</b><span class="chknow">${esc(s.text)}</span></div>${c.why?`<div class="chkwhy"><b>Why the AI isn’t sure</b><span>${esc(c.why)}</span></div>`:''}${c.how?`<div class="chkhow"><b>How to fix it</b><span>${esc(c.how)}</span></div>`:''}
 ${ed?`<label class="chkfix"><span>${esc(c.field)}${c.suggest?' – AI’s best guess, change it if wrong':''}</span><input type="text" data-chk="${id}" value="${esc(s.typed!=null?s.typed:(c.suggest||c.now||''))}" autocomplete="off"></label>`:''}
-${s.err?`<p class="sugerr">${esc(s.err)}</p>`:''}
-<div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${id}">${ed?'Leave it':'Ignore'}</button><button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${id}">${ed?'Save':'Done – sorted'}</button></div></div>`;}
+${c.field==='Site'?sugSiteBlock(s):''}${s.err?`<p class="sugerr">${esc(s.err)}</p>`:''}
+<div class="dbpair"><button type="button" class="dbbtn ghost" data-db="sugno" data-id="${id}">${ed||c.field==='Site'?'Leave it':'Ignore'}</button>${c.field==='Site'?'':`<button type="button" class="dbbtn primary small2" data-db="sugyes" data-id="${id}">${ed?'Save':'Done – sorted'}</button>`}</div></div>`;}
+function sugSiteBlock(s){const c=s.check||{};const id=esc(s.id);const opts=c.options||[];
+return`<div class="sitepick"><div class="sitepicks">${opts.map(o=>`<button type="button" class="dbbtn small ${c.suggest===o?'primary':'ghost'}" data-db="sitepick" data-id="${id}" data-site="${esc(o)}">${esc(o)}${c.suggest===o?' (best guess)':''}</button>`).join('')}<button type="button" class="dbbtn small ghost" data-db="sitenew" data-id="${id}">＋ Add new site</button></div>
+${s.siteNew?`<div class="sitenew"><input type="text" data-sitenew="${id}" placeholder="New site name" autocomplete="off"><button type="button" class="dbbtn small primary" data-db="sitenewgo" data-id="${id}">Create and use</button></div>`:''}
+${c.clue?`<label class="siteredl"><input type="checkbox" data-sitered="${id}" checked> Remember “${esc(c.clue)}” as that site, for next time</label>`:''}
+${c.clues&&c.clues.length?`<div class="chkhow"><b>What the report says</b><span>${esc(c.clues.join(' · ').slice(0,300))}</span></div>`:''}</div>`;}
+async function dbSugSite(id,isNew,site){const s=(dbSug||[]).find(x=>x.id===id);if(!s)return;const q=k=>document.querySelector('['+k+'="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');
+if(isNew){const i=q('data-sitenew');site=i?i.value.trim():'';if(!site){toast('Type the new site name');if(i)i.focus();return;}}
+if(!(await needNet({msg:'This needs signal'})))return;const rc=q('data-sitered');const red=!rc||rc.checked;
+try{await gs('aiSuggestAct',id,'accept',dbBy()||'',JSON.stringify({site:site,add:!!isNew,redirect:red}),adminTok());sugDrop([id]);toast('Filed under '+site);try{dbLoadSite(true);}catch(e){}dbPaintSug();}
+catch(e){s.err=errMsg(e).replace(/^Error:\s*/,'');dbPaintSug();}}
 function sugGroupCard(g){const r0=g.rows[0]||g.joins[0];const key=esc(g.key);
 const nEd=g.rows.filter(s=>CHK_EDIT.indexOf((s.check||{}).field)>=0&&s.machineId).length;const nFx=g.rows.filter(s=>sugAiFix(s)&&!(sugAiFix(s)==='link'&&s.reportId===undefined)).length;
 const q=[];if(r0.reportNo)q.push(`<button type="button" class="dbbtn small ghost" data-db="sugrep" data-id="${esc(r0.id)}">📄 Open report</button>`);if(r0.machineId)q.push(`<button type="button" class="dbbtn small ghost" data-db="open" data-id="${esc(r0.machineId)}">🏭 Open asset</button>`);
@@ -5541,8 +5553,8 @@ dkE('dkAct').innerHTML=`<span class="dkn">${n?n+' ticked':'Nothing ticked'}</spa
 <button type="button" class="dkb" data-dk="main" ${ok?'':'disabled'}>⇧ Make main</button>
 <button type="button" class="dkb" data-dk="bin" ${ok||dk.active?'':'disabled'} title="Del">🗑 Bin <kbd>Del</kbd></button>`)
 +`<button type="button" class="dkb" data-dk="tickall" title="Ctrl+A">Tick all shown</button><button type="button" class="dkb" data-dk="clear" ${ok?'':'disabled'}>Clear ticks</button>`;}
-function dkSiteOpts(sel){return((dk.d&&dk.d.sites)||[]).map(s=>`<option${s===sel?' selected':''}>${esc(s)}</option>`).join('');}
-function dkPaintNewOpts(){const s=dkE('dkNS');if(s&&!dkE('dkNewForm').hidden===false){s.innerHTML=dkSiteOpts(dk.site);}
+function dkSiteOpts(sel,noUns){return((dk.d&&dk.d.sites)||[]).filter(s=>!(noUns&&s==='Unsorted')).map(s=>`<option${s===sel?' selected':''}>${esc(s)}</option>`).join('');}
+function dkPaintNewOpts(){const s=dkE('dkNS');if(s&&!dkE('dkNewForm').hidden===false){s.innerHTML=dkSiteOpts(s.value||dk.site,true);}
 const dl=dkE('dkLines');if(dl)dl.innerHTML=[...new Set(dkLive().filter(m=>m.site===(s&&s.value||dk.site)&&m.line).map(m=>m.line))].sort().map(l=>`<option value="${esc(l)}">`).join('');}
 function dkPaintRight(){const box=dkE('dkRight');if(!box)return;if(dkInRight())return;const by=dkBy(),m=by[dk.active];
 if(!m){box.innerHTML='<div class="dkempty"><b>Nothing selected</b><p>Click an asset to edit it here.</p><p>Press <b>N</b> to make a new big asset, then tick rows and press <b>Enter</b> to put them under it.</p></div>';return;}
@@ -5561,7 +5573,7 @@ ${inp('area','Area',m.area)}${inp('equipNo','SAP equipment no.',m.equipNo)}${inp
 ${!p&&!m.binned?`<div class="dkparts"><h3>Parts of this asset (${kids.length})</h3>${kids.map((k,i)=>`<div class="dkpr"><button type="button" class="dkl" data-dk="open" data-id="${esc(k.id)}">${esc(dkNm(k))}<small>${esc(k.tags||'')}</small></button><span><button type="button" class="dkb sm" data-dk="kup" data-id="${esc(k.id)}" ${i?'':'disabled'}>↑</button><button type="button" class="dkb sm" data-dk="kdn" data-id="${esc(k.id)}" ${i<kids.length-1?'':'disabled'}>↓</button><button type="button" class="dkb sm" data-dk="kunlink" data-id="${esc(k.id)}" title="Make it a big asset again">✕</button></span></div>`).join('')||'<p class="dkmuted">No parts yet. Drag rows onto it, or type below.</p>'}
 <input data-rf="addpart" data-parent="${esc(m.id)}" class="dkaddp" placeholder="＋ new part name, Enter" autocomplete="off"></div>`:''}
 <div class="dkrbtns">${m.binned?`<button type="button" class="dkb pri" data-dk="restore1" data-id="${esc(m.id)}">↩︎ Restore</button>`:`<button type="button" class="dkb" data-dk="joinme">⧉ Join with other ticked…</button><button type="button" class="dkb" data-dk="bin1" data-id="${esc(m.id)}">🗑 Bin</button>`}</div>`;}
-function dkNewOpen(){const f=dkE('dkNewForm');f.hidden=false;dkE('dkNS').innerHTML=dkSiteOpts(dk.site);dkE('dkNL').value=dk.line||'';dkE('dkNN').value='';dkPaintNewOpts();dkE('dkNN').focus();}
+function dkNewOpen(){const f=dkE('dkNewForm');f.hidden=false;dkE('dkNS').innerHTML=dkSiteOpts(dk.site==='Unsorted'?'':dk.site,true);dkE('dkNL').value=dk.line||'';dkE('dkNN').value='';dkPaintNewOpts();dkE('dkNN').focus();}
 function dkNewClose(){const f=dkE('dkNewForm');if(f)f.hidden=true;}
 function dkModal(html,kind){const m=dkE('dkModal');dk.modal=kind;m.innerHTML=`<div class="dkdlg">${html}</div>`;m.hidden=false;const i=m.querySelector('input,button.dkb.pri');if(i)i.focus();}
 function dkModalX(){const m=dkE('dkModal');if(m)m.hidden=true;dk.modal='';}
