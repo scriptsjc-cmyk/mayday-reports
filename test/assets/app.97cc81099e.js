@@ -2765,7 +2765,7 @@ el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="c
       <p class="dbmuted center">No signal? It's kept on this phone and sent later.</p>
       ${adminTok()?`<div class="dbcard dbmergebox"><div class="dblbl">Saved twice?</div><p class="dbhint">If this is the same asset as another one on the list (e.g. saved once by its name and once by its code), join them so all its history is in one place.</p>
         <button type="button" class="dbbtn ghost" data-db="merge">⇄ Same asset as another one…</button></div>`:''}`;
-const mi=$('dbMainIn');if(mi)mi.addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{F.photo=await dbFit(await readFile(f),1600,.8);dbPaintEdit();}catch(x){toast('Could not read that photo');}});try{mmPaintEdit();}catch(e){}try{bgPaintEdit();}catch(e){}}
+const mi=$('dbMainIn');if(mi)mi.addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{F.photo=await dbFit(await readFile(f),1600,.8);dbPaintEdit();}catch(x){toast('Could not read that photo');}});try{mmPaintEdit();}catch(e){}try{bgPaintEdit();}catch(e){}try{bgTickPaint();}catch(e){}}
 let dbMergeTo='',dbMergeQ='';
 function dbPaintMerge(){const top=dbStack[dbStack.length-1];const m=dbMach(top[1])||{};const el=dbRoot();el.dataset.scr='merge';
 const q=dbNorm(dbMergeQ);
@@ -2799,6 +2799,7 @@ const det={};const old=m.details||{};
 Object.keys(F.det).forEach(k=>{const v=String(F.det[k]||'').trim();if(v!==String(old[k]||''))det[k]=v;});
 F.extra.forEach(x=>{const k=String(x.k||'').trim(),v=String(x.v||'').trim();if(k&&v)det[k]=v;});
 if(MM_SRV&&F.parent!==undefined&&String(F.parent||'')!==String(old[MM_KEY]||''))det[MM_KEY]=String(F.parent||'');
+if(F.isBig!==undefined&&!!F.isBig!==(((old||{}).isBig===true)||((old||{}).isBig==='true')))det.isBig=F.isBig?'true':'';
 if(Object.keys(det).length)ch.details=det;
 if(!Object.keys(ch).length&&!F.photo){toast('Nothing changed');dbForm=null;dbStack.pop();dbRender();return;}
 dbSetBy(F.by);
@@ -5483,12 +5484,12 @@ if(!netOnline()){toast('No signal – your change is only on screen');}
 if(!noUndo){const step={edit:id,field:f,old:old};if(dk.cur)dk.cur.steps.push(step);else{dk.undo.push({label:'edit',steps:[step]});}}
 const ch=f==='desc'?{details:{Description:val}}:{[f]:val};
 dkQueue(()=>gs('kbSaveMachine',id,ch,dkBy2(),adminTok()));dkPaint();}
-function dkFromOut(o,parentId){const d=o.details||{};return{id:String(o.id),site:String(o.site||''),line:String(o.line||''),area:String(o.area||''),name:String(o.name||''),tags:String(o.tags||''),equipNo:String(o.equipNo||''),funcLoc:String(o.funcLoc||''),photo:0,desc:String(d.Description||'').slice(0,120),parentId:parentId||String(d.parentId||''),sort:0,binned:false,hist:0};}
+function dkFromOut(o,parentId){const d=o.details||{};return{id:String(o.id),site:String(o.site||''),line:String(o.line||''),area:String(o.area||''),name:String(o.name||''),tags:String(o.tags||''),equipNo:String(o.equipNo||''),funcLoc:String(o.funcLoc||''),photo:0,desc:String(d.Description||'').slice(0,120),parentId:parentId||String(d.parentId||''),isBig:(o.isBig||d.isBig===true||d.isBig==='true')?1:0,sort:0,binned:false,hist:0};}
 async function dkCreateBig(name,site,line){name=String(name||'').trim();if(!name){toast('Give it a name');return;}if(!site){toast('Pick a site');return;}
 await dkIdle();dk.err='';dkInd();
-try{const r=await gs('kbAddMachine',{site:site,line:String(line||'').trim(),name:name},dkBy2());
+try{const r=await gs('kbAddMachine',{site:site,line:String(line||'').trim(),name:name,isBig:true},dkBy2());
 let m=r&&r.machine;
-if(!m&&r&&r.duplicate){const d=r.duplicate;if(!await ask('“'+d.name+'” already exists'+(d.line?' on '+d.line:'')+'. Use that one?','Use it','Make a new one'))r=await gs('kbAddMachine',{site:site,line:String(line||'').trim(),name:name,force:true},dkBy2()),m=r&&r.machine;else{await dkReload();dkSelect(d.id);return;}}
+if(!m&&r&&r.duplicate){const d=r.duplicate;if(!await ask('“'+d.name+'” already exists'+(d.line?' on '+d.line:'')+'. Use that one?','Use it','Make a new one'))r=await gs('kbAddMachine',{site:site,line:String(line||'').trim(),name:name,force:true,isBig:true},dkBy2()),m=r&&r.machine;else{await dkReload();dkSelect(d.id);return;}}
 if(!m)throw new Error('Not created');
 const n=dkFromOut(m);dk.d.machines.push(n);if(dk.d.sites.indexOf(n.site)<0){dk.d.sites.push(n.site);dk.d.sites.sort();}
 dk.site=n.site;if(dk.line&&dk.line!==n.line)dk.line='';dk.f='all';dk.q='';const q=dkE('dkQ');if(q)q.value='';
@@ -5576,19 +5577,19 @@ const lines=[...new Set(dkLive().filter(x=>x.site===m.site&&x.line).map(x=>x.lin
 const inp=(f,l,v,x)=>`<label>${l}<input data-rf="${f}" value="${esc(v||'')}" autocomplete="off" ${x||''}></label>`;
 const desc=dk.det[m.id];
 const roll=p?[]:dkMotorRoll(kids);
-box.innerHTML=`<div class="dkrh"><span class="dkbadge ${p?'part':'main'}">${p?'Part':'Big asset'}</span><h2>${esc(dkNm(m))}</h2><small>${esc([m.site,m.line,m.area].filter(Boolean).filter((x,i,a)=>a.findIndex(y=>String(y).trim().toLowerCase()===String(x).trim().toLowerCase())===i).join(' · '))}${m.hist?' · '+m.hist+' log entries':''}</small>${m.binned?'<div class="dkwarn">In the bin – hidden from reports and the nightly check. History is kept.</div>':''}</div>
+box.innerHTML=`<div class="dkrh"><span class="dkbadge ${p?'part':'main'}">${p?'Part':(!p&&(m.isBig||kids.length))?'Big asset':'Asset'}</span><h2>${esc(dkNm(m))}</h2><small>${esc([m.site,m.line,m.area].filter(Boolean).filter((x,i,a)=>a.findIndex(y=>String(y).trim().toLowerCase()===String(x).trim().toLowerCase())===i).join(' · '))}${m.hist?' · '+m.hist+' log entries':''}</small>${m.binned?'<div class="dkwarn">In the bin – hidden from reports and the nightly check. History is kept.</div>':''}</div>
 <div class="dkfields">${p?`${inp('name','Name',m.name)}${inp('tags','M-number',m.tags)}
 <label>Site<select data-rf="site">${dkSiteOpts(m.site)}</select></label>
 <label>Line<input data-rf="line" list="dkRL" value="${esc(m.line)}" autocomplete="off"><datalist id="dkRL">${lines.map(l=>`<option value="${esc(l)}">`).join('')}</datalist></label>
 ${inp('area','Area',m.area)}${inp('equipNo','SAP equipment no.',m.equipNo)}${inp('funcLoc','Functional location',m.funcLoc)}
-`:(!p&&kids.length?dkBigFields(m,kids,lines):`${inp('name','Name',m.name)}${inp('tags','M-number',m.tags)}
+`:(!p&&(m.isBig||kids.length)?dkBigFields(m,kids,lines):`${inp('name','Name',m.name)}${inp('tags','M-number',m.tags)}
 <label>Site<select data-rf="site">${dkSiteOpts(m.site)}</select></label>
 <label>Line<input data-rf="line" list="dkRL" value="${esc(m.line)}" autocomplete="off"><datalist id="dkRL">${lines.map(l=>`<option value="${esc(l)}">`).join('')}</datalist></label>
 ${inp('area','Area',m.area)}${inp('equipNo','SAP equipment no.',m.equipNo)}${inp('funcLoc','Functional location',m.funcLoc)}
 `)}
 <label class="wide">Description<textarea data-rf="desc" rows="3" ${desc==null?'disabled placeholder="Loading…"':''}>${esc(desc==null?'':desc)}</textarea></label>
-${!p&&kids.length?'<div class="wide dkmotors"><span class="dklbl">Motor numbers in this group</span>${roll.length?`<div class="dkmlist">${roll.map(x=>`<span class="dkm">${esc(x)}</span>`).join(\'\')}</div>`:`<p class="dkmuted">${kids.length?\'The parts have no M-numbers yet.\':\'No parts yet\'}</p>`}</div>\n<label class="wide dkother">Other numbers <small>(numbers saved on this big asset itself – kept as they are)</small><input data-rf="tags" value="${esc(m.tags||\'\')}" autocomplete="off"></label>\n<details class="wide dksap"><summary>Group / SAP numbers (optional)</summary><label>Functional location<input data-rf="funcLoc" value="${esc(m.funcLoc||\'\')}" autocomplete="off"></label><label>SAP equipment no.<input data-rf="equipNo" value="${esc(m.equipNo||\'\')}" autocomplete="off"></label></details>':''}
-<label class="wide">Part of<select data-rf="parent" ${kids.length?'disabled title="It has parts of its own"':''}><option value="">— none (it is a big asset) —</option>${mains.map(x=>`<option value="${esc(x.id)}"${x.id===m.parentId?' selected':''}>${esc(dkNm(x)+(x.line?' – '+x.line:''))}</option>`).join('')}</select></label></div>
+${!p&&(m.isBig||kids.length)?'<div class="wide dkmotors"><span class="dklbl">Motor numbers in this group</span>${roll.length?`<div class="dkmlist">${roll.map(x=>`<span class="dkm">${esc(x)}</span>`).join(\'\')}</div>`:`<p class="dkmuted">${kids.length?\'The parts have no M-numbers yet.\':\'No parts yet\'}</p>`}</div>\n<label class="wide dkother">Other numbers <small>(numbers saved on this big asset itself – kept as they are)</small><input data-rf="tags" value="${esc(m.tags||\'\')}" autocomplete="off"></label>\n<details class="wide dksap"><summary>Group / SAP numbers (optional)</summary><label>Functional location<input data-rf="funcLoc" value="${esc(m.funcLoc||\'\')}" autocomplete="off"></label><label>SAP equipment no.<input data-rf="equipNo" value="${esc(m.equipNo||\'\')}" autocomplete="off"></label></details>':''}
+<label class="wide">Part of<select data-rf="parent" ${kids.length?'disabled title="It has parts of its own"':''}><option value="">— none (it is a big asset) —</option>${mains.map(x=>`<option value="${esc(x.id)}"${x.id===m.parentId?' selected':''}>${esc(dkNm(x)+(x.line?' – '+x.line:''))}</option>`).join('')}</select></label>${!p?`<label class="wide dkbigck"><input type="checkbox" data-dkbig="${esc(m.id)}" ${m.isBig?'checked':''}> Big asset / group <small>(several smaller assets working together – shows the group card)</small></label>`:''}</div>
 ${!p&&!m.binned?`<div class="dkparts"><h3>Parts of this asset (${kids.length})</h3>${kids.map((k,i)=>`<div class="dkpr"><button type="button" class="dkl" data-dk="open" data-id="${esc(k.id)}">${esc(dkNm(k))}<small class="dkpm">${esc(k.tags||'no M-number')}</small></button><span><button type="button" class="dkb sm" data-dk="kup" data-id="${esc(k.id)}" ${i?'':'disabled'}>↑</button><button type="button" class="dkb sm" data-dk="kdn" data-id="${esc(k.id)}" ${i<kids.length-1?'':'disabled'}>↓</button><button type="button" class="dkb sm" data-dk="kunlink" data-id="${esc(k.id)}" title="Make it a big asset again">✕</button></span></div>`).join('')||'<p class="dkmuted">No parts yet. Drag rows onto it, or type below.</p>'}
 <input data-rf="addpart" data-parent="${esc(m.id)}" class="dkaddp" placeholder="＋ new part name, Enter" autocomplete="off"></div>`:''}
 <div class="dkrbtns">${m.binned?`<button type="button" class="dkb pri" data-dk="restore1" data-id="${esc(m.id)}">↩︎ Restore</button>`:`<button type="button" class="dkb" data-dk="joinme">⧉ Join with other ticked…</button><button type="button" class="dkb" data-dk="bin1" data-id="${esc(m.id)}">🗑 Bin</button>`}</div>`;}
@@ -5802,6 +5803,8 @@ return`${`<label>Name<input data-rf="name" value="${esc(m.name||'')}" autocomple
 <label>Line<input data-rf="line" list="dkRL" value="${esc(m.line)}" autocomplete="off"><datalist id="dkRL">${lines.map(l=>`<option value="${esc(l)}">`).join('')}</datalist></label>
 <label>Process area<input data-rf="area" list="dkPA" value="${esc(m.area)}" autocomplete="off"><datalist id="dkPA">${AL.map(a=>`<option value="${esc(a)}">`).join('')}</datalist></label>
 `;}
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.dkbig)return;const m=dkBy()[t.dataset.dkbig];if(!m)return;const on=t.checked?1:0;if(!netOnline()){toast('No signal – try again with signal');t.checked=!on;return;}
+m.isBig=on;dkQueue(()=>gs('kbSaveMachine',m.id,{details:{isBig:on?'true':''}},dkBy2(),adminTok()));try{t.blur();}catch(x){}dkPaint();});
 const PA_INFO='The process area is the stage of the line the asset is in, e.g. Intake, Slicing, Cutting, Receiving, Bagging, Frying, Seasoning, Direct feed, Packaging. Please fill this in as accurately as possible – it keeps the asset database right.';
 const paMem={};let paT=null;
 async function paSite(site){site=String(site||'').trim();if(!site)return null;if(paMem[site]&&paMem[site].at>Date.now()-5*60e3)return paMem[site].d;
@@ -5828,7 +5831,8 @@ document.addEventListener('focusin',e=>{const t=e.target;if(t&&(/^(j\d_)?procAre
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-painfo]');if(!b)return;e.preventDefault();e.stopPropagation();
 const host=b.closest('.f')||b.closest('.jprocrow');if(!host)return;let box=host.querySelector('.painfobox');if(box){box.remove();return;}
 box=document.createElement('div');box.className='painfobox no-print';box.setAttribute('role','note');box.textContent=PA_INFO;host.appendChild(box);},true);
-function bgIsBig(m){try{return!!m&&!mmParentOf(m)&&mmPartsOf(m).length>0;}catch(e){return false;}}
+function bgFlag(m){const d=(m&&m.details)||{};return d.isBig===true||d.isBig==='true';}
+function bgIsBig(m){try{return!!m&&!mmParentOf(m)&&(bgFlag(m)||mmPartsOf(m).length>0);}catch(e){return false;}}
 function bgMotors(parts){const o=[];parts.forEach(k=>String(k.tags||'').split(/[,;|\/]+/).map(x=>x.trim()).filter(Boolean).forEach(x=>{if(!o.some(y=>y.toUpperCase().replace(/\s+/g,'')===x.toUpperCase().replace(/\s+/g,'')))o.push(x);}));return o;}
 function bgPaintEdit(){const el=dbRoot();if(!el||el.dataset.scr!=='edit')return;const top=dbStack[dbStack.length-1];const m=dbMach(top[1]);if(!bgIsBig(m))return;
 const card=[...el.querySelectorAll('.dbcard')].find(c=>c.querySelector('[data-i="name"]'));if(!card||card.dataset.bg)return;card.dataset.bg='1';
@@ -5845,6 +5849,12 @@ const det=document.createElement('details');det.className='bgsap';det.innerHTML=
 [L.funcLoc,L.equipNo].filter(Boolean).forEach(x=>det.appendChild(x));card.insertBefore(det,anchor);
 if(true){const pl=document.createElement('div');pl.className='dbcard bgparts';pl.innerHTML=`<div class="dblbl">Parts of this asset (${parts.length})</div>${parts.length?parts.map(k=>`<button type="button" class="bgprow" data-db="open" data-id="${esc(k.id)}"><b>${esc(dbMName(k))}</b><span>${esc(k.tags||'no M-number')}</span></button>`).join(''):'<p class="dbmuted">No parts yet.</p>'}`;card.after(pl);}
 }
+function bgTickPaint(){const el=dbRoot();if(!el||el.dataset.scr!=='edit'||!dbForm)return;const top=dbStack[dbStack.length-1];const m=dbMach(top[1]);if(!m||mmParentOf(m))return;
+const card=[...el.querySelectorAll('.dbcard')].find(c=>c.querySelector('[data-i="name"]'));if(!card||card.querySelector('.bgbigck'))return;
+if(dbForm.isBig===undefined)dbForm.isBig=bgFlag(m)||(String((dbForm.det||{}).isBig||'')==='true');
+const l=document.createElement('label');l.className='bgbigck';l.innerHTML=`<input type="checkbox" data-bgbig ${dbForm.isBig?'checked':''}> <b>Big asset / group</b><small>Several smaller assets working together – shows the group card</small>`;
+const sap=card.querySelector('.bgsap');if(sap)sap.after(l);else card.appendChild(l);}
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.bgbig!==undefined&&dbForm)dbForm.isBig=!!t.checked;});
 function showHowto(force){
 if(!force){try{if(localStorage.getItem(HOWTO_KEY))return;}catch(e){return;}if(window.__demo&&!/[?&]howto=1/.test(location.search))return;}
 let el=$('howto');
