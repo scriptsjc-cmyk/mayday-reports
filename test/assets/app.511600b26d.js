@@ -76,9 +76,9 @@ const t=waitNow?setTimeout(()=>{if(released)return;slowCalls.add(slot);slowNow=s
 if(submitWaiting)showSlowModal(true);else toast('Taking longer than usual – still trying…');renderNetStatus();},6000):0;
 const done=()=>{clearTimeout(t);lastApiMs=Date.now()-t0;release();};
 return Promise.resolve().then(run).then(r=>{
-done();renderNetStatus();return r;
+done();renderNetStatus();try{if(typeof dlGs_==='function')dlGs_(fn,a,r,null,Date.now()-t0);}catch(x){}return r;
 },e=>{
-done();
+done();try{if(typeof dlGs_==='function')dlGs_(fn,a,null,e,Date.now()-t0);}catch(x){}
 const m=String((e&&e.message)||e||'');
 if(waitNow&&/NetworkError|failed|timed out|unavailable/i.test(m)&&Date.now()-t0>=6000)toast('The connection is too slow or has dropped. Try again, or save to this phone.');
 renderNetStatus();
@@ -5874,6 +5874,157 @@ if(dbForm.isBig===undefined)dbForm.isBig=bgFlag(m)||(String((dbForm.det||{}).isB
 const l=document.createElement('label');l.className='bgbigck';l.innerHTML=`<input type="checkbox" data-bgbig ${dbForm.isBig?'checked':''}> <b>Big asset / group</b><small>Several smaller assets working together – shows the group card</small>`;
 const sap=card.querySelector('.bgsap');if(sap)sap.after(l);else card.appendChild(l);}
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.bgbig!==undefined&&dbForm)dbForm.isBig=!!t.checked;});
+const DL={buf:[],pend:[],t:0,dbp:null,seq:0,MAX:2000,BYTES:1000000};
+function dlDb_(){if(DL.dbp)return DL.dbp;DL.dbp=new Promise((res,rej)=>{try{const r=indexedDB.open(sk('mayday-activity-log'),1);
+r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('log'))d.createObjectStore('log',{autoIncrement:true});};
+r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('log'));}catch(e){rej(e);}});DL.dbp.catch(()=>{DL.dbp=null;});return DL.dbp;}
+const DL_SECRET=/^(pin|teampin|adminpin|admin|admincode|password|pass|token|admintoken|key|apikey|secret|authorization|code)$/i;
+function dlClean_(v,depth){depth=depth||0;
+if(typeof v==='string'&&/^admT\./.test(v))return'[hidden]';
+if(v==null||typeof v==='number'||typeof v==='boolean')return v;
+if(typeof v==='string'){if(/^data:/.test(v)||v.length>2000&&/^[A-Za-z0-9+/=\s]+$/.test(v.slice(0,200)))return'[data '+Math.round(v.length/1024)+' KB]';return v.length>400?v.slice(0,400)+'…('+v.length+')':v;}
+if(typeof v==='function')return undefined;
+try{if(typeof Blob!=='undefined'&&v instanceof Blob)return'['+(v.type||'file')+' '+Math.round(v.size/1024)+' KB]';}catch(e){}
+if(depth>4)return'[…]';
+if(Array.isArray(v)){const a=v.slice(0,40).map(x=>dlClean_(x,depth+1));if(v.length>40)a.push('…'+(v.length-40)+' more');return a;}
+if(typeof v==='object'){const o={};let n=0;for(const k of Object.keys(v)){if(++n>40){o['…']='more';break;}
+if(DL_SECRET.test(k)){o[k]='[hidden]';continue;}
+if(/^(photos|photoOrig|ticketPhotos|videos|photo|image|img|base64|b64)$/i.test(k)&&Array.isArray(v[k])){o[k+'Count']=v[k].filter(Boolean).length;continue;}
+const c=dlClean_(v[k],depth+1);if(c!==undefined)o[k]=c;}return o;}
+return String(v);}
+function dlog(type,msg,data){try{
+const e={t:Date.now(),y:String(type||'app'),m:String(msg||'').slice(0,300)};
+if(data!==undefined){try{e.d=dlClean_(data);}catch(x){e.d='[unreadable]';}}
+DL.buf.push(e);if(DL.buf.length>DL.MAX)DL.buf.splice(0,DL.buf.length-DL.MAX);
+DL.pend.push(e);if(!DL.t)DL.t=setTimeout(dlFlush_,800);
+}catch(x){}}
+function dlFlush_(){DL.t=0;const add=DL.pend;DL.pend=[];if(!add.length)return Promise.resolve();
+return dlDb_().then(d=>new Promise(res=>{try{const tx=d.transaction('log','readwrite'),s=tx.objectStore('log');
+add.forEach(e=>{try{s.add(e);}catch(x){}});
+tx.oncomplete=()=>res();tx.onerror=()=>res();tx.onabort=()=>res();}catch(x){res();}})).then(()=>dlTrim_()).catch(()=>{});}
+function dlTrim_(){return dlDb_().then(d=>new Promise(res=>{try{const tx=d.transaction('log','readwrite'),s=tx.objectStore('log');const c=s.count();
+c.onsuccess=()=>{const n=c.result;if(n>DL.MAX){let left=n-DL.MAX;const cur=s.openCursor();cur.onsuccess=ev=>{const k=ev.target.result;if(k&&left-->0){k.delete();k.continue();}};}};
+let bytes=0;const ca=s.openCursor(null,'prev');ca.onsuccess=ev=>{const k=ev.target.result;if(!k)return;let z=0;try{z=JSON.stringify(k.value).length;}catch(x){z=200;}bytes+=z;if(bytes>DL.BYTES)k.delete();k.continue();};
+tx.oncomplete=()=>res();tx.onerror=()=>res();}catch(x){res();}})).catch(()=>{});}
+function dlAll_(){dlFlush_();return dlDb_().then(d=>new Promise(res=>{try{const r=d.transaction('log','readonly').objectStore('log').getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>res(DL.buf.slice());}catch(x){res(DL.buf.slice());}})).catch(()=>DL.buf.slice());}
+function dlLoad_(){return dlAll_().then(a=>{try{const seen=new Set(DL.buf.map(e=>e.t+'|'+e.m));const old=a.filter(e=>!seen.has(e.t+'|'+e.m));DL.buf=old.concat(DL.buf).sort((x,y)=>x.t-y.t).slice(-DL.MAX);}catch(e){}}).catch(()=>{});}
+function dlClear_(){DL.buf=[];DL.pend=[];return dlDb_().then(d=>new Promise(res=>{try{const tx=d.transaction('log','readwrite');tx.objectStore('log').clear();tx.oncomplete=()=>res();tx.onerror=()=>res();}catch(x){res();}})).catch(()=>{});}
+try{window.addEventListener('pagehide',()=>{try{clearTimeout(DL.t);dlFlush_();}catch(e){}});
+document.addEventListener('visibilitychange',()=>{try{if(document.visibilityState==='hidden'){clearTimeout(DL.t);dlFlush_();}}catch(e){}});}catch(e){}
+try{window.addEventListener('error',e=>{try{dlog('error','JavaScript error: '+String(e.message||''),{file:String(e.filename||'').split('/').pop(),line:e.lineno,col:e.colno});}catch(x){}});}catch(e){}
+try{window.addEventListener('unhandledrejection',e=>{try{const r=e.reason;dlog('error','Unhandled promise rejection: '+String(r&&r.message||r||'').slice(0,200));}catch(x){}});}catch(e){}
+try{window.addEventListener('online',()=>dlog('net','Back online'));window.addEventListener('offline',()=>dlog('net','Lost signal (offline)'));}catch(e){}
+function dlSum_(fn,a){try{const out=[];for(let i=1;i<a.length;i++){const v=a[i];
+if(v&&typeof v==='object'&&!Array.isArray(v)){const o={};for(const k of Object.keys(v)){if(DL_SECRET.test(k))continue;
+if(k==='fields'&&v[k]&&typeof v[k]==='object'){const f=v[k];o.fields={client:f.client,site:f.site,permit:f.permit,permitArea:f.permitArea,bundle:f.bundle,kind:f.kind,reportNo:f.reportNo};continue;}
+if(/base64|data|image/i.test(k)&&typeof v[k]==='string'&&v[k].length>500){o[k]='['+Math.round(v[k].length/1024)+' KB]';continue;}
+o[k]=v[k];}out.push(o);}
+else if(typeof v==='string'&&v.length>300)out.push('['+Math.round(v.length/1024)+' KB text/data]');
+else if(Array.isArray(v))out.push({items:v.length});
+else out.push(v);}
+return out.length===1?out[0]:out;}catch(e){return undefined;}}
+function dlRes_(fn,r){try{if(r==null||typeof r!=='object')return r;
+const pick=['ok','reportNo','id','saved','error','reason','why','confidence','conf','note','message','status','site','area','procArea','machine','machineId','matched','match','isNew','duplicate','dup','count','added','updated','skipped','groups','jobs','tickets','pages','permit','permitNo','permitArea','ai','used','model','text','sorted','result'];
+const o={};let any=false;for(const k of pick){if(k in r){o[k]=r[k];any=true;}}
+if(Array.isArray(r))return{items:r.length,first:r.slice(0,5)};
+if(!any){const ks=Object.keys(r).slice(0,12);ks.forEach(k=>{if(!DL_SECRET.test(k))o[k]=r[k];});}
+return o;}catch(e){return undefined;}}
+const DL_AI=/^(ai|nightly)|Sort|Read|Tidy|Voice|Insight|Dupes/i;
+const DL_SKIP=/^(listReports|getConfig|aiStatus|getWorkers|getClients|guidesList|checkPin|videoUploadStatus|getPdf|getReportPhotos|customPdf|previewPdf)$/;
+try{const sv=save;save=function(now){const r=sv.apply(this,arguments);try{const n=Date.now();if(!DL.ls||n-DL.ls>30000){DL.ls=n;const f=collect();dlog('draft','Job draft saved on the phone',{client:f.client,site:f.site,permit:f.permit,photos:(state.photos||[]).filter(Boolean).length,videos:videos.filter(v=>v.file).length});}}catch(e){}return r;};}catch(e){}
+try{const cd=clearDraft;clearDraft=function(){try{if(localStorage.getItem(KEY))dlog('draft','Job draft cleared from the phone');}catch(e){}return cd.apply(this,arguments);};}catch(e){}
+try{const cp=clearPpmDraft;clearPpmDraft=function(){try{if(localStorage.getItem(PPMKEY))dlog('draft','PPM draft cleared from the phone');}catch(e){}return cp.apply(this,arguments);};}catch(e){}
+try{const sw=sweepEmptyDrafts;sweepEmptyDrafts=async function(){const r=await sw.apply(this,arguments);try{if(r)dlog('draft','Empty-draft sweep removed an empty draft / parked draft (nothing filled in)');}catch(e){}return r;};}catch(e){}
+try{const ad=asDropEmpty_;asDropEmpty_=async function(){const r=await ad.apply(this,arguments);try{if(r)dlog('draft','Empty job board / Assisted session dropped (nothing scanned, typed or added)');}catch(e){}return r;};}catch(e){}
+try{const pk=parkStored;parkStored=async function(k){const r=await pk.apply(this,arguments);try{dlog('draft','Draft parked on the phone ('+k+')');}catch(e){}return r;};}catch(e){}
+try{const sn=submitNew;submitNew=async function(item){try{const f=item&&item.fields||{};dlog('outbox','Report queued to send',{kind:item&&item.kind||'job',client:f.client,site:f.site,photos:(item&&item.photos||[]).filter(Boolean).length,videos:(item&&item.videos||[]).length});}catch(e){}return sn.apply(this,arguments);};}catch(e){}
+try{const ro=runOutbox;runOutbox=function(){const p=ro.apply(this,arguments);try{Promise.resolve(p).then(o=>{try{if(!o)return;const s=Object.keys(o.sent||{}),f=Object.keys(o.failed||{}),l=Object.keys(o.later||{});
+if(s.length||f.length||l.length||o.net)dlog('outbox','Outbox run: '+s.length+' sent, '+l.length+' to retry later, '+f.length+' failed'+(o.net?' (no signal / PIN)':''),{sent:s.map(id=>{const r=o.sent[id]||{};return r.reportNo||id;}),failed:o.failed,later:o.later});}catch(x){}},()=>{});}catch(e){}return p;};}catch(e){}
+try{const rt=readTicket;readTicket=async function(){const t0=Date.now();try{const r=await rt.apply(this,arguments);try{const txt=r&&(r.text||r.raw||'')||'';dlog('scan','Ticket read on the phone ('+(Date.now()-t0)+' ms)',{text:String(txt).slice(0,300),wo:r&&r.wo,asset:r&&(r.asset||r.machine),motor:r&&r.motor,confidence:r&&r.confidence});}catch(e){}return r;}
+catch(e){try{dlog('error','Ticket read failed: '+String(e&&e.message||e));}catch(x){}throw e;}};}catch(e){}
+try{const asc=asScanned;asScanned=async function(items,skipped){const r=await asc.apply(this,arguments);try{
+dlog('sort','Assisted scan sorted into jobs',{pages:(items||[]).length,skipped:(skipped||[]).map(x=>({page:x.page,why:x.why})),
+read:(items||[]).map(j=>{const p=j.parsed||{};return{wo:p.wo,assets:(p.assets||[]).map(a=>a&&(a.name||a.asset||a.tag||a.motor)).slice(0,5),ok:p.ok,why:p.why||p.reason};}),
+board:asS?asItems().items.map(x=>({key:x.key,st:x.st,title:x.title||x.label})):null,summary:asS&&asS.sum,note:asS&&asS.note});}catch(e){}return r;};}catch(e){}
+try{const asf=asSortFailed;asSortFailed=function(n,why){try{dlog('sort','Assisted sort failed for '+n+' pages',{why:why});}catch(e){}return asf.apply(this,arguments);};}catch(e){}
+try{dlLoad_().then(()=>{let st='';try{st=(navigator.standalone?'home-screen app':'browser');}catch(e){}
+dlog('app','App started – version '+(window.MAYDAY_VER||'?'),{ua:navigator.userAgent,mode:st,online:navigator.onLine,admin:!!adminTok(),screen:screen.width+'x'+screen.height});});}catch(e){}
+function dlGs_(fn,a,r,err,ms){try{if(/^(adminUnlock|unlockCode|checkPin|adminLeave)$/.test(fn))a=[fn];if(DL_SKIP.test(fn)&&!err)return;
+const ai=DL_AI.test(fn)||/^kb/.test(fn),save=/^(submitReport|updateReport|uploadPhoto|startVideoUpload|uploadVideoChunk|emailReports)$/.test(fn);
+if(err){dlog('error',fn+' → failed ('+ms+' ms): '+String(err&&err.message||err||'').replace(/^Error:\s*/,'').slice(0,200),{sent:dlSum_(fn,a||[])});return;}
+dlog(ai?'ai':save?'send':'server',fn+' → ok ('+ms+' ms)',ai||save?{sent:dlSum_(fn,a||[]),got:dlRes_(fn,r)}:{got:dlRes_(fn,r)});}catch(e){}}
+const dlIso_=t=>{try{const d=new Date(t);const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).formatToParts(d).reduce((o,x)=>(o[x.type]=x.value,o),{});
+const ms=String(d.getMilliseconds()).padStart(3,'0');return p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute+':'+p.second+'.'+ms+' UK';}catch(e){return new Date(t).toISOString();}};
+function dlLine_(e){let j='';try{if(e.d!==undefined)j=' '+JSON.stringify(e.d);}catch(x){j=' [unreadable]';}return dlIso_(e.t)+' ['+e.y+'] '+e.m+j;}
+async function dlText_(){const a=(await dlAll_()).slice().sort((x,y)=>x.t-y.t);
+const head=['Mayday Job Reports – activity log (this phone only)',
+'App version: '+(window.MAYDAY_VER||'?')+(window.MAYDAY_TEST_PAGE?' (test page)':''),
+'Device: '+navigator.userAgent,
+'Exported: '+dlIso_(Date.now()),
+'Events: '+a.length+(a.length?' – from '+dlIso_(a[0].t)+' to '+dlIso_(a[a.length-1].t):''),
+'Oldest first. Format: time [type] message {details}. PINs, passwords and photo data are never recorded.',
+'------------------------------------------------------------'];
+return head.concat(a.map(dlLine_)).join('\n')+'\n';}
+function dlName_(){const d=new Date();return'mayday-activity-log-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+'.txt';}
+async function dlShare_(){try{const txt=await dlText_();const name=dlName_();
+try{const f=new File([txt],name,{type:'text/plain'});
+if(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Mayday activity log'});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+const u=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('Log saved as '+name);
+}catch(e){toast('Could not share the log');}}
+async function dlCopy_(){try{const txt=await dlText_();let ok=false;
+try{await navigator.clipboard.writeText(txt);ok=true;}catch(e){}
+if(!ok){const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{ok=document.execCommand('copy');}catch(e){}ta.remove();}
+toast(ok?'Log copied – paste it to the agent':'Could not copy – use Share log');}catch(e){toast('Could not copy the log');}}
+let dlF={type:'',q:''};
+async function dlPaint_(){const box=$('dlList');if(!box)return;const a=(await dlAll_()).slice().sort((x,y)=>x.t-y.t);
+DL.buf=a.length>=DL.buf.length?a:DL.buf;
+const types=[...new Set(a.map(e=>e.y))].sort();const sel=$('dlType');if(sel){const cur=dlF.type;sel.innerHTML='<option value="">All types</option>'+types.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');sel.value=cur;}
+const q=dlF.q.trim().toLowerCase();
+const list=a.filter(e=>(!dlF.type||e.y===dlF.type)&&(!q||dlLine_(e).toLowerCase().includes(q))).reverse();
+$('dlCount').textContent=list.length+' of '+a.length+' events (newest first)';
+box.innerHTML=list.slice(0,500).map(e=>'<div class="dlrow"><small>'+esc(dlIso_(e.t).replace('.','·').slice(0,-3))+'</small> <b class="dlt dlt-'+esc(e.y)+'">'+esc(e.y)+'</b> '+esc(e.m)+(e.d!==undefined?'<pre>'+esc((()=>{try{return JSON.stringify(e.d);}catch(x){return'';}})())+'</pre>':'')+'</div>').join('')||'<p class="shint">Nothing logged yet.</p>';}
+function dlOpen_(){if(!admIsOn()){toast('Admin only');return;}
+let el=$('dlView');if(!el){el=document.createElement('div');el.id='dlView';
+el.innerHTML='<div class="dlbox"><div class="dlhead"><b>📜 Activity log</b><button type="button" class="dkb" id="dlClose">✕ Close</button></div>'+
+'<p class="shint">What this phone’s app did, newest first. Only you (admin) can see this. Share or copy it to send to an agent.</p>'+
+'<div class="dlbtns"><button type="button" id="dlShare">📤 Share log</button><button type="button" id="dlCopy">📋 Copy</button><button type="button" id="dlClear" class="danger">🗑 Clear log</button></div>'+
+'<div class="dlfil"><select id="dlType"></select><input type="search" id="dlQ" placeholder="Search…" autocomplete="off"></div>'+
+'<p class="shint" id="dlCount"></p><div id="dlList"></div></div>';
+document.body.appendChild(el);
+el.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;
+if(b.id==='dlClose'){el.hidden=true;}
+else if(b.id==='dlShare')dlShare_();
+else if(b.id==='dlCopy')dlCopy_();
+else if(b.id==='dlClear'){if(await ask('Clear the activity log on this phone? Share or copy it first if you need it.','Clear log','Keep')){await dlClear_();dlPaint_();}}});
+el.addEventListener('input',ev=>{if(ev.target.id==='dlQ'){dlF.q=ev.target.value;dlPaint_();}if(ev.target.id==='dlType'){dlF.type=ev.target.value;dlPaint_();}});
+el.addEventListener('change',ev=>{if(ev.target.id==='dlType'){dlF.type=ev.target.value;dlPaint_();}});}
+el.hidden=false;dlPaint_();}
+function dlButtons_(){try{const on=admIsOn();
+const box=$('admSetBox');if(box&&on&&!$('dlSetBtn')){const b=document.createElement('button');b.type='button';b.className='forgetpin';b.id='dlSetBtn';b.textContent='📜 Activity log';box.appendChild(b);}
+const home=$('homeView');if(home&&on&&!$('dlHomeBtn')){const anchor=$('admHomeBtn');if(anchor){const b=document.createElement('button');b.type='button';b.id='dlHomeBtn';b.className='bigbtn admentry';
+b.innerHTML='<span class="bi">📜</span><span class="bt"><b>Activity log</b><small>Admin only – what the app did, to share for fault finding</small></span><span class="go">›</span>';anchor.after(b);}}
+if(!on){['dlSetBtn','dlHomeBtn'].forEach(id=>{const x=$(id);if(x)x.remove();});const v=$('dlView');if(v)v.hidden=true;}
+const bar=document.querySelector('#deskApp .dkbar');if(bar&&adminTok()&&!$('dlDeskBtn')){const b=document.createElement('button');b.type='button';b.className='dkb';b.id='dlDeskBtn';b.textContent='📜 Activity log';const ex=bar.querySelector('[data-dk="exit"]');if(ex)ex.before(b);else bar.appendChild(b);}
+}catch(e){}}
+try{const ap=admPaint;admPaint=function(){const r=ap.apply(this,arguments);dlButtons_();return r;};}catch(e){}
+try{const dbo=deskOpen;deskOpen=async function(){const r=await dbo.apply(this,arguments);dlButtons_();return r;};}catch(e){}
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('#dlSetBtn,#dlHomeBtn,#dlDeskBtn');if(!t)return;e.preventDefault();dlOpen_();});
+setTimeout(dlButtons_,1500);
+try{const st=document.createElement('style');st.id='dlCss';st.textContent=`
+#dlView{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);display:flex;justify-content:center}
+#dlView[hidden]{display:none}
+#dlView .dlbox{background:#fff;color:#1c2430;width:100%;max-width:900px;height:100%;overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 20px;box-sizing:border-box;font-size:14px}
+#dlView .dlhead{display:flex;justify-content:space-between;align-items:center;font-size:18px}
+#dlView .dlbtns{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+#dlView button,#dlView select{font:inherit;min-height:44px;border:1px solid #c9ced6;border-radius:8px;background:#f4f6f8;padding:6px 12px}
+#dlView #dlShare{background:#1f7a3a;color:#fff;border-color:#1f7a3a}
+#dlView .danger{color:#c8102e}
+#dlView .dlfil{display:flex;gap:8px}#dlView .dlfil input{flex:1;font:inherit;min-height:44px;border:1px solid #c9ced6;border-radius:8px;padding:6px 10px}
+#dlView .dlrow{border-top:1px solid #e5e8ec;padding:6px 0;word-break:break-word}
+#dlView .dlrow small{color:#5b6470}
+#dlView .dlt{font-size:12px;background:#eef1f4;border-radius:4px;padding:1px 5px}
+#dlView .dlt-error{background:#fde2e2;color:#c8102e}#dlView .dlt-ai{background:#e6e0fb}#dlView .dlt-scan,#dlView .dlt-sort{background:#fff1cc}
+#dlView pre{margin:3px 0 0;white-space:pre-wrap;font-size:12px;color:#3a4350}`;document.head.appendChild(st);}catch(e){}
 function showHowto(force){
 if(!force){try{if(localStorage.getItem(HOWTO_KEY))return;}catch(e){return;}if(window.__demo&&!/[?&]howto=1/.test(location.search))return;}
 let el=$('howto');
