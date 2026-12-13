@@ -2765,7 +2765,7 @@ el.innerHTML=`<div class="dbtop"><button type="button" class="dbback" data-db="c
       <p class="dbmuted center">No signal? It's kept on this phone and sent later.</p>
       ${adminTok()?`<div class="dbcard dbmergebox"><div class="dblbl">Saved twice?</div><p class="dbhint">If this is the same asset as another one on the list (e.g. saved once by its name and once by its code), join them so all its history is in one place.</p>
         <button type="button" class="dbbtn ghost" data-db="merge">⇄ Same asset as another one…</button></div>`:''}`;
-const mi=$('dbMainIn');if(mi)mi.addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{F.photo=await dbFit(await readFile(f),1600,.8);dbPaintEdit();}catch(x){toast('Could not read that photo');}});try{mmPaintEdit();}catch(e){}}
+const mi=$('dbMainIn');if(mi)mi.addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{F.photo=await dbFit(await readFile(f),1600,.8);dbPaintEdit();}catch(x){toast('Could not read that photo');}});try{mmPaintEdit();}catch(e){}try{bgPaintEdit();}catch(e){}}
 let dbMergeTo='',dbMergeQ='';
 function dbPaintMerge(){const top=dbStack[dbStack.length-1];const m=dbMach(top[1])||{};const el=dbRoot();el.dataset.scr='merge';
 const q=dbNorm(dbMergeQ);
@@ -5156,8 +5156,8 @@ if(up.innerHTML!==h)up.innerHTML=h;}else if(up)up.remove();
 let box=el.querySelector(':scope > .mmparts');
 const isPart=!!par;
 if(isPart&&!parts.length){if(box)box.remove();return;}
-const h=`<div class="dbline mmhead"><h3>Parts of this machine <span>${parts.length}</span></h3></div>
-<div class="dbcard mmlist">${parts.length?parts.map(p=>`<button type="button" class="mmrow" data-mm="open" data-id="${esc(p.id)}"><span><b>${esc(dbMName(p))}</b>${p.line&&p.line!==m.line?`<small>${esc(p.line)}</small>`:''}</span><span class="dbgo">›</span></button>`).join(''):'<p class="dbempty">No parts linked yet. Add the bits of this machine (e.g. paddles, submerger belt, sensors) as parts.</p>'}
+const h=`<div class="dbline mmhead"><h3>Parts of this ${isPart?'machine':'asset'} <span>${parts.length}</span></h3></div>
+<div class="dbcard mmlist">${parts.length?parts.map(p=>`<button type="button" class="mmrow" data-mm="open" data-id="${esc(p.id)}"><span><b>${esc(dbMName(p))}</b>${p.tags?`<small class="mmpm">${esc(p.tags)}</small>`:''}${p.line&&p.line!==m.line?`<small>${esc(p.line)}</small>`:''}</span><span class="dbgo">›</span></button>`).join(''):'<p class="dbempty">No parts linked yet. Add the bits of this machine (e.g. paddles, submerger belt, sensors) as parts.</p>'}
 <button type="button" class="dbbtn ghost small" data-mm="addpart" data-id="${esc(m.id)}">＋ Add part</button></div>`;
 if(!box){box=document.createElement('div');box.className='mmparts';const a=el.querySelector('.aoacts');if(a)a.after(box);else el.appendChild(box);}
 if(box.innerHTML!==h)box.innerHTML=h;}
@@ -5575,14 +5575,17 @@ const mains=dkLive().filter(x=>x.site===m.site&&amIsMain(x,by)&&x.id!==m.id).sor
 const lines=[...new Set(dkLive().filter(x=>x.site===m.site&&x.line).map(x=>x.line))].sort();
 const inp=(f,l,v,x)=>`<label>${l}<input data-rf="${f}" value="${esc(v||'')}" autocomplete="off" ${x||''}></label>`;
 const desc=dk.det[m.id];
-box.innerHTML=`<div class="dkrh"><span class="dkbadge ${p?'part':'main'}">${p?'Part':'Big asset'}</span><h2>${esc(dkNm(m))}</h2><small>${esc([m.site,m.line,m.area].filter(Boolean).join(' · '))}${m.hist?' · '+m.hist+' log entries':''}</small>${m.binned?'<div class="dkwarn">In the bin – hidden from reports and the nightly check. History is kept.</div>':''}</div>
-<div class="dkfields">${inp('name','Name',m.name)}${inp('tags','M-number',m.tags)}
+const roll=p?[]:dkMotorRoll(kids);
+box.innerHTML=`<div class="dkrh"><span class="dkbadge ${p?'part':'main'}">${p?'Part':'Big asset'}</span><h2>${esc(dkNm(m))}</h2><small>${esc([m.site,m.line,m.area].filter(Boolean).filter((x,i,a)=>a.findIndex(y=>String(y).trim().toLowerCase()===String(x).trim().toLowerCase())===i).join(' · '))}${m.hist?' · '+m.hist+' log entries':''}</small>${m.binned?'<div class="dkwarn">In the bin – hidden from reports and the nightly check. History is kept.</div>':''}</div>
+<div class="dkfields">${p?`${inp('name','Name',m.name)}${inp('tags','M-number',m.tags)}
 <label>Site<select data-rf="site">${dkSiteOpts(m.site)}</select></label>
 <label>Line<input data-rf="line" list="dkRL" value="${esc(m.line)}" autocomplete="off"><datalist id="dkRL">${lines.map(l=>`<option value="${esc(l)}">`).join('')}</datalist></label>
 ${inp('area','Area',m.area)}${inp('equipNo','SAP equipment no.',m.equipNo)}${inp('funcLoc','Functional location',m.funcLoc)}
+`:dkBigFields(m,kids,lines)}
 <label class="wide">Description<textarea data-rf="desc" rows="3" ${desc==null?'disabled placeholder="Loading…"':''}>${esc(desc==null?'':desc)}</textarea></label>
+${!p?'<div class="wide dkmotors"><span class="dklbl">Motor numbers in this group</span>${roll.length?`<div class="dkmlist">${roll.map(x=>`<span class="dkm">${esc(x)}</span>`).join(\'\')}</div>`:`<p class="dkmuted">${kids.length?\'The parts have no M-numbers yet.\':\'No parts yet\'}</p>`}</div>\n<label class="wide dkother">Other numbers <small>(numbers saved on this big asset itself – kept as they are)</small><input data-rf="tags" value="${esc(m.tags||\'\')}" autocomplete="off"></label>\n<details class="wide dksap"><summary>Group / SAP numbers (optional)</summary><label>Functional location<input data-rf="funcLoc" value="${esc(m.funcLoc||\'\')}" autocomplete="off"></label><label>SAP equipment no.<input data-rf="equipNo" value="${esc(m.equipNo||\'\')}" autocomplete="off"></label></details>':''}
 <label class="wide">Part of<select data-rf="parent" ${kids.length?'disabled title="It has parts of its own"':''}><option value="">— none (it is a big asset) —</option>${mains.map(x=>`<option value="${esc(x.id)}"${x.id===m.parentId?' selected':''}>${esc(dkNm(x)+(x.line?' – '+x.line:''))}</option>`).join('')}</select></label></div>
-${!p&&!m.binned?`<div class="dkparts"><h3>Parts of this asset (${kids.length})</h3>${kids.map((k,i)=>`<div class="dkpr"><button type="button" class="dkl" data-dk="open" data-id="${esc(k.id)}">${esc(dkNm(k))}<small>${esc(k.tags||'')}</small></button><span><button type="button" class="dkb sm" data-dk="kup" data-id="${esc(k.id)}" ${i?'':'disabled'}>↑</button><button type="button" class="dkb sm" data-dk="kdn" data-id="${esc(k.id)}" ${i<kids.length-1?'':'disabled'}>↓</button><button type="button" class="dkb sm" data-dk="kunlink" data-id="${esc(k.id)}" title="Make it a big asset again">✕</button></span></div>`).join('')||'<p class="dkmuted">No parts yet. Drag rows onto it, or type below.</p>'}
+${!p&&!m.binned?`<div class="dkparts"><h3>Parts of this asset (${kids.length})</h3>${kids.map((k,i)=>`<div class="dkpr"><button type="button" class="dkl" data-dk="open" data-id="${esc(k.id)}">${esc(dkNm(k))}<small class="dkpm">${esc(k.tags||'no M-number')}</small></button><span><button type="button" class="dkb sm" data-dk="kup" data-id="${esc(k.id)}" ${i?'':'disabled'}>↑</button><button type="button" class="dkb sm" data-dk="kdn" data-id="${esc(k.id)}" ${i<kids.length-1?'':'disabled'}>↓</button><button type="button" class="dkb sm" data-dk="kunlink" data-id="${esc(k.id)}" title="Make it a big asset again">✕</button></span></div>`).join('')||'<p class="dkmuted">No parts yet. Drag rows onto it, or type below.</p>'}
 <input data-rf="addpart" data-parent="${esc(m.id)}" class="dkaddp" placeholder="＋ new part name, Enter" autocomplete="off"></div>`:''}
 <div class="dkrbtns">${m.binned?`<button type="button" class="dkb pri" data-dk="restore1" data-id="${esc(m.id)}">↩︎ Restore</button>`:`<button type="button" class="dkb" data-dk="joinme">⧉ Join with other ticked…</button><button type="button" class="dkb" data-dk="bin1" data-id="${esc(m.id)}">🗑 Bin</button>`}</div>`;}
 function dkNewOpen(){const f=dkE('dkNewForm');f.hidden=false;dkE('dkNS').innerHTML=dkSiteOpts(dk.site==='Unsorted'?'':dk.site,true);dkE('dkNL').value=dk.line||'';dkE('dkNN').value='';dkPaintNewOpts();dkE('dkNN').focus();}
@@ -5788,6 +5791,13 @@ if(a==='ren'){dka.ren=nm;dkaPaint();return;}
 if(a==='rengo'){const v=(dkE('dkaRen').value||'').trim();if(!v||v===nm){dka.ren='';dkaPaint();return;}dkaCall('rename',{from:nm,name:v});return;}
 if(a==='del'){const n=S.areas[i].n;if(!(await ask('Delete the process area “'+nm+'”?'+(n?' Its '+n+' asset'+(n===1?'':'s')+' go to Unassigned area (nothing else changes).':''),'Delete')))return;dkaCall('delete',{from:nm});return;}});
 document.addEventListener('keydown',e=>{if(dk.modal!=='areas')return;if(e.key==='Enter'&&e.target&&e.target.id==='dkaNew'){e.preventDefault();const b=document.querySelector('[data-dka="add"]');if(b)b.click();}else if(e.key==='Enter'&&e.target&&e.target.id==='dkaRen'){e.preventDefault();const b=document.querySelector('[data-dka="rengo"]');if(b)b.click();}});
+function dkMotorRoll(kids){const o=[];kids.forEach(k=>String(k.tags||'').split(/[,;|\/]+/).map(x=>x.trim()).filter(Boolean).forEach(x=>{if(!o.some(y=>y.toUpperCase().replace(/\s+/g,'')===x.toUpperCase().replace(/\s+/g,'')))o.push(x);}));return o;}
+function dkBigFields(m,kids,lines){const AL=dkAreas(m.site),roll=dkMotorRoll(kids);
+return`${`<label>Name<input data-rf="name" value="${esc(m.name||'')}" autocomplete="off"></label>`}
+<label>Site<select data-rf="site">${dkSiteOpts(m.site)}</select></label>
+<label>Line<input data-rf="line" list="dkRL" value="${esc(m.line)}" autocomplete="off"><datalist id="dkRL">${lines.map(l=>`<option value="${esc(l)}">`).join('')}</datalist></label>
+<label>Process area<input data-rf="area" list="dkPA" value="${esc(m.area)}" autocomplete="off"><datalist id="dkPA">${AL.map(a=>`<option value="${esc(a)}">`).join('')}</datalist></label>
+`;}
 const PA_INFO='The process area is the stage of the line the asset is in, e.g. Intake, Slicing, Cutting, Receiving, Bagging, Frying, Seasoning, Direct feed, Packaging. Please fill this in as accurately as possible – it keeps the asset database right.';
 const paMem={};let paT=null;
 async function paSite(site){site=String(site||'').trim();if(!site)return null;if(paMem[site]&&paMem[site].at>Date.now()-5*60e3)return paMem[site].d;
@@ -5814,6 +5824,23 @@ document.addEventListener('focusin',e=>{const t=e.target;if(t&&(/^(j\d_)?procAre
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-painfo]');if(!b)return;e.preventDefault();e.stopPropagation();
 const host=b.closest('.f')||b.closest('.jprocrow');if(!host)return;let box=host.querySelector('.painfobox');if(box){box.remove();return;}
 box=document.createElement('div');box.className='painfobox no-print';box.setAttribute('role','note');box.textContent=PA_INFO;host.appendChild(box);},true);
+function bgIsBig(m){try{return!!m&&!mmParentOf(m);}catch(e){return false;}}
+function bgMotors(parts){const o=[];parts.forEach(k=>String(k.tags||'').split(/[,;|\/]+/).map(x=>x.trim()).filter(Boolean).forEach(x=>{if(!o.some(y=>y.toUpperCase().replace(/\s+/g,'')===x.toUpperCase().replace(/\s+/g,'')))o.push(x);}));return o;}
+function bgPaintEdit(){const el=dbRoot();if(!el||el.dataset.scr!=='edit')return;const top=dbStack[dbStack.length-1];const m=dbMach(top[1]);if(!bgIsBig(m))return;
+const card=[...el.querySelectorAll('.dbcard')].find(c=>c.querySelector('[data-i="name"]'));if(!card||card.dataset.bg)return;card.dataset.bg='1';
+const lab=k=>card.querySelector('[data-i="'+k+'"]')&&card.querySelector('[data-i="'+k+'"]').closest('label');
+const L={};['name','tags','equipNo','funcLoc','line','area','aliases'].forEach(k=>L[k]=lab(k));
+const dcard=L.name.closest('.dbcard').nextElementSibling;const desc=dcard&&[...dcard.querySelectorAll('[data-d]')].find(i=>i.dataset.d==='Description');const descL=desc&&desc.closest('label');
+if(L.area){L.area.querySelector('span').textContent='Process area';const inp=L.area.querySelector('input');inp.setAttribute('list','procList');paFillList(inp);}
+const order=[L.name,L.line,L.area,descL].filter(Boolean);let anchor=card.firstChild;order.forEach(x=>{card.insertBefore(x,anchor);anchor=x.nextSibling;});
+const parts=mmPartsOf(m),roll=bgMotors(parts);
+const mot=document.createElement('div');mot.className='bgmotors';mot.innerHTML=`<div class="dblbl">Motor numbers in this group</div>${roll.length?`<div class="bgmlist">${roll.map(x=>`<span class="bgm">${esc(x)}</span>`).join('')}</div>`:`<p class="dbmuted">${parts.length?'The parts have no M-numbers yet.':'No parts yet'}</p>`}`;
+card.insertBefore(mot,anchor);
+if(L.tags){L.tags.querySelector('span').textContent='Other numbers (saved on this big asset itself – kept as they are)';card.insertBefore(L.tags,anchor);}
+const det=document.createElement('details');det.className='bgsap';det.innerHTML='<summary>Group / SAP numbers (optional)</summary>';
+[L.funcLoc,L.equipNo].filter(Boolean).forEach(x=>det.appendChild(x));card.insertBefore(det,anchor);
+if(true){const pl=document.createElement('div');pl.className='dbcard bgparts';pl.innerHTML=`<div class="dblbl">Parts of this asset (${parts.length})</div>${parts.length?parts.map(k=>`<button type="button" class="bgprow" data-db="open" data-id="${esc(k.id)}"><b>${esc(dbMName(k))}</b><span>${esc(k.tags||'no M-number')}</span></button>`).join(''):'<p class="dbmuted">No parts yet.</p>'}`;card.after(pl);}
+}
 function showHowto(force){
 if(!force){try{if(localStorage.getItem(HOWTO_KEY))return;}catch(e){return;}if(window.__demo&&!/[?&]howto=1/.test(location.search))return;}
 let el=$('howto');
