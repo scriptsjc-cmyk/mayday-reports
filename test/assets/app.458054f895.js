@@ -4741,14 +4741,6 @@ ${nItems?`<button type="button" class="asprimary" data-as="board">${so?'Done –
 </div>`;}
 function asBusyHtml(){const b=asBusyOn||{n:1,t:Date.now()};const s=Math.floor((Date.now()-b.t)/2600);const ST=['Reading the pages','Finding the work orders','Sorting them into jobs','Writing the steps for each job'];
 return`<div class="asbusy" role="status" aria-live="polite"><div class="asscan"><i></i></div><b>Reading ${b.n} page${b.n>1?'s':''}…</b><ul>${ST.map((x,i)=>`<li class="${i<s?'ok':i===s||(i===ST.length-1&&s>=ST.length)?'now':''}">${i<s?'✓':'•'} ${x}</li>`).join('')}</ul><small>Keep the app open – this takes a few seconds per page.</small></div>`;}
-var asBoardPickOpen=false;
-function asBoardPickHtml(){const cv=String(form.client.value||'').trim(),sv=String(form.site.value||'').trim();const cl=clients.find(c=>c[0].toLowerCase()===cv.toLowerCase());
-const cOther=(!!cv&&!cl)||(asS&&asS.cOther);const sites=cl?cl[1]:[];const sm=sites.find(x=>x.toLowerCase()===sv.toLowerCase());const sOther=(!!sv&&!sm)||(asS&&asS.sOther)||(cOther&&!!cv);
-const open=asBoardPickOpen||!cv||!sv;
-if(!open)return`<div class="asbpick shut"><span><b>${esc(cv)}</b> · ${esc(sv)}</span><button type="button" class="aslink" data-as="bpick">Change client / site</button></div>`;
-return`<div class="asbpick"><div class="asbph"><b>Client</b>${cv&&sv?'<button type="button" class="aslink" data-as="bpick">Done</button>':''}</div>
-<div class="aschips">${clients.map(c=>`<button type="button" data-as="client" data-v="${esc(c[0])}" class="${cl&&c[0]===cl[0]?'on':''}">${esc(c[0])}</button>`).join('')}<button type="button" class="other${cOther?' on':''}" data-as="client" data-v="">Other…</button></div>${cOther?`<input type="text" id="asClientOther" class="asinput" placeholder="Client name" value="${esc(cl?'':cv)}" autocomplete="off">`:''}
-<div class="asbph"><b>Site</b></div>${!cv?'<p class="ashint">Pick the client first</p>':`<div class="aschips">${sites.map(x=>`<button type="button" data-as="site" data-v="${esc(x)}" class="${sm===x?'on':''}">${esc(x)}</button>`).join('')}<button type="button" class="other${sOther?' on':''}" data-as="site" data-v="">Other…</button></div>${sOther?`<input type="text" id="asSiteOther" class="asinput" placeholder="Site name" value="${esc(sm?'':sv)}" autocomplete="off">`:''}`}</div>`;}
 function asBoardHtml(){const R=asItems();const it=R.items,D=R.D,f=D.jf.client?D.jf:D.pf;const done=it.filter(x=>x.st==='done').length;
 const sum=it.reduce((a,x)=>a+x.done,0),tot=it.reduce((a,x)=>a+x.total,0);const left=it.filter(x=>x.left.length);
 const team=String(f.engineers||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);const q=tqGet();const sk_=(asS.skipped||[]);
@@ -4764,7 +4756,6 @@ return`<div class="ashero board"><div class="astop"><button type="button" class=
 <div class="ashrow">${asRing(tot?sum/tot:0,64,it.length?Math.round(100*(tot?sum/tot:0))+'%':'–')}<div><h1>Today’s jobs</h1><p>${it.length?`${nj?nj+' job'+(nj>1?'s':''):''}${nj&&ni?' · ':''}${ni?ni+' inspection'+(ni>1?'s':''):''} · ${done} done`:'Nothing on the board yet'}</p></div></div>
 <div role="button" tabindex="0" class="asstrip" data-as="capture"><span><i>🏭</i><b>${esc([f.client,f.site].filter(Boolean).join(' · ')||'Pick the site')}</b></span><span><i>🪪</i><b>${esc(f.permit?'Permit '+f.permit:'No permit yet')}</b></span>${team.length?`<span><i>👷</i><b>${esc(team.slice(0,3).join(', '))}${team.length>3?' +'+(team.length-3):''}</b></span>`:''}<em>Edit ›</em></div></div>
 <div class="aspad">
-${asBoardPickHtml()}
 ${asS.sum?`<div class="asnote assum">📄 <span><b>${esc(asS.sum)}</b></span><button type="button" data-as="dropsum" aria-label="Dismiss">×</button></div>`:''}
 ${asS.note?`<div class="asnote warn">${esc(asS.note)}<button type="button" data-as="dropnote" aria-label="Dismiss">×</button></div>`:''}
 ${sk_.length?`<details class="asskip"><summary>🗑 ${sk_.length} page${sk_.length>1?'s':''} left out</summary><ul>${sk_.map(s=>`<li><b>Page ${esc(s.page)}</b> – ${esc(s.why||'not a job ticket')}</li>`).join('')}</ul></details>`:''}
@@ -4928,7 +4919,6 @@ if(a==='assist'){asStart();return;}
 if(a==='resume'){asOpenSession();return;}
 if(a==='choose'){asShow('choose');return;}
 if(a==='board'){if(asS){asS.cur=null;asFlush();if(mode!=='new')openWorking('job');asShow('board');}return;}
-if(a==='bpick'){asBoardPickOpen=!asBoardPickOpen;asPaint(true);return;}
 if(a==='capture'){const it=asS?asItems().items.length:0;asShow('capture',it>0);return;}
 if(a==='client'){const v=b.dataset.v;if(!v){asS.cOther=1;asS.sOther=1;stSet('client','');stSet('site','');asSave();asPaint(true);setTimeout(()=>$('asClientOther')&&$('asClientOther').focus(),30);return;}
 asS.cOther=0;asS.sOther=0;asSave();const same=form.client.value===v;stSet('client',same?'':v);const cl=clients.find(c=>c[0]===v);if(!same&&form.site.value&&!(cl&&cl[1].includes(form.site.value)))stSet('site','');if(!same&&cl&&cl[1].length===1)stSet('site',cl[1][0]);save(true);asPaint(true);return;}
