@@ -735,6 +735,7 @@ if(/^pj\d+$/.test(k))return false;
 if(typeof v==='boolean')return v===true;
 if(typeof v==='object')return jsonHasUser_(v);
 return String(v).trim()!=='';}
+function asDraftHas_(d){if(!d||typeof d!=='object')return false;const c=Object.assign({},d);if(d.fields)c.fields=Object.assign({},d.fields,{client:'',site:''});else{c.client='';c.site='';}return hasUserData(c);}
 function hasUserData(d){
 if(!d||typeof d!=='object')return false;
 const fromDraft='fields'in d||'photos'in d||'photoOrig'in d||'jobs'in d||'videos'in d||'subId'in d;
@@ -799,6 +800,22 @@ const partHas=p=>!!(String(p&&p.name||'').trim()||String(p&&p.partNo||'').trim()
 const cleanParts=arr=>(Array.isArray(arr)?arr:[]).slice(0,MAXPARTS).map(p=>({name:String((p&&p.name)||'').trim(),partNo:String((p&&(p.partNo||p.no))||'').trim(),qty:String((p&&p.qty)!=null?p.qty:'').trim()})).filter(partHas);
 const newPart=p=>({name:(p&&p.name)||'',partNo:(p&&(p.partNo||p.no))||'',qty:(p&&p.qty)!=null&&String(p.qty)!==''?String(p.qty):'1'});
 const newIss=x=>({text:(x&&x.text)||'',status:issStatus(x&&x.status),photos:((x&&x.photos)||[null,null]).slice(0,2),photoIds:((x&&x.photoIds)||[null,null]).slice(0,2)});
+function asSessionEmpty_(){try{if(!asS)return false;if(asS.saving||asCapturing||asBusyOn)return false;
+if((asS.tickets||[]).length||(asS.manual||[]).length||String(asS.note||'').trim())return false;
+if(Object.keys(asS.ticks||{}).some(k=>asS.ticks[k]&&Object.keys(asS.ticks[k]).length))return false;
+const b=asS.bundle;
+for(const k of['job','ppm']){const d=partDraft(k);if(!d)continue;if(b&&d.fields&&d.fields.bundle&&d.fields.bundle!==b)continue;if(asDraftHas_(d))return false;
+try{}catch(e){}}
+if(mode==='new'&&((state.photos||[]).some(Boolean)||(state.videos||[]).some(Boolean)))return false;
+try{if(asItems().items.length)return false;}catch(e){return false;}
+return true;}catch(e){return false;}}
+async function asDropEmpty_(){if(!asSessionEmpty_())return false;
+for(const k of['job','ppm']){const d=partDraft(k);if(!d)continue;let x=null;try{x=await IDB.get(k==='ppm'?'draft-ppm':'draft-job');}catch(e){return false;}
+if(asDraftHas_(mergeDraftPhotos_(d,x)))return false;}
+if(!asSessionEmpty_())return false;
+const b=asS.bundle;asEnd();
+['job','ppm'].forEach(k=>{const d=partDraft(k);if(d&&(!b||!d.fields||!d.fields.bundle||d.fields.bundle===b)&&!asDraftHas_(d)){if(k==='ppm')clearPpmDraft();else clearDraft();}});
+return true;}
 function newJob(src){src=src||{};let iss=src.issues;
 if(!iss&&(src.notes||(src.photos&&(src.photos[0]||src.photos[1]))))iss=[{text:src.notes||'',photos:src.photos,photoIds:src.photoIds,status:(src.issueStatuses&&src.issueStatuses[0])||'open'}];
 return{k:++pk,wo:src.wo||'',asset:src.asset||src.line||'',motor:src.motor||src.machine||'',procArea:src.procArea||'',task:src.task||'',note:src.note||'',extra:src.extra||'',
@@ -2131,7 +2148,9 @@ else{jobTeam.render(ticks);if(L.completedBy)renderCompleted(L.completedBy);save(
 toast('Filled from today’s last report – change anything that’s different');}
 function showSameDayBtns(){document.querySelectorAll('.sameday').forEach(b=>{
 const k=b.dataset.same||kind,L=lastToday(k);b.hidden=!(mode==='new'&&L&&(L.client||L.site||L.teamTicked||L.permit));});}
-function renderHome(){let d=null,p=null;try{d=JSON.parse(localStorage.getItem(KEY)||'null');p=JSON.parse(localStorage.getItem(PPMKEY)||'null');}catch(e){}
+let empSweepT=null;
+function renderHome(){if(!empSweepT)empSweepT=setTimeout(()=>{empSweepT=null;Promise.resolve().then(()=>asDropEmpty_()).then(()=>sweepEmptyDrafts()).catch(()=>{});},50);
+let d=null,p=null;try{d=JSON.parse(localStorage.getItem(KEY)||'null');p=JSON.parse(localStorage.getItem(PPMKEY)||'null');}catch(e){}
 const jf=d&&d.fields||{},jh=hasUserData(d);
 const jd=$('homeJobDraft');jd.textContent='Planned maintenance and repairs';jd.classList.remove('draft');
 const pn=p&&p.jobs?p.jobs.length:0,pdr=hasUserData(p)&&!pn,pd=$('homePpmDraft');pd.textContent='A round of quick inspections';pd.classList.toggle('draft',!!pn||pdr);
@@ -4659,7 +4678,7 @@ if(asScreen==='choose')h=asChooseHtml();else if(asScreen==='capture')h=asCapture
 if(!force&&h===asSig)return;asSig=h;const y=v.scrollTop;const ae=document.activeElement;const keep=ae&&v.contains(ae)&&ae.id;const enter=asLastScr!==asScreen;asLastScr=asScreen;const qv=$('qsView');const keepQ=qv&&v.contains(qv)?qv:null;if(keepQ)keepQ.remove();v.innerHTML=`<div class="asin as-${asScreen}${enter?' enter':''}">${h}</div>`;v.scrollTop=y;
 if(keepQ){const hq=v.querySelector('.asqshold');if(hq)hq.appendChild(keepQ);else{keepQ.classList.remove('inl');document.body.appendChild(keepQ);}const vd=$('qsVid');if(vd&&vd.play)vd.play().catch(()=>{});}
 if(keep&&$(keep)){const el=$(keep);el.focus({preventScroll:true});try{const L=el.value.length;el.setSelectionRange(L,L);}catch(e){}}}
-function asChooseHtml(){const last=asPicked();const s=asS;let res='';
+function asChooseHtml(){const last=asPicked();if(asS&&asSessionEmpty_()){asDropEmpty_().then(x=>{if(x&&asScreen==='choose')asPaint(true);}).catch(()=>{});}const s=asS&&!asSessionEmpty_()?asS:null;let res='';
 if(s){const it=asItems().items;const dn=it.filter(x=>x.st==='done').length;res=`<div role="button" tabindex="0" class="asresume" data-as="resume"><span class="asri">📋</span><span><b>Carry on – your job board</b><small>${it.length?it.length+' job'+(it.length>1?'s':'')+' · '+dn+' done':'Nothing scanned yet'}</small></span><span class="go">›</span></div>`;}
 return`<div class="ashero"><div class="astop"><button type="button" class="asnav" data-as="home" aria-label="Back to Home">‹ Back</button></div><h1>New report</h1><p>How do you want to do it?</p></div>
 <div class="aspad">${res}
@@ -4861,7 +4880,7 @@ function asFlash(el){if(!el||!el.classList)return;el.classList.remove('asflash')
 function asAfterMode(m){asPillPaint();asStepsPaint();if(asS&&asS.saving&&m!=='new'){const b=asS.bundle;if(!partCount('job',b)&&!partCount('ppm',b)){asEnd();toast('All saved – the job board is cleared');}}}
 function asOnPermit(){if(asScreen==='capture')asPaint(true);}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-as]');if(!b)return;const a=b.dataset.as;if(b.disabled)return;e.preventDefault();
-if(a==='home'){asHide();viewing=null;setMode('home');renderHome();return;}
+if(a==='home'){asHide();viewing=null;setMode('home');try{asDropEmpty_().then(()=>sweepEmptyDrafts()).catch(()=>{});}catch(e){}renderHome();return;}
 if(a==='manual-job'||a==='manual-ppm'){if(asS&&!await asLeaveSession())return;asPick('manual');asHide();if(a==='manual-ppm'){if(!(mode==='new'&&kind==='ppm')&&ppmDraftHas())await parkStored('ppm');openWorking('ppm');}else await asNewClassic(!!b.dataset.strict);return;}
 if(a==='assist'){asStart();return;}
 if(a==='resume'){asOpenSession();return;}
