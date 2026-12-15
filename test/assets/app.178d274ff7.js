@@ -101,9 +101,9 @@ let r=null;
 if(UNLOCK_V28!==false){
 try{r=await gsRaw('unlockCode',p);UNLOCK_V28=true;}
 catch(e){const m=errMsg(e);if(/Unknown request|Unknown function|needs updating|Script function not found/i.test(m)){UNLOCK_V28=false;}else throw e;}}
-if(UNLOCK_V28===false){await gsRaw('checkPin',p);r={admin:false};}
+if(UNLOCK_V28===false){const c=await gsRaw('checkPin',p);r={admin:false,session:c&&c.session};}
 if(r&&r.admin&&r.pin&&r.token){PIN=String(r.pin);setAdminTok(r.token);}
-else{PIN=p;if(adminTok())setAdminTok('');}
+else{PIN=(r&&r.session)?String(r.session):p;if(adminTok())setAdminTok('');}
 try{localStorage.setItem(PKEY,PIN);}catch(e){}
 $('pinScreen').hidden=true;startData();admPaint();}
 catch(e){const m=errMsg(e);$('pinMsg').textContent=/WRONG_PIN/.test(m)?'Wrong code – try again.':m.replace(/^Error:\s*/,'');}
@@ -6284,7 +6284,7 @@ $('pinForm').addEventListener('submit',e=>{e.preventDefault();const p=$('pinInpu
 readCachedReports();loadPpmDraft();loadDraft();setMode('home');loadOutbox();sweepEmptyDrafts();
 if(!HAS_GS)$('offline').hidden=false;
 else if(!PIN)showPin('');
-else gsRaw('checkPin',PIN).then(()=>{startData();admPaint();}).catch(e=>{if(/WRONG_PIN/.test(errMsg(e))){try{localStorage.removeItem(PKEY);}catch(x){}setAdminTok('');showPin('The team PIN has changed. Enter the new one.');}else{startData();admPaint();}});
+else gsRaw('checkPin',PIN).then(r=>{if(r&&r.session){PIN=String(r.session);try{localStorage.setItem(PKEY,PIN);}catch(x){}}startData();admPaint();}).catch(e=>{if(/WRONG_PIN/.test(errMsg(e))){try{localStorage.removeItem(PKEY);}catch(x){}setAdminTok('');showPin('The team PIN has changed. Enter the new one.');}else{startData();admPaint();}});
 if(!HAS_GS||!PIN){try{admPaint();}catch(e){}}
 let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(sizePads,150);});
 function admIsOn(){return!!adminTok()&&!!PIN;}
